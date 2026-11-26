@@ -1,0 +1,79 @@
+# Prometheus Support Escalation Assistant
+
+A local web assistant that works a **missing Prometheus metrics (AKS)** support case *with* the support engineer, like a support escalation engineer on a call. It talks the case through, tells the engineer what to ask the customer and what to collect, uses the internal Azure Monitor wiki (TSGs, how-tos, labs, known issues), and writes a **technical report** for the engineer.
+
+It is built to work with the [Prometheus diagnostic starter](https://github.com/braieralves/DevAcademy_Project_mvp-prometheus-diagnostic-starter): it gives the engineer the exact collection command with the case's resource IDs filled in, and it can read the technical report that script produces and interpret it.
+
+## Quick start
+
+Requirements: Python 3.10+ (standard library only, nothing to install). For the internal wiki, Azure CLI signed in with your own account.
+
+```powershell
+python app.py                # opens http://127.0.0.1:8765/
+python app.py --sync-wiki    # refresh the local wiki cache first (needs az login)
+```
+
+You can also press **Sync wiki** in the UI. Without a wiki cache the assistant still works from its playbook and links; the cache adds wiki outlines and the known-issue text.
+
+## The conversation
+
+The assistant leads and the engineer answers; the sidebar shows the case at a glance.
+
+| Step | What happens |
+|---|---|
+| 1. Issue | Asks what the customer reported and plays back its understanding (what is missing, signals it noticed, metrics that are missing versus metrics that work). |
+| 2. Scenario | Proposes one of three scenarios and asks the engineer to confirm: **complete default metrics missing**, **partial default metrics missing**, **custom metrics missing**. |
+| 3. Information | Asks for the AKS and Azure Monitor workspace resource IDs (explains how to get them if the engineer does not have them), then for metric/job names, onset and changes, network posture and custom config. |
+| 4. Causes | Gives a short, ranked context of probable causes with the reasons they fit this case, the wiki article for each, and matching **known issues**. |
+| 5. Collect | Lists what to ask the customer and how to collect evidence with the diagnostic starter project (clone, run command with the IDs, prerequisites, what it produces), plus manual checks if the customer cannot run scripts. |
+| 6. Analyze | The engineer pastes or uploads `technical-report.txt`; the assistant explains each Critical/Warning finding, links the wiki article, and re-ranks the causes. New information typed in chat also re-ranks them. |
+| 7. Report | Generates the **technical report** (HTML and Markdown) at any time. |
+
+The technical report covers: case summary, where to start, probable causes in test order with how to confirm each, analysis of the evidence (when provided), what to collect and how, what to ask the customer, how to analyze the results, known issues to rule out, escalation guidance (throttling and ICM, support boundaries, PG escalation), internal wiki references, public Microsoft documentation, an architecture reference, and a draft message to the customer.
+
+## How it reasons
+
+The assistant is deterministic and rule based (no LLM, no external calls during the conversation), so the same input gives the same answer and it can be unit tested.
+
+- `escalation/extract.py` reads the engineer's text: resource IDs, metric and job names, signals (private cluster, AMPLS, 403, OOMKilled, PodMonitor, and so on), with negation handling ("no AMPLS") and "working vs missing" metrics.
+- `knowledge/playbook.json` holds the scenarios, the hypotheses with scoring signals, the questions for the customer, the wiki and public documentation references, and the mapping from diagnostic findings to causes.
+- `escalation/reasoning.py` ranks the hypotheses from scenario weights, signals and evidence. If default metrics are flowing, pipeline causes (DCR, network, AMPLS, auth) are demoted for custom-metric cases.
+- `escalation/analyzer.py` parses the diagnostic starter's `technical-report.txt` (findings, severities, evidence, resource IDs).
+
+Treat the output as hypotheses to test, not conclusions.
+
+## Internal wiki
+
+The wiki is the Azure Monitor support wiki on Azure DevOps (Insights, Workbooks and Managed Products > Managed Prometheus, including the Known Issues query). It is read **read-only with your own identity**: `escalation/wiki.py` gets an Azure DevOps token from your Azure CLI session (default identity first, then the Microsoft corporate tenant) and calls the wiki and work item REST APIs. Anonymous access is redirected to sign-in, so `az login` with an account that can open the wiki is required.
+
+The pages are cached under `knowledge/wiki_cache/`, which is **git-ignored** because the content is internal. The committed playbook contains only article titles and links plus short paraphrased guidance. Generated cases (`cases/`) are git-ignored too.
+
+## Project layout
+
+```
+app.py                        entry point (python app.py)
+escalation/
+  conversation.py             staged dialogue (the escalation engineer)
+  extract.py, reasoning.py    understanding the engineer's text; ranking causes
+  analyzer.py                 reads the diagnostic starter's technical report
+  report.py, mdhtml.py        technical report (Markdown and HTML)
+  wiki.py, knowledge.py       wiki sync/search and playbook access
+  server.py                   local HTTP server and JSON API
+knowledge/playbook.json       scenarios, hypotheses, references (committed)
+web/                          chat UI
+tests/                        unit tests and a sample diagnostic report
+```
+
+## Tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+The tests cover the playbook references, extraction and negation, scenario classification, ranking, the analyzer, the full conversation flows (partial, custom, missing IDs, restart), report generation and the HTTP API. They do not need the wiki cache or network access.
+
+## Notes
+
+- The server binds to `127.0.0.1` only.
+- Review and redact customer evidence before pasting it: ConfigMaps and logs can contain credentials.
+- The diagnostic script overwrites the local kubeconfig entry for the cluster it connects to; run it with the customer or on a screen share.

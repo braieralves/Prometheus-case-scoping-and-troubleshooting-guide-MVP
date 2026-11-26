@@ -1,0 +1,178 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const messagesEl = $("messages"), typingEl = $("typing"), quickEl = $("quick"), inputEl = $("input"), sendBtn = $("send");
+let caseId = localStorage.getItem("escalationCaseId") || null;
+let busy = false;
+
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function inline(text) {
+  let t = esc(text);
+  t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+  t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  t = t.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,:;]|$)/g, "$1<em>$2</em>");
+  t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  return t;
+}
+
+function markdown(text) {
+  const lines = text.split("\n");
+  const out = [];
+  let list = null, para = [];
+  const flushPara = () => { if (para.length) { out.push("<p>" + para.map(inline).join("<br>") + "</p>"); para = []; } };
+  const closeList = () => { if (list) { out.push("</" + list + ">"); list = null; } };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.startsWith("```")) {
+      flushPara(); closeList();
+      const code = [];
+      i++;
+      while (i < lines.length && !lines[i].startsWith("```")) { code.push(lines[i]); i++; }
+      out.push('<div class="codewrap"><button type="button" class="copy">Copy</button><pre><code>' + esc(code.join("\n")) + "</code></pre></div>");
+      continue;
+    }
+    const bullet = line.match(/^\s*[-*]\s+(.*)$/), number = line.match(/^\s*\d+\.\s+(.*)$/);
+    if (bullet || number) {
+      flushPara();
+      const kind = bullet ? "ul" : "ol";
+      if (list !== kind) { closeList(); out.push("<" + kind + ">"); list = kind; }
+      out.push("<li>" + inline((bullet || number)[1]) + "</li>");
+    } else if (!line.trim()) {
+      flushPara(); closeList();
+    } else if (/^\s{2,}\S/.test(line) && list) {
+      out[out.length - 1] = out[out.length - 1].replace(/<\/li>$/, "<br>" + inline(line.trim()) + "</li>");
+    } else {
+      closeList(); para.push(line);
+    }
+  }
+  flushPara(); closeList();
+  return out.join("");
+}
+
+function addMessage(role, text) {
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  if (role === "user") div.textContent = text; else div.innerHTML = markdown(text);
+  div.querySelectorAll(".copy").forEach((b) => b.addEventListener("click", () => {
+    navigator.clipboard.writeText(b.nextElementSibling.innerText).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1500); });
+  }));
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function playMessages(messages) {
+  quickEl.innerHTML = "";
+  for (const m of messages) {
+    typingEl.hidden = false;
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    await sleep(Math.min(1400, 350 + m.text.length * 1.2));
+    typingEl.hidden = true;
+    addMessage("assistant", m.text);
+  }
+  const last = messages[messages.length - 1];
+  if (last && last.quickReplies && last.quickReplies.length) {
+    last.quickReplies.forEach((q) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = q.label;
+      b.addEventListener("click", () => { if (q.value === "restart") return startNewCase(); send("", q.value, q.label); });
+      quickEl.appendChild(b);
+    });
+  }
+}
+
+function renderSummary(s) {
+  document.querySelectorAll("#steps li").forEach((li, i) => {
+    li.className = i < s.progress ? "done" : i === s.progress ? "now" : "";
+  });
+  const rows = [["Scenario", s.scenario], ["AKS cluster", s.aksId], ["Workspace", s.amwId],
+    ["Metrics", (s.metrics || []).join(", ")], ["Jobs", (s.jobs || []).join(", ")], ["Findings analyzed", s.findings ? String(s.findings) : ""]];
+  $("facts").innerHTML = rows.filter((r) => r[1]).map((r) => "<dt>" + r[0] + "</dt><dd>" + esc(r[1]) + "</dd>").join("");
+  $("causes").innerHTML = (s.topCauses || []).length
+    ? s.topCauses.map((c) => "<li>" + esc(c.title) + "</li>").join("")
+    : '<li class="muted">Not enough information yet.</li>';
+}
+
+async function api(payload) {
+  const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+async function send(text, action, label) {
+  if (busy) return;
+  busy = true; sendBtn.disabled = true;
+  try {
+    const shown = text || label;
+    if (shown) addMessage("user", shown.length > 1500 ? shown.slice(0, 1500) + "\n... (" + shown.length + " characters sent)" : shown);
+    quickEl.innerHTML = "";
+    const data = await api({ caseId, message: text || "", action: action || "" });
+    caseId = data.caseId; localStorage.setItem("escalationCaseId", caseId);
+    renderSummary(data.summary);
+    await playMessages(data.messages);
+  } catch (error) {
+    typingEl.hidden = true;
+    addMessage("assistant", "Something went wrong: " + error.message);
+  } finally {
+    busy = false; sendBtn.disabled = false; inputEl.focus();
+  }
+}
+
+async function startNewCase() {
+  caseId = null; localStorage.removeItem("escalationCaseId");
+  messagesEl.innerHTML = ""; quickEl.innerHTML = "";
+  await send("", "", "");
+}
+
+$("composer").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = inputEl.value.trim();
+  if (!text) return;
+  inputEl.value = "";
+  send(text, "", "");
+});
+inputEl.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); } });
+$("file").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const text = await file.text();
+  e.target.value = "";
+  send(text, "", "");
+});
+$("newBtn").addEventListener("click", startNewCase);
+
+async function wikiStatus() {
+  try {
+    const s = await (await fetch("/api/wiki/status")).json();
+    const el = $("wikiStatus");
+    el.textContent = s.pages ? "wiki cache: " + s.pages + " pages, " + s.knownIssues + " known issues" : "wiki cache empty";
+    el.className = "badge " + (s.pages ? "ok" : "warn");
+  } catch (e) { $("wikiStatus").textContent = "wiki: unavailable"; }
+}
+$("syncBtn").addEventListener("click", async () => {
+  const btn = $("syncBtn"); btn.disabled = true; btn.textContent = "Syncing...";
+  try {
+    const res = await fetch("/api/wiki/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const data = await res.json();
+    addMessage("assistant", res.ok ? "Wiki cache refreshed: " + data.pages + " pages and " + data.knownIssues + " known issues." : data.error);
+  } finally { btn.disabled = false; btn.textContent = "Sync wiki"; wikiStatus(); }
+});
+
+(async function init() {
+  wikiStatus();
+  if (caseId) {
+    try {
+      const res = await fetch("/api/case?case=" + caseId);
+      if (res.ok) {
+        const data = await res.json();
+        data.transcript.forEach((m) => addMessage(m.role, m.text));
+        quickEl.innerHTML = "";
+        return;
+      }
+    } catch (e) { /* fall through to a new case */ }
+    caseId = null; localStorage.removeItem("escalationCaseId");
+  }
+  send("", "", "");
+})();

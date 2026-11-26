@@ -1,0 +1,93 @@
+TECHNICAL REPORT - AZURE MANAGED PROMETHEUS METRICS COLLECTION
+==============================================================
+
+  Generated (UTC)                    2026-11-26T12:00:08.5285833Z
+  AKS cluster                        /subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/rg-aks/providers/Microsoft.ContainerService/managedClusters/aks-demo
+  Azure Monitor workspace            /subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/prometheus-rg/providers/microsoft.monitor/accounts/amw-demo
+  Expected metric                    redis_up
+  Collection status                  Complete
+
+
+1. EXECUTIVE SUMMARY
+--------------------
+
+>> Most probable cause: Scrape targets are failing, so their metrics are missing.
+
+Findings: 1 critical, 2 warning, 3 informational. Absence of an error is not proof of health: unknown evidence is reported as Unknown.
+
+  * [Critical] Scrape targets are failing, so their metrics are missing
+  * [Warning] prometheus-collector restarted
+  * [Warning] Ingestion is approaching its limit: Events per minute [workspace]
+  * [Info] Minimal ingestion profile is enabled for the default scrape targets
+  * [Info] Custom scrape job(s) are configured: redis
+  * [Info] Metrics Extension back-pressure settings (informational)
+
+
+4. FINDINGS
+-----------
+
+
+[CRITICAL] Scrape targets are failing, so their metrics are missing
+
+Why it matters: A target that cannot be scraped reports up=0 and produces no metrics.
+
+Evidence:
+
+  * 100 failed scrape(s) logged for 2 distinct target/error combination(s).
+  * job 'apache/apache-metrics', instance '10.244.1.78:80': server returned HTTP status 404 Not Found [50 occurrence(s) in captured lines]
+  * job 'redis', instance 'redis-metrics.redis.svc.cluster.local:9121': dial tcp 10.0.63.217:9121: connect: connection refused [50 occurrence(s) in captured lines]
+
+Suggested troubleshooting:
+
+  1. Open the Prometheus UI targets page.
+
+Reference: Troubleshoot collection of Prometheus metrics in Azure Monitor - https://learn.microsoft.com/en-us/azure/azure-monitor/containers/prometheus-metrics-troubleshoot
+
+
+[WARNING] prometheus-collector restarted
+
+Why it matters: restarts need an explanation.
+
+Evidence:
+
+  * ama-metrics-node-abc: 2 restart(s), previous state {"terminated":{"reason":"Error"}}
+
+Suggested troubleshooting:
+
+  1. kubectl describe pod
+
+
+[WARNING] Ingestion is approaching its limit: Events per minute [workspace]
+
+Why it matters: Little headroom remains before throttling.
+
+Evidence:
+
+  * Peak utilization 86.0%; limit 1,000,000
+
+Suggested troubleshooting:
+
+  1. Review series growth.
+
+
+[INFO] Minimal ingestion profile is enabled for the default scrape targets
+
+Why it matters: Default targets then send only a curated list of metrics.
+
+Evidence:
+
+  * minimal-ingestion-profile enabled = true in ama-metrics-settings-configmap
+
+
+[INFO] Custom scrape job(s) are configured: redis
+
+Evidence:
+
+  * Target: redis-metrics.redis.svc.cluster.local:9121
+
+
+[INFO] Metrics Extension back-pressure settings (informational)
+
+Evidence:
+
+  * 6 matching line(s) across 6 pod(s).

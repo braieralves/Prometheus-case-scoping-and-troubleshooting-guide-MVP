@@ -1,0 +1,259 @@
+import json
+import re
+import shutil
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+from escalation import analyzer, mdhtml, report, server
+from escalation.conversation import Case, Engine
+from escalation.extract import classify, extract
+from escalation.knowledge import playbook
+from escalation.reasoning import rank
+
+FIXTURE = Path(__file__).parent / "fixtures" / "sample-technical-report.txt"
+AKS = "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/rg-aks/providers/Microsoft.ContainerService/managedClusters/aks-demo"
+AMW = "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/prometheus-rg/providers/microsoft.monitor/accounts/amw-demo"
+
+
+def texts(messages):
+    return "\n".join(m["text"] for m in messages)
+
+
+class PlaybookTests(unittest.TestCase):
+    def test_every_reference_resolves(self):
+        book = playbook()
+        for hyp in book["hypotheses"]:
+            for key in hyp["wiki"]:
+                self.assertIn(key, book["wiki"], f"{hyp['id']} -> wiki {key}")
+            for key in hyp["docs"]:
+                self.assertIn(key, book["public_docs"], f"{hyp['id']} -> doc {key}")
+            for issue in hyp["known_issues"]:
+                self.assertIn(issue, book["known_issues"], f"{hyp['id']} -> known issue {issue}")
+            for scenario in hyp["weights"]:
+                self.assertIn(scenario, book["scenarios"])
+        for doc in book["public_docs"].values():
+            self.assertRegex(doc["url"], r"^https://learn\.microsoft\.com/en-us/")
+        for rule in book["analysis_map"]:
+            if rule["hypothesis"]:
+                self.assertIn(rule["hypothesis"], {h["id"] for h in book["hypotheses"]})
+            re.compile(rule["match"])
+
+    def test_three_scenarios_are_defined(self):
+        self.assertEqual(set(playbook()["scenarios"]), {"all_default", "partial_default", "custom"})
+
+
+class ExtractTests(unittest.TestCase):
+    def test_resource_ids_metrics_and_flags(self):
+        found = extract(f"Cluster {AKS} sends to {AMW}. redis_up and `node_cpu_seconds_total` are missing since the upgrade, private cluster with AMPLS, got 403 InvalidAccess")
+        self.assertEqual(found.aks_id, AKS)
+        self.assertEqual(found.amw_id, AMW)
+        self.assertIn("redis_up", found.metrics)
+        self.assertIn("node_cpu_seconds_total", found.metrics)
+        for flag in ("private_network", "ampls", "error_403", "after_change"):
+            self.assertIn(flag, found.flags)
+
+    def test_negation_is_respected(self):
+        found = extract("Custom redis metrics missing. Private cluster, no AMPLS and not using a proxy. node_cpu_seconds_total looks fine")
+        self.assertIn("private_network", found.flags)
+        self.assertNotIn("ampls", found.flags)
+        self.assertNotIn("firewall_proxy", found.flags)
+        self.assertNotIn("node_job", found.flags)
+        self.assertIn("node_job", extract("node_cpu_seconds_total is missing everywhere").flags)
+
+    def test_healthy_metrics_are_not_treated_as_missing(self):
+        found = extract("redis_up is missing in Grafana but node_cpu_seconds_total looks fine")
+        self.assertEqual(found.metrics, ["redis_up"])
+        self.assertEqual(found.healthy_metrics, ["node_cpu_seconds_total"])
+        self.assertIn("default_ok", found.flags)
+
+    def test_default_metrics_flowing_demotes_pipeline_causes_for_custom_cases(self):
+        flags = extract("Custom redis exporter metrics missing, private cluster with a firewall, default metrics are fine").flags
+        ranking = [r.id for r in rank("custom", flags)]
+        self.assertEqual(ranking[0], "custom_target")
+        self.assertNotIn("ampls", ranking[:3])
+
+    def test_classification_of_the_three_scenarios(self):
+        self.assertEqual(classify("There is no data at all, the workspace is empty and nothing arrives").scenario, "all_default")
+        self.assertEqual(classify("Only the node job is gone, the other jobs are fine, some metrics missing").scenario, "partial_default")
+        self.assertEqual(classify("Our custom redis exporter metrics from a PodMonitor are not showing up").scenario, "custom")
+
+
+class RankingTests(unittest.TestCase):
+    def test_signals_change_the_ranking(self):
+        self.assertEqual(rank("all_default", {"ampls", "error_403"})[0].id, "ampls")
+        self.assertEqual(rank("partial_default", {"node_job"})[0].id, "node_tls")
+        self.assertEqual(rank("partial_default", {"labels_missing"})[0].id, "ksm_labels")
+        self.assertEqual(rank("custom", {"podmonitor"})[0].id, "custom_cfg")
+        self.assertEqual(rank("partial_default", {"intermittent"})[0].id, "throttling")
+
+
+class AnalyzerTests(unittest.TestCase):
+    def test_parses_findings_ids_and_status(self):
+        parsed = analyzer.parse_report(FIXTURE.read_text(encoding="utf-8"))
+        self.assertEqual(parsed.aks_id, AKS)
+        self.assertEqual(parsed.amw_id, AMW)
+        self.assertEqual(parsed.status, "Complete")
+        titles = {(f.severity, f.title) for f in parsed.findings}
+        self.assertIn(("CRITICAL", "Scrape targets are failing, so their metrics are missing"), titles)
+        self.assertEqual(len(parsed.findings), 6)
+        scrape = next(f for f in parsed.findings if f.severity == "CRITICAL")
+        self.assertEqual(scrape.hypothesis, "custom_target")
+        self.assertTrue(any("connection refused" in e for e in scrape.evidence))
+        evidence = analyzer.evidence_by_hypothesis(parsed)
+        self.assertIn("custom_target", evidence)
+        self.assertIn("throttling", evidence)
+
+    def test_rejects_plain_text(self):
+        self.assertFalse(analyzer.looks_like_report("my metrics are missing since yesterday"))
+
+
+class ConversationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.original = report.CASES_DIR
+        report.CASES_DIR = self.tmp
+        self.engine = Engine(report_builder=report.build)
+        self.case = Case()
+
+    def tearDown(self):
+        report.CASES_DIR = self.original
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_full_partial_case_flow(self):
+        out = self.engine.start(self.case)
+        self.assertIn("What did the customer report", texts(out))
+        out = self.engine.reply(self.case, "The customer says only the node metrics are missing in Grafana since the AKS upgrade. Other jobs are fine.")
+        self.assertIn("play that back", texts(out))
+        self.assertEqual(self.case.suggested, "partial_default")
+        out = self.engine.reply(self.case, action="confirm:partial_default")
+        self.assertEqual(self.case.scenario, "partial_default")
+        self.assertIn("AKS cluster resource ID", texts(out))
+        out = self.engine.reply(self.case, AKS)
+        self.assertEqual(self.case.facts["aks_id"], AKS)
+        self.assertIn("workspace resource ID", texts(out))
+        out = self.engine.reply(self.case, AMW)
+        self.assertIn("exact metric or job name", texts(out))
+        out = self.engine.reply(self.case, "metric node_cpu_seconds_total, private cluster with a firewall, started after the upgrade")
+        text = texts(out)
+        self.assertEqual(self.case.stage, "analysis")
+        self.assertIn("hypotheses to test", text)
+        self.assertIn("1. ", text)
+        self.assertIn(f'-AksResourceId "{AKS}"', text)
+        self.assertIn(f'-MonitorWorkspaceResourceId "{AMW}"', text)
+        self.assertIn('-ExpectedMetricName "node_cpu_seconds_total"', text)
+        self.assertIn("DevAcademy_Project_mvp-prometheus-diagnostic-starter", text)
+        self.assertIn("What I'd ask the customer", text)
+        self.assertIn("node job", text.lower())
+        out = self.engine.reply(self.case, action="report")
+        self.assertIn("/api/report?case=", texts(out))
+        markdown = (self.tmp / self.case.id / "technical-report.md").read_text(encoding="utf-8")
+        for section in ("## 1. Case summary", "## 3. Probable causes", "## 5. What to collect", "## 6. What to ask the customer",
+                        "## 7. How to analyze", "## 8. Known issues", "## 9. Escalation guidance", "## 10. Internal wiki references", "## 11. Public documentation"):
+            self.assertIn(section, markdown)
+        self.assertIn("Missing Prometheus Metrics for Only Node Scrape Job", markdown)
+        self.assertIn("https://learn.microsoft.com/en-us/azure/azure-monitor/containers/prometheus-metrics-troubleshoot", markdown)
+        html = (self.tmp / self.case.id / "technical-report.html").read_text(encoding="utf-8")
+        self.assertIn("<h2>1. Case summary</h2>", html)
+
+    def test_missing_ids_use_placeholders_and_explain_how_to_get_them(self):
+        self.engine.start(self.case)
+        self.engine.reply(self.case, "We enabled Managed Prometheus but there is no data in the workspace at all")
+        self.engine.reply(self.case, action="confirm:all_default")
+        out = self.engine.reply(self.case, action="skip:aks_id")
+        self.assertIn("az aks show", texts(out))
+        out = self.engine.reply(self.case, action="skip:amw_id")
+        out = self.engine.reply(self.case, action="done_facts")
+        self.assertIn("<AKS_RESOURCE_ID>", texts(out))
+
+    def test_custom_case_and_report_analysis(self):
+        self.engine.start(self.case)
+        self.engine.reply(self.case, f"Our custom redis exporter metrics are missing, scraped through a ConfigMap job. {AKS} {AMW}")
+        self.engine.reply(self.case, action="confirm:custom")
+        self.engine.reply(self.case, action="done_facts")
+        self.assertEqual(self.case.stage, "analysis")
+        out = self.engine.reply(self.case, FIXTURE.read_text(encoding="utf-8"))
+        text = texts(out)
+        self.assertIn("1 critical, 2 warning, 3 informational", text)
+        self.assertIn("connection refused", text)
+        self.assertIn("Scrape targets are failing", text)
+        self.assertIn("my updated order of causes", text)
+        ranking = rank("custom", self.case.flags, self.case.evidence)
+        self.assertEqual(ranking[0].id, "custom_target")
+        self.engine.reply(self.case, action="report")
+        markdown = (self.tmp / self.case.id / "technical-report.md").read_text(encoding="utf-8")
+        self.assertIn("## 4. Analysis of the diagnostic evidence you provided", markdown)
+        self.assertIn("Scrape targets are failing", markdown)
+
+    def test_new_information_can_change_the_top_suspect(self):
+        self.engine.start(self.case)
+        self.engine.reply(self.case, "No data at all after enabling Managed Prometheus")
+        self.engine.reply(self.case, action="confirm:all_default")
+        self.engine.reply(self.case, action="done_facts")
+        out = self.engine.reply(self.case, "The customer just told me mdsd.err shows Response Code: 403 InvalidAccess and they use AMPLS")
+        self.assertIn("Private Link Scope", texts(out))
+
+    def test_restart(self):
+        self.engine.start(self.case)
+        self.engine.reply(self.case, "custom metrics missing")
+        out = self.engine.reply(self.case, action="restart")
+        self.assertEqual(self.case.stage, "understanding")
+        self.assertIn("What did the customer report", texts(out))
+
+
+class MarkdownTests(unittest.TestCase):
+    def test_converts_tables_lists_code_and_links(self):
+        out = mdhtml.convert("# T\n\n| a | b |\n|---|---|\n| 1 | [x](https://e.com) |\n\n- one\n- `two`\n\n```\ncode <b>\n```\n")
+        self.assertIn("<table>", out)
+        self.assertIn('<a href="https://e.com"', out)
+        self.assertIn("<li><code>two</code></li>", out)
+        self.assertIn("code &lt;b&gt;", out)
+
+
+class ServerTests(unittest.TestCase):
+    def test_chat_report_and_validation(self):
+        tmp = Path(tempfile.mkdtemp())
+        original = report.CASES_DIR
+        report.CASES_DIR = tmp
+        httpd = server.serve(port=0)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        def post(payload):
+            request = Request(f"http://127.0.0.1:{port}/api/chat", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+            with urlopen(request, timeout=20) as response:
+                return json.load(response)
+
+        try:
+            first = post({})
+            case_id = first["caseId"]
+            self.assertRegex(case_id, r"^[a-f0-9]{10}$")
+            self.assertIn("What did the customer report", texts(first["messages"]))
+            second = post({"caseId": case_id, "message": "No prometheus data at all in the workspace"})
+            self.assertTrue(second["messages"][-1]["quickReplies"])
+            post({"caseId": case_id, "action": "confirm:all_default"})
+            post({"caseId": case_id, "action": "done_facts"})
+            done = post({"caseId": case_id, "action": "report"})
+            self.assertIn("/api/report?case=", texts(done["messages"]))
+            with urlopen(f"http://127.0.0.1:{port}/api/report?case={case_id}&format=html", timeout=20) as response:
+                self.assertIn("Technical report", response.read().decode())
+            with urlopen(f"http://127.0.0.1:{port}/", timeout=20) as response:
+                self.assertIn("Escalation", response.read().decode())
+            from urllib.error import HTTPError
+            with self.assertRaises(HTTPError) as error:
+                urlopen(f"http://127.0.0.1:{port}/api/report?case=../../etc&format=html", timeout=20)
+            self.assertEqual(error.exception.code, 400)
+            error.exception.close()
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join(timeout=10)
+            report.CASES_DIR = original
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

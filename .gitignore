@@ -1,0 +1,8 @@
+# Internal wiki content is cached locally only and must not be committed
+knowledge/wiki_cache/
+# Generated cases and reports
+cases/
+__pycache__/
+*.pyc
+.venv/
+*.log
