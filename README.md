@@ -6,7 +6,7 @@
 
 A local web assistant that works a **missing Prometheus metrics (AKS)** support case *with* the support engineer, like a support escalation engineer on a call. It talks the case through, tells the engineer what to ask the customer and what to collect, uses the internal Azure Monitor wiki (TSGs, how-tos, labs, known issues), and writes a **technical report** for the engineer.
 
-It includes the diagnostic collector (originally the standalone [Prometheus diagnostic starter](https://github.com/braieralves/DevAcademy_Project_mvp-prometheus-diagnostic-starter), now bundled in [`tools/diagnostic-starter`](tools/diagnostic-starter)), so this is the only project you need: the assistant gives the engineer the exact collection command with the case's resource IDs filled in, and it can read the technical report that script produces and interpret it.
+It includes its own diagnostic collector in [`tools/diagnostic-starter`](tools/diagnostic-starter): the assistant gives the engineer the exact collection command with the case's resource IDs filled in, and it can read the technical report that script produces and interpret it.
 
 ## Quick start
 

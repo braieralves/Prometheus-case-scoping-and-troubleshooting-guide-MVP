@@ -1,4 +1,4 @@
-> **Note:** this folder is the diagnostic collector bundled into the Prometheus Support Escalation Assistant (merged from the standalone `DevAcademy_Project_mvp-prometheus-diagnostic-starter` repository). All commands below are relative to this folder (`cd tools\diagnostic-starter`); the assistant in the repository root prints the run command with the case's IDs filled in.
+> **Note:** this folder is the diagnostic collector of the Prometheus Support Escalation Assistant. All commands below are relative to this folder (`cd tools\diagnostic-starter`); the assistant in the repository root prints the run command with the case's IDs filled in.
 
 # MVP Starter — Missing Prometheus Metrics Diagnostic
 
