@@ -1,6 +1,7 @@
 {
  "ui": {
   "{total} findings: **{critical} critical, {warning} warning, {info} informational**": "{total} نتيجة: **{critical} حرجة، {warning} تحذيرية، {info} معلوماتية**",
+  "Read case {number} from SupportIQ: **{title}**. {count} notes and emails were included.": "تمت قراءة الحالة {number} من SupportIQ: **{title}**. تم تضمين {count} من الملاحظات ورسائل البريد.",
   "When did it start, and what changed just before?": "متى بدأت المشكلة، وما الذي تغيّر قبلها مباشرة؟",
   "AKS or Azure Arc-enabled Kubernetes cluster": "cluster من نوع AKS أو Azure Arc-enabled Kubernetes",
   "**Case summary so far.** The customer expects Prometheus metrics from their {platform} in an Azure Monitor workspace, and: {summary}": "**ملخص الحالة حتى الآن.** يتوقع العميل وصول مقاييس Prometheus من {platform} إلى Azure Monitor workspace، والوضع كما يلي: {summary}",
@@ -33,6 +34,7 @@
   "No failure was reported. Check the collected logs next (`mdsd.err`, the `prometheus-collector` log) and the scrape configuration.": "لم يُبلَّغ عن أي إخفاق. الخطوة التالية هي فحص السجلات المجمّعة (`mdsd.err` وسجل `prometheus-collector`) وإعدادات الـ scrape.",
   "Note: it uses placeholders for the {items} until the customer sends them.": "ملاحظة: تُستخدم عناصر نائبة بدلًا من {items} إلى أن يرسلها العميل.",
   "platform (Arc-enabled Kubernetes)": "المنصة (Arc-enabled Kubernetes)",
+  "If you have the support case number, enter it and the guide reads the title, description and notes from SupportIQ.": "إذا توفر رقم حالة الدعم، فأدخله ليقرأ الدليل العنوان والوصف والملاحظات من SupportIQ.",
   "Flowing": "تتدفق",
   "Not collected": "غير مجمّعة",
   "Partly collected": "مجمّعة جزئيًا",
@@ -57,6 +59,8 @@
   "The report builder is not available in this session.": "أداة إنشاء التقارير غير متاحة في هذه الجلسة.",
   "Your technical report is ready. It has the case summary, probable causes, what to ask and request from the customer, how to analyze the results, matching known issues, internal wiki and public documentation, and escalation guidance.": "التقرير التقني جاهز. يتضمن ملخص الحالة، والأسباب المحتملة، وما يجب سؤال العميل عنه وطلبه منه، وكيفية تحليل النتائج، والمشكلات المعروفة المطابقة، وwiki الداخلي والوثائق العامة، وإرشادات التصعيد.",
   "platform (AKS)": "المنصة (AKS)",
+  "Case {number} was found in SupportIQ but has no title, description or notes. Describe the issue in your own words to continue.": "تم العثور على الحالة {number} في SupportIQ لكنها لا تحتوي على عنوان أو وصف أو ملاحظات. صف المشكلة بكلماتك للمتابعة.",
+  "(no title)": "(بلا عنوان)",
   "What does `sum(up) by (cluster, job)` return for this cluster? No jobs at all means complete default metrics missing, some default jobs missing means partial, and only the customer's own jobs missing means custom metrics.": "ماذا يعيد `sum(up) by (cluster, job)` لهذا الـ cluster؟ عدم ظهور أي job يعني فقدان جميع المقاييس الافتراضية، وفقدان بعض الـ jobs الافتراضية يعني حالة جزئية، وفقدان jobs العميل الخاصة فقط يعني مقاييس مخصصة.",
   "Are the default metrics (`up`, `node_*`, `container_*`, `kube_*`) being collected? Pick an option or describe what is known.": "هل يتم جمع المقاييس الافتراضية (`up` و`node_*` و`container_*` و`kube_*`)؟ اختر خيارًا أو صف ما هو معروف.",
   "**What is already known from the customer?** There is no need for resource IDs: support engineers don't have access to the customer's resources, so the guide lists what to request from the customer.": "**ما المعلومات المعروفة بالفعل من العميل؟** لا حاجة إلى معرّفات الموارد: لا يملك مهندسو الدعم صلاحية الوصول إلى موارد العميل، لذلك يعرض الدليل ما يجب طلبه من العميل.",
@@ -82,8 +86,10 @@
   "Related wiki and documentation:": "wiki والوثائق ذات الصلة:",
   "Open technical report (HTML)": "فتح التقرير التقني (HTML)",
   "Download Markdown": "تنزيل Markdown",
+  "Describe the issue in your own words to continue.": "صف المشكلة بكلماتك للمتابعة.",
   " and ": " و ",
   "With that evidence, the updated order of causes:": "مع هذه الأدلة، يصبح الترتيب المحدَّث للأسباب:",
+  "The case could not be read from SupportIQ: {reason}": "تعذرت قراءة الحالة من SupportIQ: {reason}",
   "Which metrics or jobs are missing, and which ones still arrive?": "ما المقاييس أو الـ jobs المفقودة، وأيها ما يزال يصل؟",
   "**Request from the customer**": "**المطلوب من العميل**",
   "No problem. To tell the scenarios apart, find out from the customer:": "لا مشكلة. للتمييز بين السيناريوهات، اعرف من العميل ما يلي:",
@@ -120,7 +126,10 @@
   "Issue as understood": "المشكلة كما فُهمت",
   "Evidence reviewed": "الأدلة التي تمت مراجعتها",
   "Known issues to rule out": "المشكلات المعروفة التي يجب استبعادها",
+  "Case number": "رقم الحالة",
   "Default and other metrics": "المقاييس الافتراضية وغيرها",
+  "Cluster resource ID": "معرّف مورد الـ cluster",
+  "Azure Monitor workspace": "مساحة عمل Azure Monitor",
   "Metrics / jobs named": "المقاييس / jobs المذكورة",
   "Signals mentioned": "الإشارات المذكورة",
   "Item": "العنصر",
@@ -198,7 +207,8 @@
   "label_metrics": "المقاييس",
   "label_jobs": "Jobs",
   "label_findings": "النتائج التي تم تحليلها",
-  "characters_sent": "... (تم إرسال {n} حرفًا)"
+  "characters_sent": "... (تم إرسال {n} حرفًا)",
+  "label_case": "رقم الحالة"
  },
  "playbook": {
   "Complete default metrics missing": "غياب كامل للمقاييس الافتراضية",
