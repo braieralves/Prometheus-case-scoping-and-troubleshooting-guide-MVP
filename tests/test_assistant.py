@@ -203,6 +203,32 @@ class ConversationTests(unittest.TestCase):
         self.assertNotIn("TroubleshootError.ps1 -ClusterResourceId", text)
         self.assertNotIn("If the customer cannot run the script", text)
 
+    def test_dont_know_in_the_scenario_step_says_what_to_find_out(self):
+        self.engine.start(self.case)
+        self.engine.reply(self.case, "The customer says there are no metrics at all, or maybe only some are missing")
+        for answer in ("I don't know", "not sure"):
+            out = self.engine.reply(self.case, answer)
+            text = texts(out)
+            self.assertIn("find out from the customer", text)
+            self.assertIn("sum(up) by (cluster, job)", text)
+            self.assertEqual(self.case.stage, "understanding")
+            values = [q["value"] for q in out[-1]["quickReplies"]]
+            self.assertIn(f"confirm:{self.case.suggested}", values)
+        out = self.engine.reply(self.case, action=f"confirm:{self.case.suggested}")
+        self.assertEqual(self.case.stage, "facts")
+
+    def test_dont_know_button_and_other_questions(self):
+        self.engine.start(self.case)
+        out = self.engine.reply(self.case, "metrics are missing")
+        self.assertIn("unknown", [q["value"] for q in out[-1]["quickReplies"]])
+        out = self.engine.reply(self.case, action="unknown")
+        self.assertIn("find out from the customer", texts(out))
+        self.engine.reply(self.case, action="confirm:all_default")
+        out = self.engine.reply(self.case, "I don't know")
+        self.assertIn("both AKS and Arc", texts(out))
+        out = self.engine.reply(self.case, "no idea")
+        self.assertEqual(self.case.stage, "analysis")
+
     def test_resource_ids_are_requested_from_the_customer_not_the_engineer(self):
         self.engine.start(self.case)
         self.engine.reply(self.case, "We enabled Managed Prometheus but there is no data in the workspace at all")

@@ -30,6 +30,8 @@ NONE_WORDS = re.compile(i18n.combine(r"\b(no|none|nothing|not at all|missing too
 OK_WORDS = re.compile(i18n.combine(r"\b(yes|yep|fine|working|ok|okay|healthy|flowing|visible|collected|arriv\w+)\b", "ok_words"), re.I)
 SOME_WORDS = re.compile(i18n.combine(r"\b(some|partial|partly|only)\b", "some_words"), re.I)
 LONG_TEXT = 800
+DONT_KNOW = re.compile(r"\b(?:i\s*(?:do\s*not|don'?t)\s*know|not\s+sure|no\s+idea|dunno|unsure|unknown|n[aã]o\s+sei|no\s+s[eé]|ni\s+idea|je\s+ne\s+sais\s+pas|je\s+sais\s+pas|"
+                       r"wei(?:ss|ß)\s+(?:ich\s+)?nicht|keine\s+ahnung|non\s+so|boh)\b|لا\s+أ?عرف|لست\s+متأكد|مش\s+عارف", re.I)
 
 
 def msg(text: str, replies: list[tuple[str, str]] | None = None) -> dict:
@@ -232,6 +234,8 @@ class Engine:
             return self._confirm_scenario(case, action.split(":", 1)[1])
         if action == "rephrase":
             return [msg(_("Enter the case description again, or add what was missed. Everything entered so far is evaluated together."))]
+        if action == "unknown" or (text and len(text) < 60 and DONT_KNOW.search(text)):
+            return self._dont_know(case)
         if case.suggested and YES.match(text):
             return self._confirm_scenario(case, case.suggested)
         if not text:
@@ -245,12 +249,27 @@ class Engine:
         replies = [(_("Yes: {scenario}", scenario=self._scenario_label(order[0])), f"confirm:{order[0]}")]
         replies += [(self._scenario_label(k), f"scenario:{k}") for k in order[1:]]
         replies.append((_("Let me rephrase"), "rephrase"))
+        replies.append((_("I don't know yet"), "unknown"))
         if result.ambiguous:
             out.append(msg(_("The description doesn't clearly separate **{first}** from **{second}**. Which one matches what the customer described?",
                              first=self._scenario_label(order[0]), second=self._scenario_label(order[1])), replies))
         else:
             out.append(msg(_("This looks like **{scenario}**. Confirm the scenario, or pick another one.", scenario=self._scenario_label(order[0])), replies))
         return out
+
+    def _dont_know(self, case: Case) -> list[dict]:
+        """The engineer cannot tell the scenario yet: say what to find out, and offer to continue with the best guess."""
+        text = (_("No problem. To tell the scenarios apart, find out from the customer:") + "\n"
+                + "- " + _("Which metrics or jobs are missing, and which ones still arrive?") + "\n"
+                + "- " + _("What does `sum(up) by (cluster, job)` return for this cluster? No jobs at all means complete default metrics missing, some default jobs missing means partial, and only the customer's own jobs missing means custom metrics.") + "\n"
+                + "- " + _("When did it start, and what changed just before?"))
+        replies: list[tuple[str, str]] = []
+        if case.suggested:
+            text += "\n\n" + _("Until you know, you can continue with the most likely scenario (**{scenario}**); the guide still lists the checks and the evidence to request.", scenario=self._scenario_label(case.suggested))
+            replies.append((_("Continue with {scenario}", scenario=self._scenario_label(case.suggested)), f"confirm:{case.suggested}"))
+            replies += [(self._scenario_label(k), f"scenario:{k}") for k in playbook()["scenarios"] if k != case.suggested]
+        replies.append((_("Let me rephrase"), "rephrase"))
+        return [msg(text, replies)]
 
     def _playback(self, case: Case, result) -> str:
         scenario = playbook()["scenarios"][result.scenario]
@@ -355,6 +374,12 @@ class Engine:
             return self._deliver_plan(case)
         if not text:
             return [msg(_("Enter what is known, or choose \"That's all I have\"."))]
+        if len(text) < 60 and DONT_KNOW.search(text):
+            if not case.facts.get("platform") and "platform" not in case.skipped:
+                case.skipped.add("platform")
+                return [msg(_("The commands for both AKS and Arc-enabled Kubernetes will be listed."))] + self._next_fact_or_context(case)
+            case.optional_asked = True
+            return self._deliver_plan(case)
         case.issue_texts.append(text)
         added = self._merge(case, text)
         ack = [_("Noted: {items}.", items=", ".join(added)) if added else _("Noted.")]
