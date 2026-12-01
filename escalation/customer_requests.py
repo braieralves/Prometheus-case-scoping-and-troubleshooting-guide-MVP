@@ -1,8 +1,10 @@
 """What the engineer asks the customer to send: identifiers, screenshots, cluster and Azure configuration, custom scrape evidence."""
 from __future__ import annotations
 
+import re
+
 from .i18n import _
-from .knowledge import playbook, public_doc, wiki_entry
+from .knowledge import playbook
 
 CUSTOM_FLAGS = {"custom_cfg", "podmonitor", "servicemonitor"}
 
@@ -12,7 +14,7 @@ def _wants_custom(case) -> bool:
 
 
 def groups_for(case) -> list[dict]:
-    """The request groups that apply to this case, with items filtered by platform and scenario."""
+    """The request groups that apply to this case. Items marked "extra" are left out to keep the list short."""
     platform = case.facts.get("platform")
     groups = []
     for group in playbook()["customer_requests"]:
@@ -20,7 +22,7 @@ def groups_for(case) -> list[dict]:
             continue
         items = []
         for item in group["items"]:
-            if item.get("scope") == "custom" and not _wants_custom(case):
+            if item.get("extra") or (item.get("scope") == "custom" and not _wants_custom(case)):
                 continue
             platforms = item.get("platforms")
             if platforms and platform and platform not in platforms:
@@ -34,28 +36,19 @@ def groups_for(case) -> list[dict]:
     return groups
 
 
-def references(group: dict) -> str:
-    wiki = [f"[{wiki_entry(k)['title']}]({wiki_entry(k)['url']})" for k in group.get("wiki", [])]
-    docs = [f"[{public_doc(k)['title']}]({public_doc(k)['url']})" for k in group.get("docs", [])]
-    parts = []
-    if wiki:
-        parts.append(_("Internal wiki:") + " " + "; ".join(wiki))
-    if docs:
-        parts.append(_("Public docs:") + " " + "; ".join(docs))
-    return "  \n".join(parts)
+def first_sentence(text: str, limit: int = 220) -> str:
+    """First sentence of the text, cut at a word boundary when longer than the limit."""
+    sentence = re.split(r"(?<=[.!?。؟])\s", text.strip().replace("\n", " "), maxsplit=1)[0]
+    if len(sentence) <= limit:
+        return sentence
+    return sentence[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "..."
 
 
-def render(case, heading_level: int = 0) -> str:
-    """Markdown checklist of everything to request from the customer."""
+def render(case) -> str:
+    """Short checklist of what to request from the customer: one line per item, grouped."""
     out: list[str] = []
     for group in groups_for(case):
-        title = f"**{group['title']}**" if not heading_level else f"{'#' * heading_level} {group['title']}"
-        out.append(title)
-        out.append(group["intro"])
-        for item in group["items"]:
-            out.append(f"- [ ] {item['what']}\n  - {_('How:')} {item['how']}")
-        refs = references(group)
-        if refs:
-            out.append(refs)
+        out.append(f"**{group['title']}**")
+        out.extend(f"- [ ] {item['what']}: {first_sentence(item['how'], 120)}" for item in group["items"])
         out.append("")
     return "\n".join(out).strip()

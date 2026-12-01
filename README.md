@@ -28,12 +28,12 @@ The guide asks the engineer for the case description and a few facts, one step a
 | 1. Issue | Asks what the customer reported and plays back its understanding (what is missing, signals it noticed, metrics that are missing versus metrics that work). |
 | 2. Scenario | Proposes one of three scenarios and asks the engineer to confirm: **complete default metrics missing**, **partial default metrics missing**, **custom metrics missing**. For **custom metrics** it also asks whether the default metrics and other metrics are being collected, because the problem can be a general "no metrics collected". If nothing is collected, the case is handled as complete default metrics missing and the pipeline is checked first. |
 | 3. Information | Confirms the platform (AKS or Arc-enabled Kubernetes), then asks what the engineer already knows: metric/job names, onset and changes, network posture and custom config. It does **not** ask for resource IDs, because the engineer has no access to the customer's resources. |
-| 4. Causes | Gives a short, ranked context of probable causes with the reasons they fit this case, the wiki article for each, and matching **known issues**. |
-| 5. Customer | Lists the **questions to ask the customer** and the **evidence to request**, grouped as resource identifiers (cluster, workspace, DCR, DCE, Grafana), screenshots, cluster configuration (pod status, logs, ConfigMaps) and Azure configuration (DCR, DCE, associations, extension or Azure Monitor profile, network). For custom metrics it adds the custom scrape ConfigMaps, PodMonitor/ServiceMonitor, target workload, `/metrics` evidence and Prometheus UI targets. Each item has the command or portal path, with public documentation and wiki references. |
+| 4. Scope | Gives the scope: the scenario and the **three most likely causes**, each with one sentence, the first check to run and its wiki article, plus up to three matching **known issues**. |
+| 5. Customer | Lists the **questions to ask the customer** and a short **checklist of evidence to request**, one line per item with the command or portal path: resource identifiers (cluster, workspace, DCR, DCE), screenshots, cluster configuration (pod status, logs, ConfigMaps) and Azure configuration (DCR, DCE, associations, extension or Azure Monitor profile, network). For custom metrics it adds the custom scrape ConfigMaps, PodMonitor/ServiceMonitor, target workload and `/metrics` evidence. |
 | 6. Analyze | The engineer pastes or uploads what the customer sends (for example the collector's `technical-report.txt`); the guide explains each Critical/Warning finding, links the wiki article, and re-ranks the causes. New information typed in also re-ranks them. |
 | 7. Report | Generates the **technical report** (HTML and Markdown) at any time. |
 
-The technical report covers: case summary, where to start, probable causes in test order with how to confirm each, analysis of the evidence (when provided), what to request from the customer (and the optional collector), what to ask the customer, how to analyze the results, known issues to rule out, escalation guidance (throttling and ICM, support boundaries, PG escalation), internal wiki references, public Microsoft documentation, an architecture reference, and a draft message to the customer.
+The technical report is deliberately short (about one page) so a junior engineer can follow it: **case summary**, **scope**, the **three most likely causes** (with the first check and the wiki article for each), the evidence reviewed (when results were provided), **what to ask and request from the customer**, known issues to rule out, a few references (internal wiki first, then public docs) and a short draft message to the customer. Less important items in the playbook are marked `"extra": true` and left out of the lists.
 
 ## How it reasons
 
@@ -70,7 +70,7 @@ The engineer has no access to the customer's resources, so the collector runs **
 
 Prerequisites: PowerShell 5.1+ or 7+, Azure CLI (`az`), `kubectl` (and `kubelogin` for Entra-enabled clusters), and read access to the AKS cluster, the Azure Monitor workspace and the linked DCR/DCE resources.
 
-Run from the repository root, using the IDs the customer gave you (the guide prints this command with placeholders until you have them):
+Run from the repository root, using the IDs the customer gave you:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\diagnostic-starter\03-prometheus-evidence-collection.ps1 `

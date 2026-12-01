@@ -359,37 +359,36 @@ class Engine:
         ack = [_("Noted: {items}.", items=", ".join(added)) if added else _("Noted.")]
         return [msg(ack[0])] + self._next_fact_or_context(case)
 
-    # ------------------------------------------------------------------ stage 3: context, questions, collection
+    # ------------------------------------------------------------------ stage 3: scope, questions, customer requests
     def _deliver_plan(self, case: Case) -> list[dict]:
         case.stage = "analysis"
         ranking = self._ranking(case)
-        out = [msg(self._context_message(case, ranking))]
-        known = self._known_issues(case, ranking)
+        out = [msg(self.scope_text(case, ranking))]
+        known = self._known_issues(case, ranking)[:3]
         if known:
             out.append(msg(_("Before you spend time on a TSG, check whether this matches an **active known issue**:") + "\n" + "\n".join(
-                f"- [{k['title']}]({k['url']})" + (f"\n  _{self._first_sentence(k['text'])}_" if k["text"] else "") for k in known)))
-        out.append(msg(self._customer_questions(case)))
-        out.append(msg(_("**What to request from the customer.** Send them this list: resource IDs, screenshots, and the configuration of the cluster and the Azure resources. "
-                         "Each item says how they can get it, and the references point to the public docs and the wiki.") + "\n\n" + customer_requests.render(case)))
-        out.append(msg(self._collection_plan(case)))
-        out.append(msg(self._how_to_analyze(case),
+                f"- [{k['title']}]({k['url']})" for k in known)))
+        out.append(msg(self._customer_questions(case) + "\n\n" + _("**Request from the customer**") + "\n" + customer_requests.render(case)
+                       + "\n\n" + _("When the customer replies, paste the results here, or generate the technical report now."),
                        [(_("Generate the technical report"), "report"), (_("I have results to share"), "have_results")]))
         return out
 
     @staticmethod
     def _first_sentence(text: str, limit: int = 220) -> str:
-        sentence = re.split(r"(?<=[.!?。؟])\s", text.strip().replace("\n", " "), maxsplit=1)[0]
-        return sentence[:limit] + ("..." if len(sentence) > limit else "")
+        return customer_requests.first_sentence(text, limit)
 
-    def _context_message(self, case: Case, ranking: list[Ranked]) -> str:
+    def scope_text(self, case: Case, ranking: list[Ranked]) -> str:
+        """The scope: the scenario and the three most likely causes, each with its first check and wiki article."""
         scenario = self._scenario_label(case.scenario or "all_default")
-        lines = [_("**Scope: {scenario}.** These are the probable causes to test, in the suggested order. They are hypotheses, not conclusions:", scenario=scenario)]
-        for index, item in enumerate(ranking[:4], 1):
-            why = self._first_sentence(item.data["why"], 300)
-            signal = " " + (_("Fits the case: {items}.", items=", ".join(item.signals[:3])) if item.signals else _("Common cause for this kind of case."))
-            wiki_links = ", ".join(f"[{wiki_entry(k)['title']}]({wiki_entry(k)['url']})" for k in item.data.get("wiki", [])[:2])
-            lines.append(f"\n**{index}. {item.title}**\n{why}{signal}" + (f"\n   {_('Internal wiki:')} {wiki_links}" if wiki_links else ""))
-        lines.append("\n" + _("The wiki's own rule applies: get the results of the two pre-checks from the customer first (pod health, then what the workspace actually receives) because everything else depends on them."))
+        lines = [_("**Scope: {scenario}.** Most likely causes, in the order to check them:", scenario=scenario)]
+        for index, item in enumerate(ranking[:3], 1):
+            lines.append(f"\n**{index}. {item.title}**\n{self._first_sentence(item.data['why'], 170)}")
+            steps = item.data.get("confirm") or []
+            if steps:
+                lines.append(f"- {_('Check:')} {steps[0]}")
+            if item.data.get("wiki"):
+                entry = wiki_entry(item.data["wiki"][0])
+                lines.append(f"- {_('Internal wiki:')} [{entry['title']}]({entry['url']})")
         return "\n".join(lines)
 
     def _known_issues(self, case: Case, ranking: list[Ranked]) -> list[dict]:
@@ -408,7 +407,8 @@ class Engine:
         found += [k for _score, k in sorted(scored, key=lambda s: s[0], reverse=True)[:2]]
         return found[:5]
 
-    def _customer_questions(self, case: Case) -> str:
+    def questions_for(self, case: Case) -> list[dict]:
+        """The questions that still matter for this case (already answered or irrelevant ones are skipped)."""
         questions = []
         for item in playbook()["customer_questions"]:
             qid = item["id"]
@@ -418,48 +418,13 @@ class Engine:
                 continue
             if qid == "default_metrics" and case.facts.get("default_status") in ("ok", "none"):
                 continue
-            if item.get("scope") == "custom" and not customer_requests._wants_custom(case):
+            if item.get("extra") or (item.get("scope") == "custom" and not customer_requests._wants_custom(case)):
                 continue
-            questions.append(f"- **{item['q']}**\n  _{_('Why:')} {item['why']}_")
-        return _("**What to ask the customer** (so you're not guessing):") + "\n" + "\n".join(questions)
+            questions.append(item)
+        return questions
 
-    def _collection_plan(self, case: Case) -> str:
-        starter = playbook()["starter_project"]
-        aks = case.facts["aks_id"] or "<AKS_RESOURCE_ID>"
-        amw = case.facts["amw_id"] or "<AZURE_MONITOR_WORKSPACE_RESOURCE_ID>"
-        metric = f' `\n  -ExpectedMetricName "{case.facts["metrics"][0]}"' if case.facts["metrics"] else ""
-        command = (f'# {_("from the root of this repository, with the IDs the customer gave you")}\n'
-                   f'powershell -ExecutionPolicy Bypass -File .\\{starter["script"]} `\n  -AksResourceId "{aks}" `\n  -MonitorWorkspaceResourceId "{amw}"' + (f'{metric}' if metric else ""))
-        manual = []
-        for item in self._ranking(case)[:3]:
-            for step in item.data.get("confirm", [])[:2]:
-                manual.append(f"- {step}  _({_('for:')} {item.title.split('(')[0].strip()})_")
-        text = _("**Troubleshooting steps for the top causes, in order:**") + "\n" + ("\n".join(manual) or _("- Follow the wiki pre-checks.")) + "\n\n"
-        if case.facts.get("platform") == "arc":
-            text += _("**One-pass collector:** the diagnostic collector in this project (`{folder}`) supports **AKS only**. For an Arc-enabled cluster use the commands in the list above.",
-                      folder=starter["folder"]) + "\n\n"
-        else:
-            prerequisites = "\n".join("- " + p for p in starter["prerequisites"])
-            text += (_("**Optional one-pass collector (AKS).** If the customer prefers a single script, the collector in this project (`{folder}`) gathers the same evidence "
-                       "(DCR/DCE/AMPLS, pod status, logs, ConfigMaps, monitors, ingestion limits) and writes a technical report. It must run **on the customer's side** with their access. "
-                       "Prerequisites:", folder=starter["folder"])
-                     + f"\n{prerequisites}\n\n```powershell\n{command}\n```\n"
-                     + _("It asks for confirmation of the Azure sign-in and the AKS credentials step and **overwrites the local kubeconfig entry** for that cluster, so run it with the customer on a screen share. "
-                         "A local web UI is also available (`python {ui}`).", ui=starter["ui"]) + "\n\n")
-        return text + _("**Then review what the customer sends.** They should redact sensitive names first (ConfigMaps and logs can contain credentials). "
-                        "Paste or upload it here (for example `technical-report.txt`) and the guide will interpret it.")
-
-    def _how_to_analyze(self, case: Case) -> str:
-        return _(
-            "**How to read the results once the customer sends them**\n"
-            "1. Start with the executive summary and the **Critical** findings; fix those before anything else.\n"
-            "2. Look at the **ingestion charts**: utilization at or above 100% means the workspace drops data (that is an ICM for a limit increase per the limits TSG).\n"
-            "3. Check the **pods table**: 2/2 containers Ready and restarts that match the number of ConfigMap changes; OOMKilled means volume is too high.\n"
-            "4. Read **scrape failures** per job: connection refused means nothing listens, 404 means wrong path, 400 on node usually means TLS.\n"
-            "5. Treat IMDS, proxy and startup lines as noise unless they appear next to authentication, throttling or network errors.\n\n"
-            "Paste the results here to have them interpreted, or generate the **technical report** now with everything so far."
-        )
-
+    def _customer_questions(self, case: Case) -> str:
+        return _("**What to ask the customer** (so you're not guessing):") + "\n" + "\n".join(f"- {item['q']}" for item in self.questions_for(case))
     # ------------------------------------------------------------------ stage 4: analysis
     def _analysis(self, case: Case, text: str, action: str) -> list[dict]:
         if action == "have_results":
@@ -508,24 +473,18 @@ class Engine:
             summary += " " + _("Remember an **Incomplete** collection means some evidence is Unknown, not healthy.")
         out = [msg(summary)]
         important = [f for f in parsed.findings if f.severity in ("CRITICAL", "WARNING")]
-        for finding in important[:5]:
-            evidence = "\n".join(f"   - {e}" for e in finding.evidence[:3])
-            steps = "\n".join(f"   {i}. {s}" for i, s in enumerate(finding.next_steps, 1))
-            link = ""
-            if finding.hypothesis:
-                hyp = next((h for h in playbook()["hypotheses"] if h["id"] == finding.hypothesis), None)
-                if hyp and hyp.get("wiki"):
-                    entry = wiki_entry(hyp["wiki"][0])
-                    link = f"\n   Wiki: [{entry['title']}]({entry['url']})"
-            out.append(msg(f"**[{finding.severity}] {finding.title}**\n"
-                           + (_("What the evidence says:") + f"\n{evidence}\n" if evidence else "")
-                           + (_("What it means:") + f" {finding.meaning}\n" if finding.meaning else "")
-                           + (_("Next steps:") + f"\n{steps}" if steps else "") + link))
-        infos = [f for f in parsed.findings if f.severity == "INFO" and f.hypothesis]
-        if infos:
-            out.append(msg(_("Informational context worth keeping in mind: {items}.", items="; ".join(f.title for f in infos[:4]))))
+        lines = []
+        for finding in important[:4]:
+            line = f"- **[{finding.severity}] {finding.title}**"
+            if finding.meaning:
+                line += f": {self._first_sentence(finding.meaning, 160)}"
+            if finding.next_steps:
+                line += f"\n  {_('Next steps:')} {finding.next_steps[0]}"
+            lines.append(line)
+        if lines:
+            out[0]["text"] += "\n" + "\n".join(lines)
         ranking = self._ranking(case)
-        out.append(msg(_("With that evidence, the updated order of causes:") + "\n" + self._ranking_lines(ranking[:4])
+        out.append(msg(_("With that evidence, the updated order of causes:") + "\n" + self._ranking_lines(ranking[:3])
                        + "\n\n" + _("Start with: **{cause}**.", cause=ranking[0].title), [(_("Generate the technical report"), "report")]))
         return out
 

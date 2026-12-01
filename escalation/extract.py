@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from . import i18n
 
@@ -45,7 +46,7 @@ FLAGS: dict[str, str] = {
     "node_job": r"node job|node metrics|node[- ]exporter|nodeexporter|node_(cpu|memory)\w*[^.\n]{0,50}\b(missing|gone|no data|empty|not (showing|available|collected))",
     "labels_missing": r"labels? (are |is )?missing|missing labels?|kube_\w*labels|annotations|labelsallowlist|label allow ?list",
     "metric_specific": r"a specific metric|one metric|only one metric|this metric|that metric",
-    "custom_cfg": r"custom|prometheus-config|configmap (scrape|job|config)|scrape (config|job)|own metrics|application metrics|app metrics|exporter|redis|apache|nginx",
+    "custom_cfg": r"\bcustom(?!er)|prometheus-config|configmap (scrape|job|config)|scrape (config|job)|own metrics|application metrics|app metrics|exporter|redis|apache|nginx",
     "podmonitor": r"pod ?monitor",
     "servicemonitor": r"service ?monitor",
     "config_error": r"invalid|parse error|unmarshal|config-reader|yaml error",
@@ -57,20 +58,36 @@ FLAGS: dict[str, str] = {
     "ad_block": r"ad ?block|browser extension",
     "case": r"case[- ]sensitiv|upper ?case|lower ?case",
 }
-_FLAG_RE = {name: re.compile(i18n.combine(pattern, "flags", name), re.I) for name, pattern in FLAGS.items()}
-_NEGATION = re.compile(i18n.combine(r"\b(no|not|without|never|isn'?t|aren'?t|doesn'?t|don'?t|didn'?t|nor|none)\b|n't\b", "negation"), re.I)
-_CLAUSE_SPLIT = re.compile(i18n.combine(r"[.;!?\n,]|\bbut\b|\band\b", "conjunction"), re.I)
+class _Rules:
+    """The text patterns for English plus one other language, so patterns of unrelated languages never mix."""
+
+    def __init__(self, lang: str) -> None:
+        self.flags = {name: re.compile(i18n.combine(pattern, "flags", name, lang), re.I) for name, pattern in FLAGS.items()}
+        self.negation = re.compile(i18n.combine(r"\b(no|not|without|never|isn'?t|aren'?t|doesn'?t|don'?t|didn'?t|nor|none)\b|n't\b", "negation", None, lang), re.I)
+        self.clause_split = re.compile(i18n.combine(r"[.;!?\n,]|\bbut\b|\band\b", "conjunction", None, lang), re.I)
+        self.metric_split = re.compile(i18n.combine(r",|\bbut\b|\bwhile\b|\bhowever\b|\balthough\b", "conjunction", None, lang), re.I)
+        self.healthy = re.compile(i18n.combine(r"\b(fine|working|works|ok|okay|healthy|available|visible|present|arriv\w+|flowing|normal)\b", "healthy", None, lang), re.I)
+        self.broken = re.compile(i18n.combine(r"\b(missing|gone|absent|empty|not|no|n't|stopped|failing|failed)\b|n't", "broken", None, lang), re.I)
+        self.default_ok = re.compile(i18n.combine(
+            r"default (metrics|jobs|targets|collection)( \w+){0,3}? (are |look |looks |seem |seems )?(fine|ok|okay|working|healthy|available|flowing)|"
+            r"other (metrics|jobs|targets) (are |look |looks )?(fine|ok|okay|working|healthy|available|flowing)", "default_ok", None, lang), re.I)
+        self.hints = {scenario: hints + i18n.scenario_hints(scenario, lang) for scenario, hints in SCENARIO_HINTS.items()}
 
 
-def _negated(text: str, start: int) -> bool:
+@lru_cache(maxsize=None)
+def rules_for(lang: str) -> _Rules:
+    return _Rules(lang if lang != "en" else "")
+
+
+def _negated(text: str, start: int, rules: _Rules) -> bool:
     """True when a negation sits in the same clause just before the match ('no AMPLS', 'not using a proxy')."""
-    clause = _CLAUSE_SPLIT.split(text[max(0, start - 40):start])[-1]
-    return bool(_NEGATION.search(clause))
+    clause = rules.clause_split.split(text[max(0, start - 40):start])[-1]
+    return bool(rules.negation.search(clause))
 
 
-def detect_flags(text: str) -> set[str]:
-    return {name for name, pattern in _FLAG_RE.items() if any(not _negated(text, m.start()) for m in pattern.finditer(text))}
-
+def detect_flags(text: str, rules: _Rules | None = None) -> set[str]:
+    rules = rules or rules_for(i18n.language_of(text))
+    return {name for name, pattern in rules.flags.items() if any(not _negated(text, m.start(), rules) for m in pattern.finditer(text))}
 SCENARIO_HINTS: dict[str, list[tuple[str, float]]] = {
     "all_default": [(r"no (prometheus )?(data|metrics)", 3), (r"nothing", 2), (r"\bempty\b", 2), (r"all (the )?(default )?(metrics|jobs|data)", 3),
                     (r"stopped (flowing|collecting|sending)", 3), (r"enabled .{0,40}(but|and) (no|nothing)", 3), (r"completely|entire|every", 1.5),
@@ -78,7 +95,7 @@ SCENARIO_HINTS: dict[str, list[tuple[str, float]]] = {
     "partial_default": [(r"\bsome\b", 2), (r"\bonly\b", 1.5), (r"partial", 3), (r"one job|single job|some (scrape )?jobs", 3), (r"labels? (are |is )?missing|missing labels?", 3),
                         (r"intermittent|gaps?\b|appear and disappear", 3), (r"node (job|metrics)", 3), (r"kube-state|ksm|kubelet|cadvisor", 1.5),
                         (r"specific (default )?metric", 2), (r"windows", 1)],
-    "custom": [(r"custom", 4), (r"pod ?monitor|service ?monitor", 4), (r"prometheus-config|configmap", 2), (r"scrape (job|config)", 2.5), (r"own (app|application|metrics)", 3),
+    "custom": [(r"\bcustom(?!er)", 4), (r"pod ?monitor|service ?monitor", 4), (r"prometheus-config|configmap", 2), (r"scrape (job|config)", 2.5), (r"own (app|application|metrics)", 3),
                (r"application (metrics|exporter)|app metrics|exporter", 3), (r"redis|apache|nginx|kafka|mongo|postgres|mysql", 2), (r"target (is )?down|up ?== ?0", 1.5)],
 }
 
@@ -95,20 +112,16 @@ class Extracted:
     flags: set[str] = field(default_factory=set)
 
 
-_HEALTHY = re.compile(i18n.combine(r"\b(fine|working|works|ok|okay|healthy|available|visible|present|arriv\w+|flowing|normal)\b", "healthy"), re.I)
-_BROKEN = re.compile(i18n.combine(r"\b(missing|gone|absent|empty|not|no|n't|stopped|failing|failed)\b|n't", "broken"), re.I)
 _DEFAULT_METRIC = re.compile(r"^(node_|container_|kube_|kubelet_|apiserver_|coredns_|machine_|process_|go_)")
-_DEFAULT_OK = re.compile(i18n.combine(r"default (metrics|jobs|targets|collection)( \w+){0,3}? (are |look |looks |seem |seems )?(fine|ok|okay|working|healthy|available|flowing)|"
-                         r"other (metrics|jobs|targets) (are |look |looks )?(fine|ok|okay|working|healthy|available|flowing)", "default_ok"), re.I)
 
 
-def _clause_of(text: str, position: int) -> str:
+def _clause_of(text: str, position: int, rules: _Rules) -> str:
     start = max(text.rfind(c, 0, position) for c in ".;!?\n") + 1
     ends = [i for i in (text.find(c, position) for c in ".;!?\n") if i != -1]
     sentence_end = min(ends) if ends else len(text)
     # Split further at conjunctions so "X is missing but Y looks fine" is judged per part.
     lo, hi = start, sentence_end
-    for split in re.finditer(i18n.combine(r",|\bbut\b|\bwhile\b|\bhowever\b|\balthough\b", "conjunction"), text[start:sentence_end], re.I):
+    for split in rules.metric_split.finditer(text[start:sentence_end]):
         point = start + split.start()
         if point < position:
             lo = start + split.end()
@@ -119,6 +132,7 @@ def _clause_of(text: str, position: int) -> str:
 
 
 def extract(text: str) -> Extracted:
+    rules = rules_for(i18n.language_of(text))
     result = Extracted()
     aks = AKS_ID.search(text)
     amw = AMW_ID.search(text)
@@ -136,8 +150,8 @@ def extract(text: str) -> Extracted:
             continue
         if "_" not in name and ":" not in name:
             continue
-        clause = _clause_of(stripped, match.start())
-        if _HEALTHY.search(clause) and not _BROKEN.search(clause):
+        clause = _clause_of(stripped, match.start(), rules)
+        if rules.healthy.search(clause) and not rules.broken.search(clause):
             healthy.append(name)
         else:
             metrics.append(name)
@@ -152,8 +166,8 @@ def extract(text: str) -> Extracted:
         if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])\s*(job|metrics|target)", lowered) and name not in jobs:
             jobs.append(name)
     result.jobs = jobs[:8]
-    result.flags = detect_flags(text)
-    if _DEFAULT_OK.search(text) or any(_DEFAULT_METRIC.match(m) for m in result.healthy_metrics):
+    result.flags = detect_flags(text, rules)
+    if rules.default_ok.search(text) or any(_DEFAULT_METRIC.match(m) for m in result.healthy_metrics):
         result.flags.add("default_ok")
     return result
 
@@ -168,10 +182,11 @@ class Classification:
 
 
 def classify(text: str) -> Classification:
+    rules = rules_for(i18n.language_of(text))
     scores = {key: 0.0 for key in SCENARIO_HINTS}
     reasons: dict[str, list[str]] = {key: [] for key in SCENARIO_HINTS}
-    for scenario, hints in SCENARIO_HINTS.items():
-        for pattern, weight in hints + i18n.scenario_hints(scenario):
+    for scenario, hints in rules.hints.items():
+        for pattern, weight in hints:
             match = re.search(pattern, text, re.I)
             if match:
                 scores[scenario] += weight

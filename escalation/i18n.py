@@ -122,10 +122,12 @@ def playbook_template(book: dict) -> dict:
 
 # ---------------------------------------------------------------------------------------------- patterns
 @lru_cache(maxsize=None)
-def pattern(section: str, name: str | None = None) -> str:
-    """Regex alternatives for one pattern in every supported language (the English one is supplied by the caller)."""
+def pattern(section: str, name: str | None = None, lang: str | None = None) -> str:
+    """Regex alternatives for one pattern: for the given language, or for every language when none is given."""
     parts: list[str] = []
     for code in LANGUAGES:
+        if lang is not None and code != lang:
+            continue
         data = load(code).get("patterns", {}).get(section)
         if data is None:
             continue
@@ -135,17 +137,25 @@ def pattern(section: str, name: str | None = None) -> str:
     return "|".join(parts)
 
 
-def scenario_hints(scenario: str) -> list[tuple[str, float]]:
+def scenario_hints(scenario: str, lang: str | None = None) -> list[tuple[str, float]]:
     hints: list[tuple[str, float]] = []
     for code in LANGUAGES:
+        if lang is not None and code != lang:
+            continue
         for regex, weight in load(code).get("patterns", {}).get("scenario_hints", {}).get(scenario, []):
             hints.append((regex, float(weight)))
     return hints
 
 
-def combine(english: str, section: str, name: str | None = None) -> str:
-    extra = pattern(section, name)
+def combine(english: str, section: str, name: str | None = None, lang: str | None = None) -> str:
+    extra = pattern(section, name, lang)
     return f"(?:{english})|(?:{extra})" if extra else english
+
+
+def language_of(text: str) -> str:
+    """Language used to read the engineer's text: the one detected in it, else the one in use."""
+    code = detect(text)
+    return code if code in available() else get_language()
 
 
 # ---------------------------------------------------------------------------------------------- detection

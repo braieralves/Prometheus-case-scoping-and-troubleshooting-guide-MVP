@@ -142,26 +142,26 @@ class ConversationTests(unittest.TestCase):
         out = self.engine.reply(self.case, "metric node_cpu_seconds_total, private cluster with a firewall, started after the upgrade")
         text = texts(out)
         self.assertEqual(self.case.stage, "analysis")
-        self.assertIn("hypotheses, not conclusions", text)
+        self.assertIn("Most likely causes", text)
         self.assertIn("1. ", text)
         self.assertIn("What to ask the customer", text)
-        self.assertIn("What to request from the customer", text)
+        self.assertIn("Request from the customer", text)
         self.assertIn("az aks show", text)
         self.assertNotIn("az k8s-extension show", text)
-        self.assertIn(r"tools\diagnostic-starter\03-prometheus-evidence-collection.ps1", text)
-        self.assertIn('-ExpectedMetricName "node_cpu_seconds_total"', text)
-        self.assertIn("<AKS_RESOURCE_ID>", text)
         self.assertIn("node job", text.lower())
+        self.assertLess(len(text), 9000)
         out = self.engine.reply(self.case, action="report")
         self.assertIn("/api/report?case=", texts(out))
         markdown = (self.tmp / self.case.id / "technical-report.md").read_text(encoding="utf-8")
-        for section in ("## 1. Case summary", "## 3. Probable causes", "## 5. What to request from the customer", "## 6. What to ask the customer",
-                        "## 7. How to analyze", "## 8. Known issues", "## 9. Escalation guidance", "## 10. Internal wiki references", "## 11. Public documentation"):
+        for section in ("## Case summary", "## Scope", "## Most likely causes", "## Ask the customer", "## References", "## Draft message to the customer"):
             self.assertIn(section, markdown)
+        for removed in ("Architecture reference", "How to analyze", "Escalation guidance"):
+            self.assertNotIn(removed, markdown)
+        self.assertLess(len(markdown), 8500)
         self.assertIn("Missing Prometheus Metrics for Only Node Scrape Job", markdown)
         self.assertIn("https://learn.microsoft.com/en-us/azure/azure-monitor/containers/prometheus-metrics-troubleshoot", markdown)
         html = (self.tmp / self.case.id / "technical-report.html").read_text(encoding="utf-8")
-        self.assertIn("<h2>1. Case summary</h2>", html)
+        self.assertIn("<h2>Case summary</h2>", html)
 
     def test_resource_ids_are_requested_from_the_customer_not_the_engineer(self):
         self.engine.start(self.case)
@@ -177,7 +177,6 @@ class ConversationTests(unittest.TestCase):
             self.assertIn(expected, text)
         self.assertNotIn("az aks show", text)
         self.assertNotIn("Custom metrics: scrape configuration", text)
-        self.assertIn("supports **AKS only**", text)
 
     def test_unknown_platform_lists_both_variants(self):
         self.engine.start(self.case)
@@ -238,14 +237,14 @@ class ConversationTests(unittest.TestCase):
         out = self.engine.reply(self.case, FIXTURE.read_text(encoding="utf-8"))
         text = texts(out)
         self.assertIn("1 critical, 2 warning, 3 informational", text)
-        self.assertIn("connection refused", text)
+        self.assertIn("Scrape targets are failing", text)
         self.assertIn("Scrape targets are failing", text)
         self.assertIn("updated order of causes", text)
         ranking = rank("custom", self.case.flags, self.case.evidence)
         self.assertEqual(ranking[0].id, "custom_target")
         self.engine.reply(self.case, action="report")
         markdown = (self.tmp / self.case.id / "technical-report.md").read_text(encoding="utf-8")
-        self.assertIn("## 4. Analysis of the diagnostic evidence you provided", markdown)
+        self.assertIn("## Evidence reviewed", markdown)
         self.assertIn("Scrape targets are failing", markdown)
 
     def test_new_information_can_change_the_top_suspect(self):

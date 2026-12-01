@@ -140,8 +140,8 @@
     {"id": "scope", "q": "Are all clusters affected or only this one? Are all jobs missing, or only some?", "why": "Separates cluster-wide pipeline problems from a single job or workload problem."},
     {"id": "network", "q": "Is the cluster private, behind a firewall/proxy, or are the workspace and DCE using Private Link (AMPLS)?", "why": "Network paths are a leading cause of complete loss of data (403 InvalidAccess, connection refused)."},
     {"id": "custom_cfg", "scope": "custom", "q": "Were the metrics added through a custom ConfigMap, PodMonitor or ServiceMonitor? Which namespace, service and port does the target use?", "why": "Custom jobs fail for different reasons than default jobs (target down, wrong path/port, selectors)."},
-    {"id": "throttling", "q": "Does the customer see throttling or high utilization on the Azure Monitor workspace (Active Time Series % Utilization, Events Per Minute Ingested % Utilization)?", "why": "Intermittent or partial data is often quota throttling, which needs an ICM for a limit increase when over 100%."},
-    {"id": "access", "q": "Can the customer run commands against the cluster and in the Azure portal during a call (screen share) and send you the outputs listed below?", "why": "We have no access to the customer's resources, so every piece of evidence comes from the customer."}
+    {"id": "throttling", "extra": true, "q": "Does the customer see throttling or high utilization on the Azure Monitor workspace (Active Time Series % Utilization, Events Per Minute Ingested % Utilization)?", "why": "Intermittent or partial data is often quota throttling, which needs an ICM for a limit increase when over 100%."},
+    {"id": "access", "extra": true, "q": "Can the customer run commands against the cluster and in the Azure portal during a call (screen share) and send you the outputs listed below?", "why": "We have no access to the customer's resources, so every piece of evidence comes from the customer."}
   ],
 
   "customer_requests": [
@@ -153,7 +153,7 @@
        {"what": "Arc-enabled Kubernetes cluster resource ID", "platforms": ["arc"], "how": "Portal: connected cluster > Properties > Resource ID, or `az connectedk8s show -g <rg> -n <cluster> --query id -o tsv`."},
        {"what": "Azure Monitor workspace resource ID the cluster should send to", "how": "Portal: Azure Monitor workspace > Properties > Resource ID. If the customer does not know it, it is in the DCR JSON under `destinations.monitoringAccounts[].accountResourceId`."},
        {"what": "DCR and DCE resource IDs (usually named `MSProm-<region>-<cluster>`) and the DCR association on the cluster", "how": "Portal: Monitor > Data Collection Rules and Data Collection Endpoints, or the commands in the Azure configuration list below."},
-       {"what": "Azure Managed Grafana resource ID, if the data is missing in Grafana", "how": "Portal: the Managed Grafana resource > Properties, plus the name of the Azure Monitor data source and the dashboard or panel."},
+       {"what": "Azure Managed Grafana resource ID, if the data is missing in Grafana", "how": "Portal: the Managed Grafana resource > Properties, plus the name of the Azure Monitor data source and the dashboard or panel.", "extra": true},
        {"what": "Subscription ID, region, and the UTC time window when the metric is missing", "how": "Ask for the first missing timestamp and whether it is still missing now."}
      ]},
     {"id": "screenshots", "title": "Screenshots",
@@ -163,8 +163,8 @@
        {"what": "The panel, workbook or Prometheus explorer query where the metric is missing, with the full query and the time range visible", "how": "Grafana panel (Inspect > Query), workbook, or Azure Monitor workspace > Prometheus explorer."},
        {"what": "Result of `sum(up) by (cluster, job)` for this cluster over the problem window", "how": "Shows which jobs report at all (node should be 1 or more per node). If default jobs are missing, this is not only a custom-metrics problem."},
        {"what": "Azure Monitor workspace > Metrics: **Active Time Series % Utilization** and **Events Per Minute Ingested % Utilization** (and the matching limits), last 24 hours and 7 days", "how": "Utilization at or above 100% means throttling (see the limits TSG)."},
-       {"what": "Cluster monitoring status: cluster > Monitor settings > Managed Prometheus enabled and the selected workspace", "platforms": ["aks"], "how": "Portal: AKS cluster > Monitor > Monitor Settings (or Insights > Configure monitoring)."},
-       {"what": "Cluster extensions page showing the `azuremonitor-metrics` extension and its provisioning state", "platforms": ["arc"], "how": "Portal: connected cluster > Extensions."},
+       {"what": "Cluster monitoring status: cluster > Monitor settings > Managed Prometheus enabled and the selected workspace", "platforms": ["aks"], "how": "Portal: AKS cluster > Monitor > Monitor Settings (or Insights > Configure monitoring).", "extra": true},
+       {"what": "Cluster extensions page showing the `azuremonitor-metrics` extension and its provisioning state", "platforms": ["arc"], "how": "Portal: connected cluster > Extensions.", "extra": true},
        {"what": "The Prometheus UI **Targets** page of the collector pod showing the custom job, its state and last error", "scope": "custom", "how": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090`, then open `http://localhost:9090/targets`."}
      ]},
     {"id": "cluster_config", "title": "Cluster state and configuration (kubectl, redact secrets first)",
@@ -175,8 +175,8 @@
        {"what": "`kubectl describe` of every ama-metrics pod that is not Ready or has restarts", "how": "`kubectl describe pod <pod> -n kube-system` (look for OOMKilled, Pending reasons, probe failures)."},
        {"what": "Collector logs, including the previous container if it restarted", "how": "`kubectl logs <ama-metrics pod> -n kube-system -c prometheus-collector` (add `--previous` after a restart) and `-c addon-token-adapter` for authentication errors."},
        {"what": "The settings ConfigMap (default targets, keep lists, minimal ingestion, debug mode)", "how": "`kubectl get configmap ama-metrics-settings-configmap -n kube-system -o yaml`, and `kubectl get configmap -n kube-system | grep ama-metrics` for the full list."},
-       {"what": "Nodes, taints and Windows pools", "how": "`kubectl get nodes -o wide` and `kubectl describe nodes | grep -i taint`. Windows pools need the `ama-metrics-win-node` pods."},
-       {"what": "Kubernetes and add-on versions plus any recent change (upgrade, scale, policy)", "how": "`kubectl version` and the cluster's activity log for the last 14 days."}
+       {"what": "Nodes, taints and Windows pools", "how": "`kubectl get nodes -o wide` and `kubectl describe nodes | grep -i taint`. Windows pools need the `ama-metrics-win-node` pods.", "extra": true},
+       {"what": "Kubernetes and add-on versions plus any recent change (upgrade, scale, policy)", "how": "`kubectl version` and the cluster's activity log for the last 14 days.", "extra": true}
      ]},
     {"id": "azure_config", "title": "Azure resource configuration (az CLI or portal JSON view)",
      "intro": "The Azure-side configuration that decides what is collected and where it is sent. The portal JSON view of each resource works too.",
@@ -186,9 +186,9 @@
        {"what": "Managed Prometheus extension of the cluster", "platforms": ["arc"], "how": "`az k8s-extension show --name azuremonitor-metrics --cluster-name <cluster> --resource-group <rg> --cluster-type connectedClusters -o json` (provisioning state, configuration settings)."},
        {"what": "DCR associations on the cluster", "how": "`az monitor data-collection rule association list --resource <cluster resource ID> -o json`."},
        {"what": "The Prometheus DCR (destinations, data flows, DCE reference)", "how": "`az monitor data-collection rule show --name <dcr> -g <rg> -o json`, or portal > DCR > JSON view. The destination must be the expected workspace."},
-       {"what": "The DCE (network access, private link)", "how": "`az monitor data-collection endpoint show --name <dce> -g <rg> -o json`."},
+       {"what": "The DCE (network access, private link)", "how": "`az monitor data-collection endpoint show --name <dce> -g <rg> -o json`.", "extra": true},
        {"what": "Network posture: private cluster or not, outbound type, firewall or proxy rules, and AMPLS (access modes and scoped resources, including the DCE and the workspace)", "how": "Portal: cluster > Networking; workspace > Networking; Monitor > Private Link Scopes. Ask whether the Azure Monitor endpoints are allowed through the firewall."},
-       {"what": "Workspace public network access and private endpoint connections", "how": "Portal: Azure Monitor workspace > Networking."}
+       {"what": "Workspace public network access and private endpoint connections", "how": "Portal: Azure Monitor workspace > Networking.", "extra": true}
      ]},
     {"id": "custom", "title": "Custom metrics: scrape configuration and evidence", "scope": "custom",
      "intro": "For custom metrics we need the exact configuration and proof that the application exposes the metric.",
@@ -199,7 +199,7 @@
        {"what": "The target workload: Service/Pod YAML with labels, port names and namespace", "how": "`kubectl get svc,pods -n <namespace> --show-labels` and `kubectl get svc <name> -n <namespace> -o yaml`. PodMonitor/ServiceMonitor selectors must match these labels."},
        {"what": "Proof that the endpoint exposes the metric", "how": "From inside the cluster: `curl http://<pod ip>:<port>/metrics | grep <metric name>`. Note the path, scheme (http or https), and any authentication the endpoint needs."},
        {"what": "Config parsing and target discovery logs", "how": "`kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader` and `-c targetallocator`; the collector log line that confirms the custom config was loaded."},
-       {"what": "The Prometheus UI `/config` and `/service-discovery` pages", "how": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090` then `http://localhost:9090/config` and `/service-discovery`. Custom jobs run in the replica pod, node jobs in the ama-metrics-node pods."},
+       {"what": "The Prometheus UI `/config` and `/service-discovery` pages", "how": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090` then `http://localhost:9090/config` and `/service-discovery`. Custom jobs run in the replica pod, node jobs in the ama-metrics-node pods.", "extra": true},
        {"what": "The metric name, expected labels and the PromQL query used, plus any relabeling, keep list or minimal ingestion settings that could drop the series", "how": "Ask for the query as typed. Check `metric_relabel_configs` in the scrape job and the minimal ingestion profile in the settings ConfigMap."}
      ]}
   ],
