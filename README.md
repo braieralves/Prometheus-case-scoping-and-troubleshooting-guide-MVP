@@ -28,12 +28,12 @@ The guide asks the engineer for the case description and a few facts, one step a
 | 1. Issue | Asks what the customer reported and plays back its understanding (what is missing, signals it noticed, metrics that are missing versus metrics that work). |
 | 2. Scenario | Proposes one of three scenarios and asks the engineer to confirm: **complete default metrics missing**, **partial default metrics missing**, **custom metrics missing**. For **custom metrics** it also asks whether the default metrics and other metrics are being collected, because the problem can be a general "no metrics collected". If nothing is collected, the case is handled as complete default metrics missing and the pipeline is checked first. |
 | 3. Information | Confirms the platform (AKS or Arc-enabled Kubernetes), then asks what the engineer already knows: metric/job names, onset and changes, network posture and custom config. It does **not** ask for resource IDs, because the engineer has no access to the customer's resources. |
-| 4. Scope | Gives the scope: the scenario and the **three most likely causes**, each with one sentence, the first check to run and its wiki article, plus up to three matching **known issues**. |
-| 5. Customer | Lists the **questions to ask the customer** and a short **checklist of evidence to request**, one line per item with the command or portal path: resource identifiers (cluster, workspace, DCR, DCE), screenshots, cluster configuration (pod status, logs, ConfigMaps) and Azure configuration (DCR, DCE, associations, extension or Azure Monitor profile, network). For custom metrics it adds the custom scrape ConfigMaps, PodMonitor/ServiceMonitor, target workload and `/metrics` evidence. |
-| 6. Analyze | The engineer pastes or uploads what the customer sends (for example the collector's `technical-report.txt`); the guide explains each Critical/Warning finding, links the wiki article, and re-ranks the causes. New information typed in also re-ranks them. |
+| 4. Scope | Gives the scope: the scenario and the **three most likely causes**, each with one sentence, the first check to run, the matching guidance from the **public documentation** and its internal wiki article, plus up to three matching **known issues**. |
+| 5. Customer | Lists the **questions to ask the customer** and a short **checklist of evidence to request**, one line per item with the command or portal path: resource identifiers (cluster, workspace, DCR, DCE), the **public troubleshooting script** (preferred, AKS), screenshots and, **if the customer cannot run the script**, the commands that collect the same information (pod status, logs, `mdsd.err`, ConfigMaps, DCR, DCE, associations, Azure Monitor profile or extension, network). For custom metrics it adds the custom scrape ConfigMaps, PodMonitor/ServiceMonitor, target workload and `/metrics` evidence. |
+| 6. Analyze | The engineer pastes or uploads what the customer sends (for example `TroubleshootDump.txt` from the public script, or `technical-report.txt` from the bundled collector); the guide explains each Critical/Warning finding, links the wiki article, and re-ranks the causes. New information typed in also re-ranks them. |
 | 7. Report | Generates the **technical report** (HTML and Markdown) at any time. |
 
-The technical report is deliberately short (about one page) so a junior engineer can follow it: **case summary**, **scope**, the **three most likely causes** (with the first check and the wiki article for each), the evidence reviewed (when results were provided), **what to ask and request from the customer**, known issues to rule out, a few references (internal wiki first, then public docs) and a short draft message to the customer. Less important items in the playbook are marked `"extra": true` and left out of the lists.
+The technical report is deliberately short (about one page) so a junior engineer can follow it: **case summary**, **scope**, the **three most likely causes** (with the first check and the wiki article for each), the evidence reviewed (when results were provided), **what to ask and request from the customer**, known issues to rule out, a few references (internal wiki first, then the public docs and the troubleshooting script) and a short draft message to the customer. Less important items in the playbook are marked `"extra": true` and left out of the lists.
 
 ## How it reasons
 
@@ -42,7 +42,8 @@ The guide is deterministic and rule based (no LLM, no external calls during the 
 - `escalation/extract.py` reads the engineer's text: resource IDs, metric and job names, signals (private cluster, AMPLS, 403, OOMKilled, PodMonitor, and so on), with negation handling ("no AMPLS") and "working vs missing" metrics.
 - `knowledge/playbook.json` holds the scenarios, the hypotheses with scoring signals, the questions for the customer, the wiki and public documentation references, and the mapping from diagnostic findings to causes.
 - `escalation/reasoning.py` ranks the hypotheses from scenario weights, signals and evidence. If default metrics are flowing, pipeline causes (DCR, network, AMPLS, auth) are demoted for custom-metric cases.
-- `escalation/analyzer.py` parses the diagnostic starter's `technical-report.txt` (findings, severities, evidence, resource IDs).
+- `escalation/analyzer.py` reads two kinds of results: the bundled collector's `technical-report.txt` (findings, severities, evidence, resource IDs) and the output of the public [troubleshooting script](https://github.com/Azure/prometheus-collector/tree/main/internal/scripts/troubleshoot) (`TroubleshootDump.txt`), mapped with the `script_rules` of the playbook.
+- Guidance from the **public documentation** is part of the playbook (`public` fields, shown as "Public docs:" lines with a link) next to the internal wiki references, so the scope and the report use both.
 
 Treat the output as hypotheses to test, not conclusions.
 
@@ -54,9 +55,9 @@ Language is detected with stop-word scoring (standard library only), ignoring co
 
 The translations were written without review by native speakers, so treat the wording as a first version and report errors. How it works:
 
-- Source text is English. `escalation/i18n.py` wraps texts in `_()` and looks them up in `knowledge/i18n/<code>.json`, falling back to English; the playbook is overlaid the same way.
+- Source text is English. `escalation/i18n.py` wraps texts in `_()` and looks them up in `knowledge/i18n/<code>.json`, falling back to English; the playbook is translated string by string with the same mechanism (`playbook` maps an English text to its translation, so adding or rewording a playbook entry only needs the new text translated).
 - Each language file has `ui` (messages), `chrome` (page labels), `playbook` (causes, questions, requests, steps) and `patterns` (regexes that let the extractor and scenario classifier understand text typed in that language).
-- `python -m escalation.i18n --template` writes `knowledge/i18n/_template.json` from the current English source. After changing English texts or the playbook, update the language files and run `python -m escalation.i18n --check <code>`, which verifies keys, placeholders, commands and flags, list lengths and regexes. The tests run the same check.
+- After changing English texts or the playbook, run `python -m escalation.i18n --todo <code>` to list the texts that still need a translation (`knowledge/i18n/_work/todo_<code>.json`), fill the values into `_work/done_<code>.json`, then `--apply <code>` to merge them (stale texts are dropped) and `--check <code>`, which verifies that every text is translated and that placeholders, commands, flags and regexes are intact. `--template` writes the full skeleton. The tests run the same check.
 
 ## Internal wiki
 
@@ -64,9 +65,17 @@ The wiki is the Azure Monitor support wiki on Azure DevOps (Insights, Workbooks 
 
 The pages are cached under `knowledge/wiki_cache/`, which is **git-ignored** because the content is internal. The committed playbook contains only article titles and links plus short paraphrased guidance. Generated cases (`cases/`) are git-ignored too.
 
-## Optional one-pass collector (AKS only)
+## Collecting the evidence
 
-The engineer has no access to the customer's resources, so the collector runs **on the customer's side** (ideally with the engineer on a screen share). It is an optional shortcut to the evidence list the guide gives the engineer; for Arc-enabled Kubernetes use the commands in that list. The collector lives in [`tools/diagnostic-starter`](tools/diagnostic-starter) (full documentation in its [README](tools/diagnostic-starter/README.md)). It is read-only: it gathers DCR/DCE/AMPLS associations, ama-metrics pod health and logs, scrape ConfigMaps and monitors, and the workspace ingestion limits, then writes a technical report.
+The engineer has no access to the customer's resources, so everything is collected **on the customer's side** (ideally with the engineer on a screen share).
+
+**Preferred (AKS): the public troubleshooting script.** The guide asks the customer to run [`TroubleshootError.ps1`](https://github.com/Azure/prometheus-collector/tree/main/internal/scripts/troubleshoot) in Azure Cloud Shell (`./TroubleshootError.ps1 -ClusterResourceId <cluster resource ID>`) and send `TroubleshootDump.txt` and `debugLogs.zip`. The script checks the cluster's Managed Prometheus profile, the DCR association and the ama-metrics pods and collects their logs. It supports AKS only.
+
+**If the customer cannot run the script** (and for Arc-enabled Kubernetes), the guide lists the commands that collect the most important information: `az aks show` / `az k8s-extension show`, the DCR associations and the DCR, `kubectl get` of the ama-metrics deployment, HPA and DaemonSets, `kubectl describe`, the container logs, `kubectl cp` of `mdsd.err` and the other collector logs, and the ConfigMaps.
+
+### Bundled collector (AKS, optional)
+
+This repository also contains its own collector, an alternative to the public script. It is an optional shortcut to the same evidence. The collector lives in [`tools/diagnostic-starter`](tools/diagnostic-starter) (full documentation in its [README](tools/diagnostic-starter/README.md)). It is read-only: it gathers DCR/DCE/AMPLS associations, ama-metrics pod health and logs, scrape ConfigMaps and monitors, and the workspace ingestion limits, then writes a technical report.
 
 Prerequisites: PowerShell 5.1+ or 7+, Azure CLI (`az`), `kubectl` (and `kubelogin` for Entra-enabled clusters), and read access to the AKS cluster, the Azure Monitor workspace and the linked DCR/DCE resources.
 

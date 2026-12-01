@@ -35,6 +35,15 @@ def looks_like_report(text: str) -> bool:
         any(FINDING.match(line) for line in text.splitlines()[:400])
 
 
+DUMP_MARKERS = re.compile(r"Microsoft-PrometheusMetrics|Checking resource group details|ClusterResourceId: '|ama-metrics (replicaset|daemonset)|"
+                          r"has Managed Prometheus enabled in the AKS-RP|isn't onboarded to Managed Prometheus|ama-metrics-win-node daemonset", re.I)
+
+
+def looks_like_troubleshoot_dump(text: str) -> bool:
+    """True for the output of the public troubleshooting script (TroubleshootDump.txt)."""
+    return not looks_like_report(text) and bool(DUMP_MARKERS.search(text))
+
+
 def parse_report(text: str) -> ParsedReport:
     findings: list[Finding] = []
     by_key: dict[tuple[str, str], Finding] = {}
@@ -71,6 +80,26 @@ def parse_report(text: str) -> ParsedReport:
                 break
     return ParsedReport(findings, aks.group(0) if aks else None, amw.group(0) if amw else None,
                         status_match.group(1).title() if status_match else None, looks_like_report(text))
+
+
+def parse_troubleshoot(text: str) -> ParsedReport:
+    """Reads the output of the public TroubleshootError.ps1 script (TroubleshootDump.txt) and maps its messages to findings."""
+    findings: list[Finding] = []
+    seen: set[int] = set()
+    rules = playbook().get("script_rules", [])
+    for line in text.splitlines():
+        for index, rule in enumerate(rules):
+            if index not in seen and re.search(rule["match"], line, re.I):
+                seen.add(index)
+                findings.append(Finding(rule["severity"], rule["title"], [line.strip()[:200]], rule["hypothesis"], rule["meaning"], list(rule["next"])))
+                break
+    aks = AKS_ID.search(text)
+    amw = AMW_ID.search(text)
+    return ParsedReport(findings, aks.group(0) if aks else None, amw.group(0) if amw else None, None, True)
+
+
+def parse_any(text: str) -> ParsedReport:
+    return parse_report(text) if looks_like_report(text) else parse_troubleshoot(text)
 
 
 def evidence_by_hypothesis(report: ParsedReport) -> dict[str, list[str]]:

@@ -35,7 +35,7 @@ class PlaybookTests(unittest.TestCase):
             for scenario in hyp["weights"]:
                 self.assertIn(scenario, book["scenarios"])
         for doc in book["public_docs"].values():
-            self.assertRegex(doc["url"], r"^https://learn\.microsoft\.com/en-us/")
+            self.assertRegex(doc["url"], r"^https://(learn\.microsoft\.com/en-us/|github\.com/Azure/prometheus-collector/)")
         for rule in book["analysis_map"]:
             if rule["hypothesis"]:
                 self.assertIn(rule["hypothesis"], {h["id"] for h in book["hypotheses"]})
@@ -113,6 +113,19 @@ class AnalyzerTests(unittest.TestCase):
 
     def test_rejects_plain_text(self):
         self.assertFalse(analyzer.looks_like_report("my metrics are missing since yesterday"))
+        self.assertFalse(analyzer.looks_like_troubleshoot_dump("my metrics are missing since yesterday"))
+
+    def test_parses_the_public_troubleshooting_script_output(self):
+        dump = (f"ClusterResourceId: '{AKS}'\nChecking resource group details...\n"
+                "AKS Cluster ResourceId: 'x has Managed Prometheus enabled in the AKS-RP\n"
+                "No entries with Microsoft-PrometheusMetrics found in the Data Collection Rule\n"
+                "ama-metrics replicaset pods not scheduled or failed to schedule.\n")
+        self.assertTrue(analyzer.looks_like_troubleshoot_dump(dump))
+        parsed = analyzer.parse_any(dump)
+        self.assertEqual(parsed.aks_id, AKS)
+        severities = {(f.severity, f.hypothesis) for f in parsed.findings}
+        self.assertEqual(severities, {("INFO", ""), ("CRITICAL", "dcr"), ("CRITICAL", "pods")})
+        self.assertEqual(set(analyzer.evidence_by_hypothesis(parsed)), {"dcr", "pods"})
 
 
 class ConversationTests(unittest.TestCase):
@@ -149,7 +162,7 @@ class ConversationTests(unittest.TestCase):
         self.assertIn("az aks show", text)
         self.assertNotIn("az k8s-extension show", text)
         self.assertIn("node job", text.lower())
-        self.assertLess(len(text), 9000)
+        self.assertLess(len(text), 12000)
         out = self.engine.reply(self.case, action="report")
         self.assertIn("/api/report?case=", texts(out))
         markdown = (self.tmp / self.case.id / "technical-report.md").read_text(encoding="utf-8")
@@ -157,11 +170,38 @@ class ConversationTests(unittest.TestCase):
             self.assertIn(section, markdown)
         for removed in ("Architecture reference", "How to analyze", "Escalation guidance"):
             self.assertNotIn(removed, markdown)
-        self.assertLess(len(markdown), 8500)
+        self.assertLess(len(markdown), 12000)
         self.assertIn("Missing Prometheus Metrics for Only Node Scrape Job", markdown)
         self.assertIn("https://learn.microsoft.com/en-us/azure/azure-monitor/containers/prometheus-metrics-troubleshoot", markdown)
         html = (self.tmp / self.case.id / "technical-report.html").read_text(encoding="utf-8")
         self.assertIn("<h2>Case summary</h2>", html)
+
+    def test_aks_cases_prefer_the_public_script_and_list_fallback_commands(self):
+        self.engine.start(self.case)
+        self.engine.reply(self.case, "No prometheus data at all in the workspace of the AKS cluster")
+        self.engine.reply(self.case, action="confirm:all_default")
+        out = self.engine.reply(self.case, action="done_facts")
+        text = texts(out)
+        self.assertIn("TroubleshootError.ps1 -ClusterResourceId", text)
+        self.assertIn("TroubleshootDump.txt", text)
+        self.assertIn("debugLogs.zip", text)
+        self.assertIn("If the customer cannot run the script", text)
+        self.assertIn("kubectl cp kube-system/<pod>:/opt/microsoft/linuxmonagent/mdsd.err", text)
+        self.assertIn("Public docs:", text)
+        self.assertLess(text.index("TroubleshootError.ps1"), text.index("If the customer cannot run the script"))
+        dump = "No entries with Microsoft-PrometheusMetrics found in the Data Collection Rule\nama-metrics daemonset pod not scheduled or failed to schedule."
+        out = self.engine.reply(self.case, dump)
+        self.assertIn("2 critical", texts(out))
+        self.assertIn("No Prometheus DCR is associated with the cluster", texts(out))
+
+    def test_arc_cases_do_not_get_the_aks_only_script(self):
+        self.engine.start(self.case)
+        self.engine.reply(self.case, "No prometheus data at all on an Arc-enabled Kubernetes cluster")
+        self.engine.reply(self.case, action="confirm:all_default")
+        text = texts(self.engine.reply(self.case, action="done_facts"))
+        self.assertIn("supports AKS only", text)
+        self.assertNotIn("TroubleshootError.ps1 -ClusterResourceId", text)
+        self.assertNotIn("If the customer cannot run the script", text)
 
     def test_resource_ids_are_requested_from_the_customer_not_the_engineer(self):
         self.engine.start(self.case)

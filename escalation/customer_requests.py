@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from .i18n import _
-from .knowledge import playbook
+from .knowledge import playbook, public_doc
 
 CUSTOM_FLAGS = {"custom_cfg", "podmonitor", "servicemonitor"}
 
@@ -30,10 +30,20 @@ def groups_for(case) -> list[dict]:
             label = item["what"]
             if platforms and not platform and len(platforms) < 2:
                 label = _("{item} ({platform} cluster)", item=label, platform="AKS" if platforms[0] == "aks" else "Arc-enabled Kubernetes")
-            items.append({"what": label, "how": item["how"]})
+            items.append({"what": label, "how": item["how"], "full": bool(item.get("full"))})
         if items:
             groups.append({**group, "items": items})
     return groups
+
+
+def public_hint(data: dict, default_doc: str | None = None) -> str:
+    """One line with the guidance taken from the public documentation, with a link to the page."""
+    text = data.get("public")
+    if not text:
+        return ""
+    docs = data.get("docs") or ([default_doc] if default_doc else [])
+    link = f" ([↗]({public_doc(docs[0])['url']}))" if docs else ""
+    return f"{_('Public docs:')} {text}{link}"
 
 
 def first_sentence(text: str, limit: int = 220) -> str:
@@ -48,7 +58,9 @@ def render(case) -> str:
     """Short checklist of what to request from the customer: one line per item, grouped."""
     out: list[str] = []
     for group in groups_for(case):
+        if group.get("fallback") and case.facts.get("platform") != "arc":
+            out.append(_("If the customer cannot run the script, ask for these commands instead (most important first):"))
         out.append(f"**{group['title']}**")
-        out.extend(f"- [ ] {item['what']}: {first_sentence(item['how'], 120)}" for item in group["items"])
+        out.extend(f"- [ ] {item['what']}: {item['how'] if item['full'] else first_sentence(item['how'], 120)}" for item in group["items"])
         out.append("")
     return "\n".join(out).strip()

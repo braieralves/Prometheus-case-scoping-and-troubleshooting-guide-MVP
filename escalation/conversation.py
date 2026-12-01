@@ -25,6 +25,7 @@ DONE = _start_words(r"that'?s all|that is all|nothing else|no more|done|skip|con
 REPORT = re.compile(i18n.combine(r"\b(generate|create|build|give me|make|write)\b.*\breport\b|^\s*report\s*$", "report"), re.I)
 RESTART = re.compile(i18n.combine(r"\b(new case|start over|restart|reset)\b", "restart"), re.I)
 AKS_WORD = re.compile(r"\baks\b|azure kubernetes", re.I)
+ARC_WORD = re.compile(r"\barc\b|arc-enabled|aks edge", re.I)
 NONE_WORDS = re.compile(i18n.combine(r"\b(no|none|nothing|not at all|missing too|also missing|all missing|everything is missing)\b", "none_words"), re.I)
 OK_WORDS = re.compile(i18n.combine(r"\b(yes|yep|fine|working|ok|okay|healthy|flowing|visible|collected|arriv\w+)\b", "ok_words"), re.I)
 SOME_WORDS = re.compile(i18n.combine(r"\b(some|partial|partly|only)\b", "some_words"), re.I)
@@ -106,7 +107,7 @@ class Engine:
         new_flags = found.flags - case.flags
         case.flags |= found.flags
         if not case.facts.get("platform"):
-            if "arc" in found.flags:
+            if ARC_WORD.search(text):
                 case.facts["platform"] = "arc"
                 notes.append(_("platform (Arc-enabled Kubernetes)"))
             elif AKS_WORD.search(text):
@@ -162,7 +163,7 @@ class Engine:
     @staticmethod
     def _maybe_ask_language(case: Case, text: str, action: str) -> list[dict] | None:
         """When the engineer writes in another language than the current one, ask which language to continue in."""
-        if not text or action or len(text) > LONG_TEXT or analyzer.looks_like_report(text):
+        if not text or action or len(text) > LONG_TEXT or analyzer.looks_like_report(text) or analyzer.looks_like_troubleshoot_dump(text):
             return None
         code = i18n.detect(text)
         if not code or code == case.language or code in case.language_asked or code not in i18n.available():
@@ -381,11 +382,17 @@ class Engine:
         """The scope: the scenario and the three most likely causes, each with its first check and wiki article."""
         scenario = self._scenario_label(case.scenario or "all_default")
         lines = [_("**Scope: {scenario}.** Most likely causes, in the order to check them:", scenario=scenario)]
+        scenario_hint = customer_requests.public_hint(playbook()["scenarios"].get(case.scenario or "all_default", {}), "troubleshoot")
+        if scenario_hint:
+            lines.append(scenario_hint)
         for index, item in enumerate(ranking[:3], 1):
             lines.append(f"\n**{index}. {item.title}**\n{self._first_sentence(item.data['why'], 170)}")
             steps = item.data.get("confirm") or []
             if steps:
                 lines.append(f"- {_('Check:')} {steps[0]}")
+            hint = customer_requests.public_hint(item.data)
+            if hint:
+                lines.append(f"- {hint}")
             if item.data.get("wiki"):
                 entry = wiki_entry(item.data["wiki"][0])
                 lines.append(f"- {_('Internal wiki:')} [{entry['title']}]({entry['url']})")
@@ -428,10 +435,10 @@ class Engine:
     # ------------------------------------------------------------------ stage 4: analysis
     def _analysis(self, case: Case, text: str, action: str) -> list[dict]:
         if action == "have_results":
-            return [msg(_("Paste the content of `technical-report.txt` (or the key findings and any log lines) in the box, or use **Upload evidence**."))]
+            return [msg(_("Paste the content of `technical-report.txt` or `TroubleshootDump.txt` (or the key findings and any log lines) in the box, or use **Upload evidence**."))]
         if not text:
             return [msg(_("Paste the technical report or the findings to interpret, or describe what the customer found."))]
-        if analyzer.looks_like_report(text):
+        if analyzer.looks_like_report(text) or analyzer.looks_like_troubleshoot_dump(text):
             return self._analyze_report(case, text)
         before = self._ranking(case)[:1]
         added = self._merge(case, text)
@@ -454,7 +461,7 @@ class Engine:
         return "\n".join(f"{i}. {r.title}" for i, r in enumerate(ranking, 1))
 
     def _analyze_report(self, case: Case, text: str) -> list[dict]:
-        parsed = analyzer.parse_report(text)
+        parsed = analyzer.parse_any(text)
         if parsed.aks_id and not case.facts["aks_id"]:
             case.facts["aks_id"] = parsed.aks_id
         if parsed.amw_id and not case.facts["amw_id"]:
@@ -483,6 +490,8 @@ class Engine:
             lines.append(line)
         if lines:
             out[0]["text"] += "\n" + "\n".join(lines)
+        else:
+            out[0]["text"] += "\n" + _("No failure was reported. Check the collected logs next (`mdsd.err`, the `prometheus-collector` log) and the scrape configuration.")
         ranking = self._ranking(case)
         out.append(msg(_("With that evidence, the updated order of causes:") + "\n" + self._ranking_lines(ranking[:3])
                        + "\n\n" + _("Start with: **{cause}**.", cause=ranking[0].title), [(_("Generate the technical report"), "report")]))

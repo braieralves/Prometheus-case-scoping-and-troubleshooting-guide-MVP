@@ -81,43 +81,58 @@ def _load_english_chrome() -> dict:
     return json.loads((I18N_DIR / "chrome.en.json").read_text(encoding="utf-8"))
 
 
-# ---------------------------------------------------------------------------------------------- playbook overlay
-def _merge(base, overlay):
-    if overlay is None:
-        return base
-    if isinstance(base, dict) and isinstance(overlay, dict):
-        merged = dict(base)
-        for key, value in overlay.items():
-            merged[key] = _merge(base[key], value) if key in base else value
-        return merged
-    if isinstance(base, list) and isinstance(overlay, list) and len(base) == len(overlay):
-        return [_merge(b, o) for b, o in zip(base, overlay)]
-    return overlay
+# ---------------------------------------------------------------------------------------------- playbook translations
+# The playbook is translated string by string: knowledge/i18n/<code>.json has {"playbook": {english text: translation}},
+# so adding or rewording an entry in the English playbook only needs the new texts translated.
+def _replace(obj, mapping: dict):
+    if isinstance(obj, str):
+        return mapping.get(obj, obj)
+    if isinstance(obj, list):
+        return [_replace(item, mapping) for item in obj]
+    if isinstance(obj, dict):
+        return {key: _replace(value, mapping) for key, value in obj.items()}
+    return obj
 
 
 def localize_playbook(book: dict, code: str) -> dict:
-    overlay = load(code).get("playbook")
-    return _merge(book, overlay) if overlay else book
+    mapping = load(code).get("playbook")
+    return _replace(book, mapping) if mapping else book
 
 
-# Fields of the playbook that are translated; everything else (ids, weights, URLs, regexes, commands' flags) is shared.
+def _collect_strings(obj, found: dict, key: str | None = None) -> None:
+    if isinstance(obj, str):
+        if key not in ("id", "key") and obj.strip():
+            found.setdefault(obj)
+    elif isinstance(obj, dict):
+        for name, value in obj.items():
+            _collect_strings(value, found, name)
+    elif isinstance(obj, list):
+        for value in obj:
+            _collect_strings(value, found, key)
+
+
 def playbook_template(book: dict) -> dict:
+    """The translatable part of the playbook (prose and commands shown to the engineer); ids, weights, URLs and regexes are shared."""
     def pick(obj: dict, keys: tuple[str, ...]) -> dict:
         return {k: copy.deepcopy(obj[k]) for k in keys if k in obj}
 
     template: dict = {}
-    template["scenarios"] = {key: pick(value, ("label", "summary", "examples", "decision_hint")) for key, value in book["scenarios"].items()}
-    template["hypotheses"] = [pick(h, ("id", "title", "why", "confirm")) for h in book["hypotheses"]]
-    template["customer_questions"] = [pick(q, ("id", "q", "why")) for q in book["customer_questions"]]
-    template["customer_requests"] = [
-        {**pick(g, ("id", "title", "intro")), "items": [pick(i, ("what", "how")) for i in g["items"]]} for g in book["customer_requests"]]
+    template["scenarios"] = {key: pick(value, ("label", "summary", "decision_hint", "public")) for key, value in book["scenarios"].items()}
+    template["hypotheses"] = [pick(h, ("title", "why", "confirm", "public")) for h in book["hypotheses"]]
+    template["customer_questions"] = [pick(q, ("q",)) for q in book["customer_questions"]]
+    template["customer_requests"] = [{**pick(g, ("title",)), "items": [pick(i, ("what", "how")) for i in g["items"]]} for g in book["customer_requests"]]
     template["default_metrics_check"] = dict(book["default_metrics_check"])
-    template["facts"] = [pick(f, ("key", "label", "ask", "how_to_get")) for f in book["facts"]]
+    template["facts"] = [pick(f, ("label", "ask", "how_to_get")) for f in book["facts"]]
     template["analysis_map"] = [pick(r, ("meaning", "next")) for r in book["analysis_map"]]
+    template["script_rules"] = [pick(r, ("title", "meaning", "next")) for r in book.get("script_rules", [])]
     template["wiki"] = {key: pick(value, ("why",)) for key, value in book["wiki"].items()}
-    template["starter_project"] = {"prerequisites": list(book["starter_project"]["prerequisites"]),
-                                   "outputs": [[name, what] for name, what in book["starter_project"]["outputs"]]}
     return template
+
+
+def playbook_strings(book: dict) -> list[str]:
+    found: dict[str, None] = {}
+    _collect_strings(playbook_template(book), found)
+    return list(found)
 
 
 # ---------------------------------------------------------------------------------------------- patterns
@@ -238,7 +253,7 @@ def template(book: dict) -> dict:
     return {
         "ui": {text: text for text in ui_strings()},
         "chrome": _load_english_chrome(),
-        "playbook": playbook_template(book),
+        "playbook": {text: text for text in playbook_strings(book)},
         "patterns": {
             "flags": {name: "" for name in FLAGS},
             "scenario_hints": {name: [] for name in SCENARIO_HINTS},
@@ -255,27 +270,17 @@ def _protected(text: str) -> list[str]:
     return sorted(token.strip("`") for token in _PROTECTED.findall(text))
 
 
-def _shape(base, other, path: str, errors: list[str]) -> None:
-    if isinstance(base, dict):
-        if not isinstance(other, dict) or set(base) != set(other):
-            errors.append(f"{path}: keys differ")
-            return
-        for key in base:
-            _shape(base[key], other[key], f"{path}.{key}", errors)
-    elif isinstance(base, list):
-        if not isinstance(other, list) or len(base) != len(other):
-            errors.append(f"{path}: list length differs")
-            return
-        for index, (b, o) in enumerate(zip(base, other)):
-            _shape(b, o, f"{path}[{index}]", errors)
-    elif isinstance(base, str):
-        if not isinstance(other, str) or not other.strip():
-            errors.append(f"{path}: missing translation")
-        elif path.endswith((".id", ".key")):
-            if base != other:
-                errors.append(f"{path}: must not change")
-        elif _protected(base) != _protected(other):
-            errors.append(f"{path}: code, commands, flags or placeholders changed: {sorted(set(_protected(base)) ^ set(_protected(other)))[:6]}")
+def _check_text(english: str, value: str, label: str, errors: list[str]) -> None:
+    if not isinstance(value, str) or not value.strip():
+        errors.append(f"{label}: empty translation for {english[:60]!r}")
+    elif placeholders(english) != placeholders(value):
+        errors.append(f"{label}: placeholders differ for {english[:60]!r}")
+    elif _protected(english) != _protected(value):
+        errors.append(f"{label}: code, commands or flags changed in {english[:60]!r}: {sorted(set(_protected(english)) ^ set(_protected(value)))[:6]}")
+    elif english[:1].isspace() != value[:1].isspace() or english[-1:].isspace() != value[-1:].isspace():
+        errors.append(f"{label}: leading/trailing space differs for {english[:60]!r}")
+    elif "|" in value and "|" not in english:
+        errors.append(f"{label}: '|' would break Markdown tables in {english[:60]!r}")
 
 
 def check(code: str, book: dict) -> list[str]:
@@ -286,28 +291,18 @@ def check(code: str, book: dict) -> list[str]:
     data = json.loads(path.read_text(encoding="utf-8"))
     source = template(book)
     errors: list[str] = []
-    ui = data.get("ui", {})
-    for key in source["ui"]:
-        if key not in ui:
-            errors.append(f"ui: missing {key[:60]!r}")
-            continue
-        value = ui[key]
-        if not value.strip():
-            errors.append(f"ui: empty translation for {key[:60]!r}")
-        elif placeholders(key) != placeholders(value):
-            errors.append(f"ui: placeholders differ for {key[:60]!r}")
-        elif _protected(key) != _protected(value):
-            errors.append(f"ui: code, commands or flags changed in {key[:60]!r}: {sorted(set(_protected(key)) ^ set(_protected(value)))[:6]}")
-        elif key[:1].isspace() != value[:1].isspace() or key[-1:].isspace() != value[-1:].isspace():
-            errors.append(f"ui: leading/trailing space differs for {key[:60]!r}")
-        elif "|" in value and "|" not in key:
-            errors.append(f"ui: '|' would break Markdown tables in {key[:60]!r}")
+    for section in ("ui", "playbook"):
+        translated = data.get(section, {})
+        for english in source[section]:
+            if english not in translated:
+                errors.append(f"{section}: missing {english[:60]!r}")
+            else:
+                _check_text(english, translated[english], section, errors)
     chrome_source = source["chrome"]
     for key, english in chrome_source.items():
         value = data.get("chrome", {}).get(key)
         if not value or placeholders(english) != placeholders(value):
             errors.append(f"chrome: bad or missing {key}")
-    _shape(source["playbook"], data.get("playbook", {}), "playbook", errors)
     patterns = data.get("patterns", {})
     for section, english in source["patterns"].items():
         value = patterns.get(section)
@@ -344,6 +339,38 @@ def _check_regex(value: str, label: str, errors: list[str], allow_empty: bool = 
         errors.append(f"{label}: matches the empty string")
 
 
+def todo(code: str, book: dict) -> dict:
+    """English texts that still need a translation in knowledge/i18n/<code>.json (or whose translation broke code/placeholders)."""
+    path = I18N_DIR / f"{code}.json"
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    source = template(book)
+    result: dict = {}
+    for section in ("ui", "playbook"):
+        translated = data.get(section, {})
+        pending = {}
+        for english in source[section]:
+            problems: list[str] = []
+            if english in translated:
+                _check_text(english, translated[english], section, problems)
+            if english not in translated or problems:
+                pending[english] = ""
+        result[section] = pending
+    result["chrome"] = {key: english for key, english in source["chrome"].items() if not data.get("chrome", {}).get(key)}
+    return result
+
+
+def apply(code: str, answers: dict, book: dict) -> None:
+    """Merge translated texts into the language file and drop texts that no longer exist in the English source."""
+    path = I18N_DIR / f"{code}.json"
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"ui": {}, "chrome": {}, "playbook": {}, "patterns": {}}
+    source = template(book)
+    for section in ("ui", "playbook"):
+        merged = {**data.get(section, {}), **{k: v for k, v in answers.get(section, {}).items() if v}}
+        data[section] = {english: merged[english] for english in source[section] if english in merged}
+    data["chrome"] = {**data.get("chrome", {}), **{k: v for k, v in answers.get("chrome", {}).items() if v}}
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
 if __name__ == "__main__":
     from .knowledge import _english_playbook
 
@@ -351,6 +378,18 @@ if __name__ == "__main__":
         target = I18N_DIR / "_template.json"
         target.write_text(json.dumps(template(_english_playbook()), ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"Wrote {target} ({len(ui_strings())} UI strings)")
+    if "--todo" in sys.argv:
+        code = sys.argv[sys.argv.index("--todo") + 1]
+        work = I18N_DIR / "_work"
+        work.mkdir(exist_ok=True)
+        pending = todo(code, _english_playbook())
+        (work / f"todo_{code}.json").write_text(json.dumps(pending, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"{code}: {sum(len(v) for v in pending.values())} texts to translate -> {work / f'todo_{code}.json'}")
+    if "--apply" in sys.argv:
+        code = sys.argv[sys.argv.index("--apply") + 1]
+        answers = json.loads((I18N_DIR / "_work" / f"done_{code}.json").read_text(encoding="utf-8"))
+        apply(code, answers, _english_playbook())
+        print(f"{code}: merged")
     if "--check" in sys.argv:
         problems = check(sys.argv[sys.argv.index("--check") + 1], _english_playbook())
         print("OK" if not problems else "\n".join(problems[:80]) + (f"\n... {len(problems)} problems" if len(problems) > 80 else ""))

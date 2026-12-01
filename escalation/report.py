@@ -56,6 +56,10 @@ def build_markdown(case: Case) -> str:
 
     add("## " + _("Scope"))
     add(f"{scenario['summary']} {scenario['decision_hint']}")
+    scenario_hint = customer_requests.public_hint(scenario, "troubleshoot")
+    if scenario_hint:
+        add("")
+        add(scenario_hint)
     add("")
 
     add("## " + _("Most likely causes"))
@@ -66,6 +70,9 @@ def build_markdown(case: Case) -> str:
             add("- **" + _("Evidence from the diagnostic report:") + f"** {note}")
         for step in item.data.get("confirm", [])[:1]:
             add("- " + _("Check:") + f" {step}")
+        hint = customer_requests.public_hint(item.data)
+        if hint:
+            add(f"- {hint}")
         if item.data.get("wiki"):
             entry = wiki_entry(item.data["wiki"][0])
             add("- " + _("Internal wiki:") + f" [{entry['title']}]({entry['url']})")
@@ -104,12 +111,14 @@ def build_markdown(case: Case) -> str:
     add("## " + _("References"))
     wiki_keys: list[str] = list(PRE_CHECK_WIKI)
     doc_keys: list[str] = ["troubleshoot", "enableArc" if case.facts.get("platform") == "arc" else "enable"]
+    if case.facts.get("platform") != "arc":
+        doc_keys.insert(1, "troubleshootScript")
     for item in top:
         wiki_keys.extend(item.data.get("wiki", [])[:1])
         doc_keys.extend(item.data.get("docs", [])[:1])
     add("**" + _("Internal wiki:") + "** " + "; ".join(f"[{wiki_entry(k)['title']}]({wiki_entry(k)['url']})" for k in list(dict.fromkeys(wiki_keys))[:4]))
     add("")
-    add("**" + _("Public docs:") + "** " + "; ".join(f"[{public_doc(k)['title']}]({public_doc(k)['url']})" for k in list(dict.fromkeys(doc_keys))[:3]))
+    add("**" + _("Public docs:") + "** " + "; ".join(f"[{public_doc(k)['title']}]({public_doc(k)['url']})" for k in list(dict.fromkeys(doc_keys))[:4]))
     add("")
 
     add("## " + _("Draft message to the customer"))
@@ -122,6 +131,8 @@ def build_markdown(case: Case) -> str:
                  "the ama-metrics pod status and logs, the ama-metrics ConfigMaps")
     if customer_requests._wants_custom(case):
         message += _(", and the custom scrape configuration (ConfigMap, PodMonitor or ServiceMonitor) with the target's `/metrics` output")
+    if case.facts.get("platform") != "arc":
+        message += _(". If possible, please run the public troubleshooting script and send `TroubleshootDump.txt` and `debugLogs.zip`")
     message += _(". Please review the files for sensitive names or credentials before sending them.")
     add("> " + message)
     return "\n".join(lines)

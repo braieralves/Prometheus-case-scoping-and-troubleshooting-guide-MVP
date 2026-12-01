@@ -27,6 +27,7 @@
   "Generate the technical report": "إنشاء التقرير التقني",
   "(collection {status}).": "(حالة الجمع: {status}).",
   "Remember an **Incomplete** collection means some evidence is Unknown, not healthy.": "تذكّر أن الجمع **Incomplete** يعني أن بعض الأدلة بحالة Unknown، وهذا لا يعني أنها سليمة.",
+  "No failure was reported. Check the collected logs next (`mdsd.err`, the `prometheus-collector` log) and the scrape configuration.": "لم يُبلَّغ عن أي إخفاق. الخطوة التالية هي فحص السجلات المجمّعة (`mdsd.err` وسجل `prometheus-collector`) وإعدادات الـ scrape.",
   "Note: it uses placeholders for the {items} until the customer sends them.": "ملاحظة: تُستخدم عناصر نائبة بدلًا من {items} إلى أن يرسلها العميل.",
   "platform (Arc-enabled Kubernetes)": "المنصة (Arc-enabled Kubernetes)",
   "Flowing": "تتدفق",
@@ -44,7 +45,7 @@
   "Add anything else that is already known to narrow the scope, in any form:\n- the **exact metric or job name** that is missing, and where the customer looks at it\n- **when it started** and what changed just before (enable, upgrade, scale, ConfigMap, network)\n- **network**: private cluster, firewall or proxy, AMPLS / Private Link\n- **custom config**: ama-metrics-prometheus-config, PodMonitor or ServiceMonitor, and the target": "أضف أي معلومات أخرى معروفة بالفعل لتضييق النطاق، بأي صيغة:\n- **الاسم الدقيق للمقياس أو job** المفقود، ومكان اطلاع العميل عليه\n- **وقت بدء المشكلة** وما الذي تغيّر قبلها مباشرة (تفعيل، ترقية، تغيير حجم، ConfigMap، شبكة)\n- **الشبكة**: cluster خاص، أو firewall أو proxy، أو AMPLS / Private Link\n- **الإعداد المخصص**: ama-metrics-prometheus-config أو PodMonitor أو ServiceMonitor، والهدف (target)",
   "Enter what is known, or choose \"That's all I have\".": "أدخل ما هو معروف، أو اختر «هذا كل ما لديّ».",
   "When the customer replies, paste the results here, or generate the technical report now.": "عند رد العميل، الصق النتائج هنا أو أنشئ التقرير الفني الآن.",
-  "Paste the content of `technical-report.txt` (or the key findings and any log lines) in the box, or use **Upload evidence**.": "الصق محتوى `technical-report.txt` (أو أهم النتائج وأي أسطر سجل) في المربع، أو استخدم **رفع الأدلة**.",
+  "Paste the content of `technical-report.txt` or `TroubleshootDump.txt` (or the key findings and any log lines) in the box, or use **Upload evidence**.": "الصق محتوى `technical-report.txt` أو `TroubleshootDump.txt` (أو النتائج الرئيسية وأي أسطر من السجلات) في المربع، أو استخدم **Upload evidence**.",
   "Paste the technical report or the findings to interpret, or describe what the customer found.": "الصق التقرير التقني أو النتائج لتفسيرها، أو صف ما توصّل إليه العميل.",
   "Noted. Paste `technical-report.txt` or the customer's command outputs to have them interpreted, or generate the technical report now.": "تم التسجيل. الصق `technical-report.txt` أو مخرجات أوامر العميل لتفسيرها، أو أنشئ التقرير التقني الآن.",
   "No structured findings were found (`[CRITICAL]`, `[WARNING]`, `[INFO]`). Paste `technical-report.txt` from the diagnostic run, or describe what the customer sees.": "لم يتم العثور على نتائج منظَّمة (`[CRITICAL]`، `[WARNING]`، `[INFO]`). الصق `technical-report.txt` من التشغيل التشخيصي، أو صف ما يراه العميل.",
@@ -80,7 +81,9 @@
   " and ": " و ",
   "With that evidence, the updated order of causes:": "مع هذه الأدلة، يصبح الترتيب المحدَّث للأسباب:",
   "**Request from the customer**": "**المطلوب من العميل**",
+  "Public docs:": "الوثائق العامة:",
   "{item} ({platform} cluster)": "{item} (cluster {platform})",
+  "If the customer cannot run the script, ask for these commands instead (most important first):": "إذا تعذّر على العميل تشغيل البرنامج النصي، يُطلب منه تنفيذ هذه الأوامر بدلًا من ذلك (الأهم أولًا):",
   "Hello, thank you for the details. To find why the Prometheus metrics are missing, we are checking the collection pipeline from the cluster to the Azure Monitor workspace. Could you confirm the exact metric or job names that are missing, when it started and what changed before it": "مرحبًا، شكرًا على التفاصيل. للوصول إلى سبب فقدان مقاييس Prometheus، نتحقق من مسار الجمع بدءًا من cluster وحتى Azure Monitor workspace. هل يمكنكم تأكيد أسماء المقاييس أو jobs المفقودة بالضبط، ووقت بدء المشكلة، وما الذي تغيّر قبلها",
   ", and whether the cluster uses a private network, firewall, proxy or Private Link? Please also send the cluster and Azure Monitor workspace resource IDs, the DCR and DCE configuration, screenshots of the missing metric and of the workspace utilization metrics, the ama-metrics pod status and logs, the ama-metrics ConfigMaps": "، وهل يستخدم cluster شبكة خاصة أو firewall أو proxy أو Private Link؟ يُرجى أيضًا إرسال معرّفات موارد cluster وAzure Monitor workspace، وإعدادات DCR وDCE، ولقطات شاشة للمقياس المفقود ولمقاييس استخدام workspace، وحالة pods ama-metrics وسجلاتها، وConfigMaps الخاصة بـ ama-metrics",
   ". Please review the files for sensitive names or credentials before sending them.": ". يُرجى مراجعة الملفات للتأكد من خلوها من الأسماء الحساسة أو بيانات الاعتماد قبل إرسالها.",
@@ -89,6 +92,7 @@
   "Not provided": "غير متوفر",
   ", and whether the default metrics (for example `up`, `node_*`, `kube_*`) from this cluster are being collected": "، وهل يتم جمع المقاييس الافتراضية (مثل `up` و`node_*` و`kube_*`) من هذا cluster",
   ", and the custom scrape configuration (ConfigMap, PodMonitor or ServiceMonitor) with the target's `/metrics` output": "، وإعدادات scrape المخصصة (ConfigMap أو PodMonitor أو ServiceMonitor) مع مخرجات `/metrics` الخاصة بالهدف",
+  ". If possible, please run the public troubleshooting script and send `TroubleshootDump.txt` and `debugLogs.zip`": ". إن أمكن، يُرجى تشغيل البرنامج النصي العام لاستكشاف الأخطاء وإرسال `TroubleshootDump.txt` و`debugLogs.zip`",
   "Not classified yet": "لم يُصنَّف بعد",
   "Technical report: missing Prometheus metrics from AKS or Arc-enabled Kubernetes": "التقرير التقني: فقدان مقاييس Prometheus من AKS أو Arc-enabled Kubernetes",
   "Case summary": "ملخص الحالة",
@@ -113,7 +117,6 @@
   "Default and other metrics": "المقاييس الافتراضية وغيرها",
   "Metrics / jobs named": "المقاييس / jobs المذكورة",
   "Signals mentioned": "الإشارات المذكورة",
-  "Public docs:": "الوثائق العامة:",
   "Item": "العنصر",
   "Evidence from the diagnostic report:": "الأدلة من التقرير التشخيصي:",
   "unknown": "غير معروف",
@@ -192,626 +195,295 @@
   "characters_sent": "... (تم إرسال {n} حرفًا)"
  },
  "playbook": {
-  "scenarios": {
-   "all_default": {
-    "label": "غياب كامل للمقاييس الافتراضية",
-    "summary": "لا تصل أي بيانات Prometheus من cluster إلى Azure Monitor workspace (على سبيل المثال: تغيب كل jobs عن استعلام up، أو تكون لوحات Grafana المعتمدة على المقاييس الافتراضية فارغة).",
-    "examples": [
-     "لا توجد بيانات Prometheus في Grafana",
-     "Azure Monitor workspace فارغ",
-     "توقفت المقاييس عن التدفق بعد تغيير أو تحديث للـ cluster",
-     "تم تفعيل Managed Prometheus لكن لا يظهر أي شيء"
-    ],
-    "decision_hint": "ابدأ بتحديد النطاق عبر استعلام up أولًا: sum(up) by (cluster, job) في workspace. إذا لم يُبلغ أي job، فافحص المسار بالكامل من البداية إلى النهاية: pods وDCR/DCE والمصادقة والشبكة والتقييد (throttling)."
-   },
-   "partial_default": {
-    "label": "غياب جزئي للمقاييس الافتراضية",
-    "summary": "تصل بعض الأهداف أو المقاييس الافتراضية بينما لا تصل أخرى: job واحد (مثل node أو kube-state-metrics)، أو مقاييس محددة، أو labels محددة، أو انقطاعات متقطعة.",
-    "examples": [
-     "مقاييس node فقط هي المفقودة",
-     "اختفت labels الخاصة بـ kube_pod_labels / KSM",
-     "بعض jobs الخاصة بـ scrape مفقودة",
-     "تظهر المقاييس وتختفي"
-    ],
-    "decision_hint": "حدّد أي jobs تعمل (up) وأيها لا تعمل، ثم افحص ما يخص الـ job المتعطل تحديدًا (settings ConfigMap، وkeep list، وminimal ingestion، وقائمة السماح للـ labels، وTLS، وWindows)."
-   },
-   "custom": {
-    "label": "غياب المقاييس المخصصة",
-    "summary": "المقاييس القادمة من jobs الـ scrape الخاصة بالعميل (ConfigMap أو PodMonitor أو ServiceMonitor) أو من exporters التطبيقات غير موجودة في workspace، بينما قد تكون المقاييس الافتراضية سليمة.",
-    "examples": [
-     "مقاييس التطبيق لا تظهر",
-     "job الـ scrape المخصص لا يجمع البيانات",
-     "أهداف PodMonitor أو ServiceMonitor مفقودة",
-     "هدف exporter متوقف (down)"
-    ],
-    "decision_hint": "تأكد أولًا من تدفق المقاييس الافتراضية، ثم تحقق من تحميل job المخصص، ومن اكتشاف الهدف وسلامته (واجهة Prometheus على المنفذ 9090 في pod الخاص بـ collector)، ومن عدم وجود ما يصفّي السلاسل أو يقيّدها."
-   }
-  },
-  "hypotheses": [
-   {
-    "id": "pods",
-    "title": "pods ama-metrics غير سليمة (CrashLoopBackOff أو OOMKilled أو Pending أو مفقودة)",
-    "why": "إذا لم تكن pods الخاصة بـ collector في حالة 2/2 Running فإن الفحوصات اللاحقة تكون مضللة، ولذلك فهذا هو الفحص المسبق الإلزامي الأول. تعني OOMKilled عادةً أن حجم المقاييس أكبر من قدرة pod، ويجب ربطها بفحص التقييد (throttling).",
-    "confirm": [
-     "kubectl get pods -n kube-system -o wide | findstr ama-metrics (المتوقع: 2/2 Running؛ وعدد pods الخاصة بـ node يساوي عدد nodes من نوع Linux)",
-     "kubectl describe pod <pod> -n kube-system (انظر Last State، ورمز الخروج 137 = OOMKilled، وEvents)"
-    ]
-   },
-   {
-    "id": "dcr",
-    "title": "DCR أو ارتباط DCR أو DCE مفقود أو مهيأ بشكل خاطئ",
-    "why": "يعرف collector وجهة إرسال البيانات من DCR الخاص بالـ cluster (واسمه MSProm-<region>-<cluster>) ومن ارتباطه. يؤدي غياب الارتباط أو وجود workspace وجهة خاطئ أو غياب DCE إلى ظهور 'No configuration present for the AKS resource'، ويُسجَّل كل 5 دقائق مع إعادة تشغيل pod كل 15 دقيقة.",
-    "confirm": [
-     "Azure portal: Monitor > Data collection rules > MSProm-<region>-<cluster> > Resources يعرض cluster؛ وعرض JSON يُظهر stream بقيمة Microsoft-PrometheusMetrics وأن destination = workspace",
-     "az monitor data-collection rule association list --resource <aks-id>",
-     "مسار إعادة الضبط إذا كان DCR خاطئًا: احذف DCR، ثم عطّل Managed Prometheus وأعد تفعيله"
-    ]
-   },
-   {
-    "id": "throttling",
-    "title": "تقييد الاستيعاب أو تجاوز الحصة في Azure Monitor workspace",
-    "why": "عندما تصل Active Time Series أو Events Per Minute Ingested إلى 100% من الحد، تُسقَط البيانات أثناء الاستيعاب. الأعراض المعتادة: تظهر البيانات وتختفي، أو تغيب بعض السلاسل. تجاوز 100% يعني فتح ICM لطلب رفع الحد (يوفّر TSG الخاص بالحدود الإرشادات والقالب).",
-    "confirm": [
-     "Azure portal: Azure Monitor workspace > Metrics > Active Time Series % Utilization وEvents Per Minute Ingested % Utilization (يجب أن تكون كلتاهما دون 100%)",
-     "ASC: workspace > علامة التبويب Azure Monitor Metrics"
-    ]
-   },
-   {
-    "id": "network",
-    "title": "مسار الشبكة محظور (firewall أو NSG أو proxy أو egress الخاص بـ cluster خاص)",
-    "why": "يجب أن يصل collector إلى نقطة استيعاب DCE ونقاط Microsoft Entra / Azure Monitor. كثيرًا ما تحظرها قواعد firewall وNSG وproxy وقواعد egress في cluster الخاص، فتظهر 'connection error' أو 'connection refused' أو 'Unavailable' في mdsd.err.",
-    "confirm": [
-     "kubectl exec -it <ama-metrics pod> -n kube-system -c prometheus-collector -- /bin/bash، ثم cat /opt/microsoft/linuxmonagent/mdsd.err",
-     "قارن قواعد الصادر في AKS وقواعد firewall لدى العميل مع نقاط Azure Monitor المطلوبة"
-    ]
-   },
-   {
-    "id": "ampls",
-    "title": "إعداد خاطئ لـ Azure Monitor Private Link Scope (AMPLS) أو private endpoint",
-    "why": "عند استخدام Private Link يجب أن يكون DCE ضمن AMPLS وأن يُحلَّ إلى عنوان IP خاص من cluster؛ وإلا يعيد الاستيعاب الخطأ 403 InvalidAccess (يظهر في mdsd.err). تعطيل الوصول العام على workspace أو DCE دون مسار خاص يعمل يحظر الاستيعاب بالكامل.",
-    "confirm": [
-     "يحتوي mdsd.err على 'Response Code: 403' / 'InvalidAccess'",
-     "workspace > Networking (الوصول العام)، وDCE > Networking، والموارد المضمّنة في نطاق AMPLS وأوضاع الوصول؛ وحلّ اسم مضيف الاستيعاب الخاص بـ DCE من node/pod"
-    ]
-   },
-   {
-    "id": "auth",
-    "title": "فشل المصادقة (addon-token-adapter / managed identity)",
-    "why": "يحصل container addon-token-adapter على token من MSI ليتمكن collector من الاستيعاب في workspace. الأخطاء هنا توقف الاستيعاب بالكامل حتى لو بدت pods سليمة.",
-    "confirm": [
-     "kubectl logs <ama-metrics pod> -n kube-system -c addon-token-adapter (عدم وجود أخطاء = المصادقة سليمة)",
-     "kubectl get secret aad-msi-auth-token -n kube-system --template={{.data.token}} | base64 --decode (تحقق من expires_on)"
-    ]
-   },
-   {
-    "id": "settings",
-    "title": "هدف افتراضي معطَّل أو مُصفّى في ama-metrics-settings-configmap (keep list / minimal ingestion)",
-    "why": "يمكن إيقاف كل هدف افتراضي في settings ConfigMap (مثل nodeexporter = false)، ويحتفظ ملف minimal ingestion (المفعّل افتراضيًا) بقائمة مقاييس منتقاة فقط لكل هدف افتراضي، ولذلك قد يغيب مقياس افتراضي معين بحكم التصميم. لا تتأثر مقاييس jobs المخصصة بقوائم keep الافتراضية.",
-    "confirm": [
-     "kubectl get configmap ama-metrics-settings-configmap -n kube-system -o yaml (default-targets-scrape-enabled, default-targets-metrics-keep-list, minimal-ingestion-profile)",
-     "استعلم عن sum(up) by (cluster, job) لمعرفة أي jobs تُبلغ"
-    ]
-   },
-   {
-    "id": "node_tls",
-    "title": "فشل job الخاص بـ node لأن node-exporter يستخدم TLS (job الخاص بـ node وحده متوقف)",
-    "why": "لا يدعم job الافتراضي لـ scrape الخاص بـ node بروتوكول TLS. إذا كان node-exporter مهيأً لاستخدام TLS (NODE_EXPORTER_TLS_ENABLED=true)، يُبلغ job الخاص بـ node بالقيمة 0 (HTTP 400 في صفحة targets بواجهة Prometheus) بينما تبقى jobs الافتراضية الأخرى سليمة.",
-    "confirm": [
-     "sum(up) by (cluster, job): node = 0 بينما kubelet/cadvisor تعمل (up)",
-     "kubectl port-forward لـ pod ama-metrics-node على 9090، ثم Status > Targets: 'server returned HTTP status 400 Bad Request' لـ node"
-    ]
-   },
-   {
-    "id": "ksm_labels",
-    "title": "فقدان labels أو annotations في kube-state-metrics (قائمة السماح للـ labels)",
-    "why": "لا تُجمَع labels وannotations في مقاييس kube_*_labels / kube_*_annotations إلا إذا سُمح بها عبر metricLabelsAllowlist / metricAnnotationsAllowList في azureMonitorProfile الخاص بالـ cluster. إذا أُعيد ضبط قائمة السماح أو عُدّلت، تختفي labels.",
-    "confirm": [
-     "az aks show -g <rg> -n <cluster> --query azureMonitorProfile (تحقق من metricLabelsAllowlist)",
-     "يعرض سجل تغييرات المورد في ASC (آخر 14 يومًا) القيم السابقة"
-    ]
-   },
-   {
-    "id": "custom_target",
-    "title": "هدف scrape مخصص غير قابل للوصول، أو مسار/منفذ خاطئ، أو مُصفّى بواسطة relabeling",
-    "why": "يتم تحميل job مخصص، لكن هدفه يرد بـ 'connection refused' أو HTTP 404/400 أو يتطلب مصادقة، فتكون up=0 ولا تُنتَج مقاييس. كما يمكن لإعدادات relabel أن تستبعد الهدف، وقد تُفشل حدود labels/السلاسل عملية scrape بالكامل.",
-    "confirm": [
-     "kubectl port-forward <ama-metrics pod> -n kube-system 9090، ثم افتح /config و/service-discovery و/targets (الصحة، آخر خطأ)",
-     "kubectl get pods,svc,endpoints -n <target namespace>",
-     "تحقق من مسار المقاييس (الافتراضي /metrics) والمنفذ والمخطط (scheme) وأي مصادقة"
-    ]
-   },
-   {
-    "id": "custom_cfg",
-    "title": "الإعداد المخصص غير محمَّل (ConfigMap غير صالح أو اسم أو مفتاح خاطئ) أو لم يتم التقاط PodMonitor/ServiceMonitor",
-    "why": "يجب تسمية ConfigMap بالاسم ama-metrics-prometheus-config في kube-system مع وضع الإعداد تحت data.prometheus-config؛ ويرفض config-reader ملف YAML أو إعداد scrape غير الصالح. أما PodMonitor/ServiceMonitor فمجموعة API الخاصة بـ CRD هي azmonitoring.coreos.com ويجب أن تتطابق selectors؛ ويوزّع targetallocator الأهداف. هذه الموارد المخصصة غير مدعومة على Arc-enabled Kubernetes.",
-    "confirm": [
-     "kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader (أخطاء التحليل)",
-     "kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c targetallocator",
-     "kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A"
-    ]
-   },
-   {
-    "id": "label_limits",
-    "title": "حدود labels أو السلاسل أو حساسية حالة الأحرف تُسقط السلسلة أو تُفشل scrape",
-    "why": "تجاوز حدود طول اسم/قيمة label أو عدد labels قد يُفشل job الـ scrape بالكامل (up=0)؛ أما labels التي تختلف في حالة الأحرف فقط فتُعامل كمكرّرة وتُسقَط.",
-    "confirm": [
-     "نص الخطأ في صفحة /targets بواجهة Prometheus للـ job",
-     "افحص labels السلسلة المفقودة بحثًا عن مكرّرات تختلف في حالة الأحرف فقط"
-    ]
-   },
-   {
-    "id": "windows",
-    "title": "عدم جمع مقاييس nodes من نوع Windows (ama-metrics-win-node)",
-    "why": "تستخدم nodes من نوع Windows pods مخصصة هي ama-metrics-win-node وأهدافًا افتراضية خاصة بـ Windows؛ وتغطي مشكلات معروفة منفصلة تعطل pods الخاصة بـ win-node وغياب daemonsets على clusters المُفعَّلة بـ Arc.",
-    "confirm": [
-     "kubectl get pods -n kube-system | findstr ama-metrics-win",
-     "kubectl logs <win pod> -n kube-system -c prometheus-collector"
-    ]
-   },
-   {
-    "id": "query_side",
-    "title": "البيانات موجودة في workspace لكن لا يمكن رؤيتها (الاستعلام أو Grafana أو RBAC أو المتصفح)",
-    "why": "إذا أعاد استعلام up بيانات للـ cluster فهذا يعني أن الجمع يعمل وأن المشكلة في مسار الاستعلام: مصدر بيانات Grafana وصلاحية Monitoring Data Reader، أو إضافات المتصفح التي تحظر الإعلانات، أو نقطة دخول الاستعلام على مستوى المورد (resource-centric).",
-    "confirm": [
-     "شغّل sum(up) by (cluster, job) في Azure Monitor workspace (Prometheus explorer) أو ASC",
-     "تحقق من دور Monitoring Data Reader للمستخدم أو لهوية Grafana على workspace"
-    ]
-   }
-  ],
-  "customer_questions": [
-   {
-    "id": "which_metrics",
-    "q": "ما المقاييس أو jobs المفقودة بالضبط، وأين يطّلع العميل عليها (لوحة Grafana أو workbook أو PromQL أو تنبيه)؟",
-    "why": "تحوّل عبارة «المقاييس مفقودة» إلى فرضية قابلة للاختبار، وتبيّن ما إذا كانت المشكلة في الجمع أم في الاستعلام."
-   },
-   {
-    "id": "default_metrics",
-    "q": "هل المقاييس الافتراضية (`up` و`node_*` و`container_*` و`kube_*`) وغيرها من مقاييس هذا cluster ظاهرة في workspace؟ وهل يعيد `sum(up) by (cluster, job)` الـ jobs الافتراضية (kubelet وcadvisor وnode وkube-state-metrics)؟",
-    "why": "قد تكون شكوى المقاييس المخصصة في الحقيقة مشكلة عامة هي «لا يتم جمع أي مقاييس». إذا كانت المقاييس الافتراضية مفقودة أيضًا فابدأ بالمسار وليس بالـ job المخصص."
-   },
-   {
-    "id": "onset",
-    "q": "هل عملت هذه المقاييس من قبل؟ إذا كان الأمر كذلك، فمتى توقفت (بتوقيت UTC) وما الذي تغيّر قبل ذلك مباشرة (تفعيل، ترقية، تغيير حجم، ConfigMap، شبكة، سياسة)؟",
-    "why": "يرتبط وقت البدء الواضح بالتغييرات وبأحداث ICM أو المنصة."
-   },
-   {
-    "id": "scope",
-    "q": "هل تتأثر كل clusters أم هذا cluster فقط؟ وهل كل jobs مفقودة أم بعضها فقط؟",
-    "why": "يفصل مشكلات المسار على مستوى cluster عن مشكلة job واحد أو workload واحد."
-   },
-   {
-    "id": "network",
-    "q": "هل cluster خاص، أو خلف firewall/proxy، أم أن workspace وDCE يستخدمان Private Link (AMPLS)؟",
-    "why": "تُعد مسارات الشبكة من الأسباب الرئيسية للفقدان الكامل للبيانات (403 InvalidAccess وconnection refused)."
-   },
-   {
-    "id": "custom_cfg",
-    "q": "هل أُضيفت المقاييس عبر ConfigMap أو PodMonitor أو ServiceMonitor مخصص؟ وما namespace وservice والمنفذ الذي يستخدمه الهدف؟",
-    "why": "تفشل jobs المخصصة لأسباب تختلف عن الـ jobs الافتراضية (هدف متوقف، مسار/منفذ خاطئ، selectors)."
-   },
-   {
-    "id": "throttling",
-    "q": "هل يلاحظ العميل تقييدًا (throttling) أو استخدامًا مرتفعًا على Azure Monitor workspace (Active Time Series % Utilization وEvents Per Minute Ingested % Utilization)؟",
-    "why": "غالبًا ما تكون البيانات المتقطعة أو الجزئية ناتجة عن تقييد الحصة، وهو يتطلب ICM لرفع الحد عند تجاوز 100%."
-   },
-   {
-    "id": "access",
-    "q": "هل يستطيع العميل تشغيل أوامر على cluster وفي Azure portal أثناء مكالمة (مشاركة الشاشة) وإرسال المخرجات المدرجة أدناه؟",
-    "why": "لا تتوفر صلاحية الوصول إلى موارد العميل، لذا يأتي كل دليل من العميل."
-   }
-  ],
-  "customer_requests": [
-   {
-    "id": "identifiers",
-    "title": "معرّفات الموارد والنافذة الزمنية",
-    "intro": "لا يمكن الاطلاع على موارد العميل، لذا فإن هذه المعرّفات هي أول ما يجب طلبه. أما الباقي (DCR وDCE والارتباط وحدود workspace) فيُستخرج منها.",
-    "items": [
-     {
-      "what": "معرّف مورد cluster من نوع AKS",
-      "how": "Azure portal: cluster > Properties > Resource ID، أو `az aks show -g <rg> -n <cluster> --query id -o tsv`."
-     },
-     {
-      "what": "معرّف مورد cluster من نوع Arc-enabled Kubernetes",
-      "how": "Azure portal: connected cluster > Properties > Resource ID، أو `az connectedk8s show -g <rg> -n <cluster> --query id -o tsv`."
-     },
-     {
-      "what": "معرّف مورد Azure Monitor workspace الذي ينبغي أن يرسل إليه cluster",
-      "how": "Azure portal: Azure Monitor workspace > Properties > Resource ID. إذا لم يكن العميل يعرفه، فهو موجود في JSON الخاص بـ DCR ضمن `destinations.monitoringAccounts[].accountResourceId`."
-     },
-     {
-      "what": "معرّفا مورد DCR وDCE (عادةً باسم `MSProm-<region>-<cluster>`) وارتباط DCR على cluster",
-      "how": "Azure portal: Monitor > Data Collection Rules وData Collection Endpoints، أو الأوامر الواردة في قائمة إعدادات Azure أدناه."
-     },
-     {
-      "what": "معرّف مورد Azure Managed Grafana، إذا كانت البيانات مفقودة في Grafana",
-      "how": "Azure portal: مورد Managed Grafana > Properties، بالإضافة إلى اسم مصدر بيانات Azure Monitor واللوحة أو dashboard المعنية."
-     },
-     {
-      "what": "معرّف الاشتراك (Subscription ID) والمنطقة والنافذة الزمنية بتوقيت UTC التي يغيب فيها المقياس",
-      "how": "اطلب أول طابع زمني مفقود، وهل ما زال المقياس مفقودًا حتى الآن."
-     }
-    ]
-   },
-   {
-    "id": "screenshots",
-    "title": "لقطات الشاشة",
-    "intro": "تُظهر لقطات الشاشة ما يراه العميل وتثبت العَرَض. اطلب أن يكون النطاق الزمني والاستعلام ظاهرين.",
-    "items": [
-     {
-      "what": "اللوحة أو workbook أو استعلام Prometheus explorer الذي يغيب فيه المقياس، مع ظهور الاستعلام كاملًا والنطاق الزمني",
-      "how": "لوحة Grafana (Inspect > Query) أو workbook أو Azure Monitor workspace > Prometheus explorer."
-     },
-     {
-      "what": "نتيجة `sum(up) by (cluster, job)` لهذا cluster خلال نافذة المشكلة",
-      "how": "تُظهر أي jobs تُبلغ أصلًا (ينبغي أن تكون قيمة node واحدة أو أكثر لكل node). إذا كانت jobs الافتراضية مفقودة، فالمشكلة ليست مقتصرة على المقاييس المخصصة."
-     },
-     {
-      "what": "Azure Monitor workspace > Metrics: **Active Time Series % Utilization** و**Events Per Minute Ingested % Utilization** (والحدود المقابلة لهما)، لآخر 24 ساعة وآخر 7 أيام",
-      "how": "يعني الاستخدام عند 100% أو أعلى وجود تقييد (throttling) (راجع TSG الخاص بالحدود)."
-     },
-     {
-      "what": "حالة مراقبة cluster: cluster > Monitor settings > تفعيل Managed Prometheus وworkspace المحدد",
-      "how": "Azure portal: AKS cluster > Monitor > Monitor Settings (أو Insights > Configure monitoring)."
-     },
-     {
-      "what": "صفحة Cluster extensions التي تعرض الامتداد `azuremonitor-metrics` وحالة provisioning الخاصة به",
-      "how": "Azure portal: connected cluster > Extensions."
-     },
-     {
-      "what": "صفحة **Targets** في واجهة Prometheus الخاصة بـ pod الـ collector، وتعرض job المخصص وحالته وآخر خطأ",
-      "how": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090`، ثم افتح `http://localhost:9090/targets`."
-     }
-    ]
-   },
-   {
-    "id": "cluster_config",
-    "title": "حالة cluster وإعداداته (kubectl، مع حجب الأسرار أولًا)",
-    "intro": "هذه هي الفحوصات من جهة cluster الواردة في الفحوصات المسبقة بـ wiki ودليل استكشاف الأخطاء العام. اطلب من العميل حفظ المخرجات في ملفات نصية.",
-    "items": [
-     {
-      "what": "حالة pods وworkloads الخاصة بـ ama-metrics",
-      "how": "`kubectl get pods -n kube-system -o wide | grep ama-metrics` و`kubectl get ds,deploy -n kube-system | grep ama-metrics`. المتوقع: Running مع Ready لجميع containers."
-     },
-     {
-      "what": "ناتج `kubectl describe` لكل pod من pods ama-metrics غير الجاهزة أو التي أُعيد تشغيلها",
-      "how": "`kubectl describe pod <pod> -n kube-system` (ابحث عن OOMKilled وأسباب Pending وإخفاقات probe)."
-     },
-     {
-      "what": "سجلات collector، بما فيها container السابق إذا أُعيد تشغيله",
-      "how": "`kubectl logs <ama-metrics pod> -n kube-system -c prometheus-collector` (أضف `--previous` بعد إعادة التشغيل) و`-c addon-token-adapter` لأخطاء المصادقة."
-     },
-     {
-      "what": "settings ConfigMap (الأهداف الافتراضية وقوائم keep وminimal ingestion ووضع debug)",
-      "how": "`kubectl get configmap ama-metrics-settings-configmap -n kube-system -o yaml`، و`kubectl get configmap -n kube-system | grep ama-metrics` للقائمة الكاملة."
-     },
-     {
-      "what": "nodes وtaints ومجموعات Windows",
-      "how": "`kubectl get nodes -o wide` و`kubectl describe nodes | grep -i taint`. تتطلب مجموعات Windows وجود pods باسم `ama-metrics-win-node`."
-     },
-     {
-      "what": "إصدارات Kubernetes والـ add-on بالإضافة إلى أي تغيير حديث (ترقية، تغيير حجم، سياسة)",
-      "how": "`kubectl version` وسجل النشاط (activity log) الخاص بالـ cluster لآخر 14 يومًا."
-     }
-    ]
-   },
-   {
-    "id": "azure_config",
-    "title": "إعدادات موارد Azure (az CLI أو عرض JSON في البوابة)",
-    "intro": "إعدادات Azure التي تحدد ما يُجمع وإلى أين يُرسل. ويصلح أيضًا عرض JSON لكل مورد في البوابة.",
-    "items": [
-     {
-      "what": "ملف Managed Prometheus الخاص بالـ cluster",
-      "how": "`az aks show -g <rg> -n <cluster> --query azureMonitorProfile -o json` (تفعيل المقاييس، وقائمة السماح لـ labels في kube-state-metrics)."
-     },
-     {
-      "what": "امتداد Managed Prometheus الخاص بالـ cluster",
-      "how": "`az k8s-extension show --name azuremonitor-metrics --cluster-name <cluster> --resource-group <rg> --cluster-type connectedClusters -o json` (حالة provisioning وإعدادات التهيئة)."
-     },
-     {
-      "what": "ارتباطات DCR على cluster",
-      "how": "`az monitor data-collection rule association list --resource <cluster resource ID> -o json`."
-     },
-     {
-      "what": "DCR الخاص بـ Prometheus (الوجهات وتدفقات البيانات ومرجع DCE)",
-      "how": "`az monitor data-collection rule show --name <dcr> -g <rg> -o json`، أو Azure portal > DCR > JSON view. يجب أن تكون الوجهة هي workspace المتوقع."
-     },
-     {
-      "what": "DCE (الوصول عبر الشبكة وPrivate Link)",
-      "how": "`az monitor data-collection endpoint show --name <dce> -g <rg> -o json`."
-     },
-     {
-      "what": "وضع الشبكة: هل cluster خاص أم لا، ونوع الصادر (outbound type)، وقواعد firewall أو proxy، وAMPLS (أوضاع الوصول والموارد المضمّنة، بما فيها DCE وworkspace)",
-      "how": "Azure portal: cluster > Networking؛ workspace > Networking؛ Monitor > Private Link Scopes. اسأل هل نقاط Azure Monitor مسموح بها عبر firewall."
-     },
-     {
-      "what": "الوصول العام إلى workspace واتصالات private endpoint",
-      "how": "Azure portal: Azure Monitor workspace > Networking."
-     }
-    ]
-   },
-   {
-    "id": "custom",
-    "title": "المقاييس المخصصة: إعدادات scrape والأدلة",
-    "intro": "تتطلب المقاييس المخصصة الإعداد الدقيق ودليلًا على أن التطبيق يعرض المقياس.",
-    "items": [
-     {
-      "what": "ConfigMaps الخاصة بـ scrape المخصص",
-      "how": "`kubectl get configmap ama-metrics-prometheus-config -n kube-system -o yaml`، بالإضافة إلى `ama-metrics-prometheus-config-node` و`ama-metrics-prometheus-config-node-windows` إن وُجدتا. يجب أن يكون الإعداد تحت `data.prometheus-config`."
-     },
-     {
-      "what": "تعريفات PodMonitor وServiceMonitor (مجموعة API `azmonitoring.coreos.com`)",
-      "how": "`kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A -o yaml`. غير مدعومة على Arc-enabled Kubernetes وفق المشكلة المعروفة: تحقق قبل قضاء الوقت هنا."
-     },
-     {
-      "what": "workload الهدف: ملف YAML الخاص بـ Service/Pod مع labels وأسماء المنافذ وnamespace",
-      "how": "`kubectl get svc,pods -n <namespace> --show-labels` و`kubectl get svc <name> -n <namespace> -o yaml`. يجب أن تتطابق selectors الخاصة بـ PodMonitor/ServiceMonitor مع هذه labels."
-     },
-     {
-      "what": "دليل على أن endpoint يعرض المقياس",
-      "how": "من داخل cluster: `curl http://<pod ip>:<port>/metrics | grep <metric name>`. دوّن المسار والمخطط (http أو https) وأي مصادقة يتطلبها endpoint."
-     },
-     {
-      "what": "سجلات تحليل الإعداد واكتشاف الأهداف",
-      "how": "`kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader` و`-c targetallocator`؛ وسطر سجل collector الذي يؤكد تحميل الإعداد المخصص."
-     },
-     {
-      "what": "صفحتا `/config` و`/service-discovery` في واجهة Prometheus",
-      "how": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090` ثم `http://localhost:9090/config` و`/service-discovery`. تعمل jobs المخصصة في pod الـ replica، وjobs الخاصة بـ node في pods ama-metrics-node."
-     },
-     {
-      "what": "اسم المقياس وlabels المتوقعة واستعلام PromQL المستخدم، بالإضافة إلى أي relabeling أو keep list أو إعدادات minimal ingestion قد تُسقط السلسلة",
-      "how": "اطلب الاستعلام كما كُتب. افحص `metric_relabel_configs` في job الـ scrape وملف minimal ingestion في settings ConfigMap."
-     }
-    ]
-   }
-  ],
-  "default_metrics_check": {
-   "ask": "بما أن مشكلة العميل تخص **المقاييس المخصصة**، فتأكد من أمر واحد أولًا: **هل يتم جمع المقاييس الافتراضية (مثل `up` و`node_*` و`container_*` و`kube_*`) وأي مقاييس أخرى من هذا cluster؟** فقد تكون شكوى المقاييس المخصصة في الحقيقة مشكلة عامة هي «لا يتم جمع أي مقاييس»، وهذا يغيّر نقطة البداية.",
-   "ok": "المقاييس الافتراضية تتدفق، أي أن مسار الجمع (pods وDCR/DCE والشبكة والمصادقة) يعمل، ومن المرجح أن تنحصر المشكلة في job الـ scrape المخصص أو هدفه.",
-   "none": "إذا كانت **أي مقاييس لا تُجمع إطلاقًا** فمن المرجح ألا يكون job الـ scrape المخصص هو السبب. تم الآن تحديد نطاق هذه الحالة على أنها **غياب كامل للمقاييس الافتراضية**: عالج المسار أولًا (pods وDCR/DCE والمصادقة والشبكة والتقييد). ويأتي الإعداد المخصص في المرتبة الثانية.",
-   "partial": "تتدفق بعض المقاييس ولا تتدفق أخرى، لذا يبقى job المخصص هو المشتبه به الرئيسي، لكن لا يزال المسار بحاجة إلى فحص.",
-   "unsure": "لا يمكن استبعاد مشكلة جمع عامة بعد. **اطلب من العميل تشغيل `sum(up) by (cluster, job)` لهذا cluster** (في Grafana أو workbook أو Prometheus explorer الخاص بـ workspace). إذا كانت jobs الافتراضية (kubelet وcadvisor وnode وkube-state-metrics) مفقودة أيضًا، فهذه ليست حالة مقاييس مخصصة. أُضيف هذا الفحص إلى قائمة طلبات العميل."
-  },
-  "facts": [
-   {
-    "key": "platform",
-    "label": "المنصة",
-    "ask": "هل cluster الخاص بالعميل من نوع AKS أم Azure Arc-enabled Kubernetes",
-    "how_to_get": "اسأل العميل، أو افحص نوع المورد في حالة الدعم (Microsoft.ContainerService/managedClusters = AKS، وMicrosoft.Kubernetes/connectedClusters = Arc-enabled Kubernetes)."
-   },
-   {
-    "key": "metrics",
-    "label": "أسماء المقاييس أو jobs المتوقعة",
-    "ask": "أسماء المقاييس أو jobs المفقودة (مثل redis_up أو node_cpu_seconds_total أو اسم job)",
-    "how_to_get": "اطلب من العميل اسم مقياس واحد محدد، واللوحة أو الاستعلام أو التنبيه الذي يتوقع ظهوره فيه."
-   },
-   {
-    "key": "onset",
-    "label": "متى بدأت المشكلة وما الذي تغيّر",
-    "ask": "متى بدأت المشكلة وما الذي تغيّر قبلها مباشرة (تفعيل، ترقية، تغيير حجم، تغيير ConfigMap أو الشبكة)",
-    "how_to_get": "اطلب أول طابع زمني مفقود (UTC) والتغييرات الأخيرة. يعرض سجل تغييرات المورد في ASC (آخر 14 يومًا) تغييرات ملف cluster."
-   },
-   {
-    "key": "network",
-    "label": "وضع الشبكة",
-    "ask": "هل cluster خاص، أو يستخدم firewall/NSG/proxy، أو هل يستخدم workspace/DCE خاصية Private Link (AMPLS)",
-    "how_to_get": "AKS > Networking (cluster خاص، ونوع الصادر)، وworkspace > Networking (الوصول العام)، وارتباطات AMPLS الخاصة بـ DCE."
-   },
-   {
-    "key": "custom_cfg",
-    "label": "إعدادات scrape المخصصة",
-    "ask": "كيفية جمع المقاييس المخصصة (ConfigMap باسم ama-metrics-prometheus-config أو PodMonitor أو ServiceMonitor) والـ job أو الهدف",
-    "how_to_get": "kubectl get configmap -n kube-system | findstr ama-metrics; kubectl get podmonitors,servicemonitors -A (azmonitoring.coreos.com)."
-   }
-  ],
-  "analysis_map": [
-   {
-    "meaning": "نفدت ذاكرة collector، لذا تضيع البيانات حول كل إعادة تشغيل؛ ومن المرجح أن حجم المقاييس مرتفع جدًا بالنسبة إلى pod.",
-    "next": [
-     "شغّل فحص التقييد (الاستخدام فوق 100% يتطلب ICM لرفع الحد).",
-     "إذا لم يكن التقييد هو السبب، فاستعن بفريق AKS لمراجعة تخصيص موارد node (وفق دليل حالة pod)."
-    ]
-   },
-   {
-    "meaning": "لا تقوم containers غير الجاهزة أو التي أُعيد تشغيلها بعمليات scrape أو تصدير موثوقة. وإعادة التشغيل بعدد مساوٍ لعدد تغييرات settings ConfigMap أمر متوقع.",
-    "next": [
-     "kubectl describe pod <pod> -n kube-system للاطلاع على Last State ورمز الخروج (137 OOMKilled، 143 SIGTERM).",
-     "راجع سجلات container الذي أُعيد تشغيله باستخدام --previous."
-    ]
-   },
-   {
-    "meaning": "لا توجد pods للـ collector، أي أن add-on غير منشور (أو غير مجدول على أي node).",
-    "next": [
-     "تحقق من azureMonitorProfile.metrics.enabled على cluster وأعد تفعيل Managed Prometheus عند الحاجة.",
-     "تحقق من وجود taints أو ضغط على node أو سياسات admission تمنع النشر."
-    ]
-   },
-   {
-    "meaning": "من دون ارتباط DCR لا يملك collector وجهة workspace، فلا يُستوعَب أي شيء.",
-    "next": [
-     "تحقق من DCR باسم MSProm-<region>-<cluster> وعلامة التبويب Resources الخاصة به.",
-     "أعد الضبط بحذف DCR ثم تعطيل Managed Prometheus وإعادة تفعيله إذا كان DCR خاطئًا."
-    ]
-   },
-   {
-    "meaning": "الاستخدام عند 100% أو أعلى يعني أن workspace يُسقط البيانات؛ والاقتراب من الحد لا يترك أي هامش.",
-    "next": [
-     "إذا تجاوز 100%: أنشئ ICM باستخدام قالب TSG الخاص بالحدود (اطلب الرفع بناءً على القيمة المرصودة مضافًا إليها هامش).",
-     "قلّل حجم السلاسل عبر قوائم keep أو فترات scrape أثناء معالجة طلب رفع الحد."
-    ]
-   },
-   {
-    "meaning": "يعتمد الاستيعاب على مسار خاص يعمل. فمع تعطيل الوصول العام وعدم وجود رابط AMPLS، أو مع إعداد DNS خاص معطوب، لا يستطيع collector تسليم البيانات.",
-    "next": [
-     "تحقق من أن نطاق AMPLS يحتوي على workspace وDCE، ومن أوضاع الوصول.",
-     "حلّ اسم مضيف الاستيعاب الخاص بـ DCE من cluster؛ وابحث عن 403 InvalidAccess في mdsd.err."
-    ]
-   },
-   {
-    "meaning": "لا يستطيع collector المصادقة إلى workspace أو لا يملك إعدادًا للـ cluster.",
-    "next": [
-     "kubectl logs <pod> -c addon-token-adapter.",
-     "تأكد من وجود DCR وDCE وworkspace وارتباطها ببعضها؛ وراجع نتائج AMPLS وfirewall."
-    ]
-   },
-   {
-    "meaning": "لا يمكن الوصول إلى collector (أو إلى هدف scrape): مشكلات DNS أو firewall أو proxy أو TLS.",
-    "next": [
-     "حدّد ما إذا كان العنوان الفاشل هدف scrape أم نقطة نهاية Azure Monitor.",
-     "بالنسبة إلى نقاط Azure Monitor اتبع TSG الخاص بـ firewall وقارن نقاط النهاية المطلوبة بقواعد العميل."
-    ]
-   },
-   {
-    "meaning": "تُبلغ هذه jobs بالقيمة up=0، لذا فمقاييسها مفقودة. وتحدد الأدلة اسم job والهدف والخطأ (connection refused أو HTTP 404 وغيرها).",
-    "next": [
-     "افتح صفحة targets في واجهة Prometheus (port-forward على 9090) وأكّد الخطأ لكل هدف.",
-     "أصلح workload الذي يقف خلف الهدف: Service/endpoints والمنفذ ومسار المقاييس والمصادقة؛ ثم تأكد من أن up{job=...} = 1 في workspace."
-    ]
-   },
-   {
-    "meaning": "يتم رفض الإعداد المخصص، لذا لا تُحمَّل jobs الخاصة به أبدًا.",
-    "next": [
-     "kubectl logs <operator-targets pod> -c config-reader و -c targetallocator.",
-     "تحقق من اسم ConfigMap والمفتاح prometheus-config وملف YAML."
-    ]
-   },
-   {
-    "meaning": "ترسل الأهداف الافتراضية القائمة المنتقاة من المقاييس فقط؛ وقد يغيب مقياس افتراضي معين بحكم التصميم.",
-    "next": [
-     "قارن المقياس بقائمة minimal ingestion؛ وأضفه عبر default-targets-metrics-keep-list أو عطّل الملف (مع مراقبة الاستيعاب).",
-     "لا تتأثر مقاييس jobs المخصصة بهذا الملف."
-    ]
-   },
-   {
-    "meaning": "يُهيأ job مخصص على replica collector؛ ويجب التحقق من صحته هدفًا بهدف.",
-    "next": [
-     "نفّذ port-forward لـ pod الـ collector على المنفذ 9090 وراجع /config و/service-discovery و/targets.",
-     "تحقق من workload الهدف (Service وendpoints والمنفذ والمسار)."
-    ]
-   },
-   {
-    "meaning": "للعلم: مع إيقاف وضع debug لا يمكن فحص المقاييس التي جرى scrape لها فعليًا على المنفذ 9091.",
-    "next": [
-     "عند الحاجة فقط، فعّل وضع debug لفترة وجيزة (قد يؤثر في الأداء) وراجع 127.0.0.1:9091/metrics."
-    ]
-   },
-   {
-    "meaning": "قد تُفشل حدود طول/عدد labels job الـ scrape بالكامل.",
-    "next": [
-     "اقرأ الخطأ الدقيق في صفحة targets وقلّل حجم labels أو عددها في job المتأثر."
-    ]
-   },
-   {
-    "meaning": "ضوضاء معلوماتية تُشاهد عادةً في collectors السليمة. ولا تهم إلا إذا أظهرت السجلات نفسها أخطاء مصادقة أو تقييد أو شبكة.",
-    "next": [
-     "لا توقف التحقيق عند هذه الأسطر؛ وأعطِ الأولوية لنتائج Critical وWarning."
-    ]
-   }
-  ],
-  "wiki": {
-   "index": {
-    "why": "نقطة الدخول لكل حالة Managed Prometheus: صنّف الحالة، ثم نفّذ الفحصين المسبقين، ثم انتقل إلى TSG المناسب."
-   },
-   "landing": {
-    "why": "حدود الدعم وقوالب ICM المستخدمة في التصعيد إلى PG."
-   },
-   "tsgCollection": {
-    "why": "TSG الأساسي لفقدان المقاييس كليًا أو جزئيًا: فحص التقييد، والتحقق من البيانات في workspace، والتحقق من DCR، وحالة pods، والسجلات."
-   },
-   "tsgNode": {
-    "why": "حين يتعطل job الخاص بـ node فقط (node-exporter ومقاييس المضيف في kubelet/cAdvisor) بينما تعمل jobs الأخرى."
-   },
-   "tsgKsmLabels": {
-    "why": "فقدت مقاييس kube_*_labels / annotations الـ labels الخاصة بها: تحقق من metricLabelsAllowlist في azureMonitorProfile الخاص بالـ cluster."
-   },
-   "tsgLimits": {
-    "why": "كيفية طلب رفع حدود الاستيعاب والاستعلام والقواعد، وأي قالب ICM يُستخدم."
-   },
-   "tsgFirewall": {
-    "why": "أخطاء Connection refused / Unavailable: نقاط نهاية الـ agent محظورة بواسطة firewall أو NSG أو proxy."
-   },
-   "tsgAmpls": {
-    "why": "الخطأ 403 InvalidAccess في mdsd.err: تعذّر الوصول إلى DCE عبر Private Link أو إعداد خاطئ لوضع الوصول / نطاق AMPLS."
-   },
-   "tsgSelfManaged": {
-    "why": "خارج نطاق add-on الخاص بـ AKS: Prometheus المحلي أو المعتمد على VMs الذي يستخدم remote write."
-   },
-   "tsgResourceCentric": {
-    "why": "نقطة الدخول «view workspace metrics» في البوابة غير موجودة على blade المورد، أو أخطاء صلاحيات في سياق المورد."
-   },
-   "tsgAlerts": {
-    "why": "مشكلات تقييم القواعد؛ وهي ذات صلة عندما يكون «المقياس المفقود» ناتج قاعدة تسجيل (recording rule)."
-   },
-   "tsgQueryWorkbook": {
-    "why": "البيانات موجودة لكن لا يمكن الاستعلام عنها من workbook أو explorer أو Grafana."
-   },
-   "htPodStatus": {
-    "why": "الفحص المسبق 1: pods بحالة Running مع 2/2 containers، وأسباب إعادة التشغيل، وOOMKilled، وpods من نوع Pending أو المفقودة."
-   },
-   "htLogs": {
-    "why": "أي ملف سجل يجيب عن أي عَرَض (mdsd.err، collector-log.txt، MetricsExtensionConsoleDebugLog.log، addon-token-adapter، config-reader، targetallocator)."
-   },
-   "htQueryAmw": {
-    "why": "الفحص المسبق 2: تأكد مما يتلقاه workspace فعليًا (sum(up) by (cluster, job))."
-   },
-   "htEnableDisable": {
-    "why": "إلغاء التهيئة ثم إعادة التهيئة بشكل نظيف عندما يكون DCR أو الارتباط خاطئًا، أو للتبديل إلى workspace آخر."
-   },
-   "refArchitecture": {
-    "why": "المكونات ومسار البيانات: prometheus-collector وOTel collector وMetrics Extension وDCE وworkspace."
-   },
-   "refKubectl": {
-    "why": "مرجع سريع للأوامر."
-   },
-   "refQa": {
-    "why": "الأسئلة الشائعة من جلسة التعمق (private endpoints وAMPLS وArc)."
-   },
-   "labConfigMap": {
-    "why": "تطبيق عملي: كيف يعمل job scrape مخصص عبر ConfigMap وكيفية تحليله في ASC."
-   },
-   "labPodMonitor": {
-    "why": "تطبيق عملي: الـ scrape المخصص المعتمد على CRD، وموقع pod الـ operator-targets فيه."
-   },
-   "labWindows": {
-    "why": "جمع المقاييس من nodes من نوع Windows (ama-metrics-win-node)."
-   },
-   "labAmpls": {
-    "why": "تطبيق عملي لإعداد AMPLS؛ مفيد لإعادة إنتاج سلوك Private Link."
-   },
-   "labGeneral": {
-    "why": "مختبر تعلّم شامل للمنتج من البداية إلى النهاية."
-   }
-  },
-  "starter_project": {
-   "prerequisites": [
-    "Azure CLI (az) مسجَّل الدخول بحساب يمكنه قراءة AKS cluster وAzure Monitor workspace وموارد DCR/DCE/AMPLS",
-    "kubectl ضمن PATH (وkubelogin إذا كان cluster يستخدم مصادقة Microsoft Entra؛ إذ يثبّت الأمر az aks install-cli كليهما)",
-    "صلاحية الحصول على بيانات اعتماد مستخدم AKS، وسرد pods، وقراءة ConfigMaps وCRDs، وقراءة سجلات pods، وتنفيذ exec داخل container باسم prometheus-collector",
-    "Monitoring Reader (أو ما يعادله) على Azure Monitor workspace لقراءة مقاييس الاستيعاب"
-   ],
-   "outputs": [
-    [
-     "technical-report.html / technical-report.txt",
-     "البيئة، والنتائج المصنّفة Critical/Warning/Info، وخطوات استكشاف الأخطاء وإصلاحها، ومخططات الاستيعاب كصور، والوثائق الرسمية"
-    ],
-    [
-     "evidence-report.txt",
-     "كل الملفات المجمّعة في مستند نصي واحد (DCR/DCE/AMPLS وسجلات kubectl والبحث عن الأخطاء داخل container وConfigMaps وmonitors)"
-    ],
-    [
-     "ingestion-status.txt and ingestion-*.png",
-     "Events per minute وActive time series: الحد والاستخدام ونسبة الاستخدام والذروة والمخططات الخطية"
-    ],
-    [
-     "*-container-search.txt",
-     "بحث عن Error/warning/fail يُشغَّل داخل كل container من containers باسم prometheus-collector (kubectl exec -i ... -- /bin/bash)"
-    ],
-    [
-     "collection-issues.txt",
-     "ما تعذّر جمعه (الحالة Unknown لا تعني أنه سليم)"
-    ]
-   ]
-  }
+  "Complete default metrics missing": "غياب كامل للمقاييس الافتراضية",
+  "No Prometheus data from the cluster reaches the Azure Monitor workspace (for example every job is missing from the up query, or Grafana dashboards backed by default metrics are empty).": "لا تصل أي بيانات Prometheus من cluster إلى Azure Monitor workspace (على سبيل المثال: تغيب كل jobs عن استعلام up، أو تكون لوحات Grafana المعتمدة على المقاييس الافتراضية فارغة).",
+  "Scope with the up query first: sum(up) by (cluster, job) in the workspace. If no job is reporting, work the pipeline end to end: pods, DCR/DCE, authentication, network, throttling.": "ابدأ بتحديد النطاق عبر استعلام up أولًا: sum(up) by (cluster, job) في workspace. إذا لم يُبلغ أي job، فافحص المسار بالكامل من البداية إلى النهاية: pods وDCR/DCE والمصادقة والشبكة والتقييد (throttling).",
+  "The public troubleshooting guide checks, in this order: ingestion throttling, pod status, container logs, then the Prometheus UI and debug mode.": "يفحص دليل استكشاف الأخطاء العام العناصر بهذا الترتيب: تقييد الاستيعاب (throttling)، ثم حالة pods، ثم سجلات containers، ثم واجهة Prometheus UI ووضع التصحيح (debug mode).",
+  "Partial default metrics missing": "غياب جزئي للمقاييس الافتراضية",
+  "Some default targets or metrics arrive but others do not: one job (for example node or kube-state-metrics), specific metrics, specific labels, or intermittent gaps.": "تصل بعض الأهداف أو المقاييس الافتراضية بينما لا تصل أخرى: job واحد (مثل node أو kube-state-metrics)، أو مقاييس محددة، أو labels محددة، أو انقطاعات متقطعة.",
+  "Identify which jobs are up and which are not, then look at what is specific to the failing job (settings ConfigMap, keep list, minimal ingestion, label allow list, TLS, Windows).": "حدّد أي jobs تعمل (up) وأيها لا تعمل، ثم افحص ما يخص الـ job المتعطل تحديدًا (settings ConfigMap، وkeep list، وminimal ingestion، وقائمة السماح للـ labels، وTLS، وWindows).",
+  "A 1 to 2 minute gap during node updates is expected for metrics from the cluster-level collector (kube-state-metrics and custom targets).": "يُعد انقطاع لمدة 1 إلى 2 دقيقة أثناء تحديثات nodes أمرًا متوقعًا بالنسبة إلى المقاييس الواردة من collector على مستوى cluster (kube-state-metrics والأهداف المخصصة).",
+  "Custom metrics missing": "غياب المقاييس المخصصة",
+  "Metrics from the customer's own scrape jobs (ConfigMap, PodMonitor or ServiceMonitor) or application exporters are not in the workspace, while default metrics may be fine.": "المقاييس القادمة من jobs الـ scrape الخاصة بالعميل (ConfigMap أو PodMonitor أو ServiceMonitor) أو من exporters التطبيقات غير موجودة في workspace، بينما قد تكون المقاييس الافتراضية سليمة.",
+  "Confirm default metrics flow, then verify the custom job is loaded, the target is discovered and healthy (Prometheus UI on port 9090 of the collector pod), and that nothing filters or limits the series.": "تأكد أولًا من تدفق المقاييس الافتراضية، ثم تحقق من تحميل job المخصص، ومن اكتشاف الهدف وسلامته (واجهة Prometheus على المنفذ 9090 في pod الخاص بـ collector)، ومن عدم وجود ما يصفّي السلاسل أو يقيّدها.",
+  "The replica pod scrapes the custom ConfigMap, PodMonitor and ServiceMonitor targets, and the node DaemonSet pods scrape the node-level targets.": "تجمع pod الخاصة بـ replica الأهداف المخصصة في ConfigMap وPodMonitor وServiceMonitor، بينما تجمع pods الخاصة بـ DaemonSet على مستوى nodes أهداف مستوى node.",
+  "ama-metrics pods unhealthy (CrashLoopBackOff, OOMKilled, Pending or missing)": "pods ama-metrics غير سليمة (CrashLoopBackOff أو OOMKilled أو Pending أو مفقودة)",
+  "If the collector pods are not running 2/2 the downstream checks are misleading, so this is the mandatory first pre-check. OOMKilled usually means metric volume is too high for the pod and should be paired with the throttling check.": "إذا لم تكن pods الخاصة بـ collector في حالة 2/2 Running فإن الفحوصات اللاحقة تكون مضللة، ولذلك فهذا هو الفحص المسبق الإلزامي الأول. تعني OOMKilled عادةً أن حجم المقاييس أكبر من قدرة pod، ويجب ربطها بفحص التقييد (throttling).",
+  "kubectl get pods -n kube-system -o wide | findstr ama-metrics (expect 2/2 Running; node pods = number of Linux nodes)": "kubectl get pods -n kube-system -o wide | findstr ama-metrics (المتوقع: 2/2 Running؛ وعدد pods الخاصة بـ node يساوي عدد nodes من نوع Linux)",
+  "kubectl describe pod <pod> -n kube-system (Last State, exit code 137 = OOMKilled, Events)": "kubectl describe pod <pod> -n kube-system (انظر Last State، ورمز الخروج 137 = OOMKilled، وEvents)",
+  "Each ama-metrics pod should be Running, with restarts equal to the number of ConfigMap changes (the operator-targets pod may have one extra at the start). `kubectl describe pod` shows the reason; OOMKilled means the pod cannot keep up with the metric volume.": "يجب أن تكون كل pod من pods ama-metrics في حالة Running، وأن يساوي عدد مرات إعادة التشغيل عدد تغييرات ConfigMap (وقد تحتوي pod الخاصة بـ operator-targets على إعادة تشغيل إضافية واحدة عند البدء). يعرض الأمر `kubectl describe pod` السبب؛ وتعني OOMKilled أن pod لا تستطيع مواكبة حجم المقاييس.",
+  "DCR, DCR association or DCE missing or misconfigured": "DCR أو ارتباط DCR أو DCE مفقود أو مهيأ بشكل خاطئ",
+  "The collector learns where to send data from the cluster's DCR (named MSProm-<region>-<cluster>) and its association. A missing association, a wrong destination workspace or a missing DCE leads to 'No configuration present for the AKS resource', logged every 5 minutes with a pod restart every 15.": "يعرف collector وجهة إرسال البيانات من DCR الخاص بالـ cluster (واسمه MSProm-<region>-<cluster>) ومن ارتباطه. يؤدي غياب الارتباط أو وجود workspace وجهة خاطئ أو غياب DCE إلى ظهور 'No configuration present for the AKS resource'، ويُسجَّل كل 5 دقائق مع إعادة تشغيل pod كل 15 دقيقة.",
+  "Portal: Monitor > Data collection rules > MSProm-<region>-<cluster> > Resources shows the cluster; JSON view shows stream Microsoft-PrometheusMetrics and destination = the workspace": "Azure portal: Monitor > Data collection rules > MSProm-<region>-<cluster> > Resources يعرض cluster؛ وعرض JSON يُظهر stream بقيمة Microsoft-PrometheusMetrics وأن destination = workspace",
+  "az monitor data-collection rule association list --resource <aks-id>": "az monitor data-collection rule association list --resource <aks-id>",
+  "Reset path if the DCR is wrong: delete the DCR, then disable and enable Managed Prometheus again": "مسار إعادة الضبط إذا كان DCR خاطئًا: احذف DCR، ثم عطّل Managed Prometheus وأعد تفعيله",
+  "If the collector logs \"No configuration present for the AKS resource\" every 5 minutes, check that the DCR, the DCE and the Azure Monitor workspace exist.": "إذا سجّل collector الرسالة \"No configuration present for the AKS resource\" كل 5 دقائق، يُتحقق من وجود DCR وDCE وAzure Monitor workspace.",
+  "Ingestion throttling or quota exceeded on the Azure Monitor workspace": "تقييد الاستيعاب أو تجاوز الحصة في Azure Monitor workspace",
+  "When Active Time Series or Events Per Minute Ingested reaches 100% of the limit, data is dropped during ingestion. Typical symptoms: data appears and disappears, or some series are missing. Over 100% means an ICM to request a limit increase (the limits TSG gives the guidance and template).": "عندما تصل Active Time Series أو Events Per Minute Ingested إلى 100% من الحد، تُسقَط البيانات أثناء الاستيعاب. الأعراض المعتادة: تظهر البيانات وتختفي، أو تغيب بعض السلاسل. تجاوز 100% يعني فتح ICM لطلب رفع الحد (يوفّر TSG الخاص بالحدود الإرشادات والقالب).",
+  "Portal: Azure Monitor workspace > Metrics > Active Time Series % Utilization and Events Per Minute Ingested % Utilization (both must be below 100%)": "Azure portal: Azure Monitor workspace > Metrics > Active Time Series % Utilization وEvents Per Minute Ingested % Utilization (يجب أن تكون كلتاهما دون 100%)",
+  "ASC: workspace > Azure Monitor Metrics tab": "ASC: workspace > علامة التبويب Azure Monitor Metrics",
+  "In the workspace Metrics, Active Time Series % Utilization and Events Per Minute Ingested % Utilization must stay below 100%. Quota increases are requested from the workspace Support Request menu.": "في Metrics الخاصة بـ workspace، يجب أن يبقى كل من Active Time Series % Utilization وEvents Per Minute Ingested % Utilization أقل من 100%. تُطلب زيادات الحصة (quota) من قائمة Support Request في workspace.",
+  "Network path blocked (firewall, NSG, proxy or private cluster egress)": "مسار الشبكة محظور (firewall أو NSG أو proxy أو egress الخاص بـ cluster خاص)",
+  "The collector must reach the DCE ingestion endpoint and the Microsoft Entra / Azure Monitor endpoints. Firewalls, NSGs, proxies and private cluster egress rules commonly block them, producing 'connection error', 'connection refused' or 'Unavailable' in mdsd.err.": "يجب أن يصل collector إلى نقطة استيعاب DCE ونقاط Microsoft Entra / Azure Monitor. كثيرًا ما تحظرها قواعد firewall وNSG وproxy وقواعد egress في cluster الخاص، فتظهر 'connection error' أو 'connection refused' أو 'Unavailable' في mdsd.err.",
+  "kubectl exec -it <ama-metrics pod> -n kube-system -c prometheus-collector -- /bin/bash, then cat /opt/microsoft/linuxmonagent/mdsd.err": "kubectl exec -it <ama-metrics pod> -n kube-system -c prometheus-collector -- /bin/bash، ثم cat /opt/microsoft/linuxmonagent/mdsd.err",
+  "Compare the AKS outbound rules and the customer's firewall rules with the required Azure Monitor endpoints": "قارن قواعد الصادر في AKS وقواعد firewall لدى العميل مع نقاط Azure Monitor المطلوبة",
+  "The AKS outbound network rules list the endpoints the cluster must reach; compare them with the customer's firewall or proxy rules.": "تسرد قواعد الشبكة الصادرة لـ AKS نقاط النهاية التي يجب أن يصل إليها cluster؛ وتُقارن بقواعد firewall أو proxy لدى العميل.",
+  "Azure Monitor Private Link Scope (AMPLS) or private endpoint misconfiguration": "إعداد خاطئ لـ Azure Monitor Private Link Scope (AMPLS) أو private endpoint",
+  "With private link, the DCE must be in the AMPLS and resolve to a private IP from the cluster; otherwise ingestion returns 403 InvalidAccess (visible in mdsd.err). Public access disabled on the workspace or DCE without a working private path blocks ingestion entirely.": "عند استخدام Private Link يجب أن يكون DCE ضمن AMPLS وأن يُحلَّ إلى عنوان IP خاص من cluster؛ وإلا يعيد الاستيعاب الخطأ 403 InvalidAccess (يظهر في mdsd.err). تعطيل الوصول العام على workspace أو DCE دون مسار خاص يعمل يحظر الاستيعاب بالكامل.",
+  "mdsd.err contains 'Response Code: 403' / 'InvalidAccess'": "يحتوي mdsd.err على 'Response Code: 403' / 'InvalidAccess'",
+  "Workspace > Networking (public access), DCE > Networking, and the AMPLS scoped resources and access modes; resolve the DCE ingestion hostname from a node/pod": "workspace > Networking (الوصول العام)، وDCE > Networking، والموارد المضمّنة في نطاق AMPLS وأوضاع الوصول؛ وحلّ اسم مضيف الاستيعاب الخاص بـ DCE من node/pod",
+  "A private AKS cluster that is linked to an Azure Monitor Private Link Scope for any other service is not supported.": "لا يُدعم cluster خاص من AKS مرتبط بـ Azure Monitor Private Link Scope لأي خدمة أخرى.",
+  "Authentication failure (addon-token-adapter / managed identity)": "فشل المصادقة (addon-token-adapter / managed identity)",
+  "The addon-token-adapter container obtains an MSI token so the collector can ingest into the workspace. Errors there stop all ingestion even when pods look healthy.": "يحصل container addon-token-adapter على token من MSI ليتمكن collector من الاستيعاب في workspace. الأخطاء هنا توقف الاستيعاب بالكامل حتى لو بدت pods سليمة.",
+  "kubectl logs <ama-metrics pod> -n kube-system -c addon-token-adapter (no errors = authentication is fine)": "kubectl logs <ama-metrics pod> -n kube-system -c addon-token-adapter (عدم وجود أخطاء = المصادقة سليمة)",
+  "kubectl get secret aad-msi-auth-token -n kube-system --template={{.data.token}} | base64 --decode (check expires_on)": "kubectl get secret aad-msi-auth-token -n kube-system --template={{.data.token}} | base64 --decode (تحقق من expires_on)",
+  "`kubectl logs <ama-metrics pod> -n kube-system -c addon-token-adapter` shows an error when authentication with the Azure Monitor workspace fails.": "يعرض الأمر `kubectl logs <ama-metrics pod> -n kube-system -c addon-token-adapter` خطأً عند فشل المصادقة مع Azure Monitor workspace.",
+  "Default target disabled or filtered in ama-metrics-settings-configmap (keep list / minimal ingestion)": "هدف افتراضي معطَّل أو مُصفّى في ama-metrics-settings-configmap (keep list / minimal ingestion)",
+  "Each default target can be switched off in the settings ConfigMap (for example nodeexporter = false), and the minimal ingestion profile (on by default) keeps only a curated metric list per default target, so a specific default metric can be missing by design. Metrics from custom jobs are not affected by the default keep lists.": "يمكن إيقاف كل هدف افتراضي في settings ConfigMap (مثل nodeexporter = false)، ويحتفظ ملف minimal ingestion (المفعّل افتراضيًا) بقائمة مقاييس منتقاة فقط لكل هدف افتراضي، ولذلك قد يغيب مقياس افتراضي معين بحكم التصميم. لا تتأثر مقاييس jobs المخصصة بقوائم keep الافتراضية.",
+  "kubectl get configmap ama-metrics-settings-configmap -n kube-system -o yaml (default-targets-scrape-enabled, default-targets-metrics-keep-list, minimal-ingestion-profile)": "kubectl get configmap ama-metrics-settings-configmap -n kube-system -o yaml (default-targets-scrape-enabled, default-targets-metrics-keep-list, minimal-ingestion-profile)",
+  "Query sum(up) by (cluster, job) to see which jobs report": "استعلم عن sum(up) by (cluster, job) لمعرفة أي jobs تُبلغ",
+  "Turning on `debug-mode` in the settings ConfigMap exposes every scraped metric on port 9091 `/metrics` of the pod; enable it only briefly because it affects performance.": "يؤدي تفعيل `debug-mode` في settings ConfigMap إلى إتاحة كل مقياس تم جمعه على المنفذ 9091 `/metrics` في pod؛ ويُفعَّل لفترة وجيزة فقط لأنه يؤثر في الأداء.",
+  "node job failing because node-exporter uses TLS (only the node job is down)": "فشل job الخاص بـ node لأن node-exporter يستخدم TLS (job الخاص بـ node وحده متوقف)",
+  "The default node scrape job does not support TLS. If node-exporter is configured for TLS (NODE_EXPORTER_TLS_ENABLED=true), the node job reports 0 (HTTP 400 in the Prometheus UI targets page) while other default jobs stay healthy.": "لا يدعم job الافتراضي لـ scrape الخاص بـ node بروتوكول TLS. إذا كان node-exporter مهيأً لاستخدام TLS (NODE_EXPORTER_TLS_ENABLED=true)، يُبلغ job الخاص بـ node بالقيمة 0 (HTTP 400 في صفحة targets بواجهة Prometheus) بينما تبقى jobs الافتراضية الأخرى سليمة.",
+  "sum(up) by (cluster, job): node = 0 while kubelet/cadvisor are up": "sum(up) by (cluster, job): node = 0 بينما kubelet/cadvisor تعمل (up)",
+  "kubectl port-forward the ama-metrics-node pod 9090, then Status > Targets: 'server returned HTTP status 400 Bad Request' for node": "kubectl port-forward لـ pod ama-metrics-node على 9090، ثم Status > Targets: 'server returned HTTP status 400 Bad Request' لـ node",
+  "The node targets (kubelet, cAdvisor, node-exporter) are scraped by the ama-metrics-node DaemonSet pods, so use the Prometheus UI of one of those pods.": "تجمع pods الخاصة بـ DaemonSet باسم ama-metrics-node أهداف nodes (kubelet وcAdvisor وnode-exporter)، لذا تُستخدم واجهة Prometheus UI الخاصة بإحدى هذه pods.",
+  "kube-state-metrics labels or annotations missing (label allow list)": "فقدان labels أو annotations في kube-state-metrics (قائمة السماح للـ labels)",
+  "Labels and annotations on kube_*_labels / kube_*_annotations metrics are only collected when allowed through metricLabelsAllowlist / metricAnnotationsAllowList in the cluster's azureMonitorProfile. If the allow list was reset or edited, labels disappear.": "لا تُجمَع labels وannotations في مقاييس kube_*_labels / kube_*_annotations إلا إذا سُمح بها عبر metricLabelsAllowlist / metricAnnotationsAllowList في azureMonitorProfile الخاص بالـ cluster. إذا أُعيد ضبط قائمة السماح أو عُدّلت، تختفي labels.",
+  "az aks show -g <rg> -n <cluster> --query azureMonitorProfile (check metricLabelsAllowlist)": "az aks show -g <rg> -n <cluster> --query azureMonitorProfile (تحقق من metricLabelsAllowlist)",
+  "ASC resource change history (last 14 days) shows previous values": "يعرض سجل تغييرات المورد في ASC (آخر 14 يومًا) القيم السابقة",
+  "kube-state-metrics runs in the ama-metrics-ksm pod and is scraped by the cluster-level replica pod.": "يعمل kube-state-metrics في pod باسم ama-metrics-ksm، وتجمعه pod الخاصة بـ replica على مستوى cluster.",
+  "Custom scrape target unreachable, wrong path/port, or filtered by relabeling": "هدف scrape مخصص غير قابل للوصول، أو مسار/منفذ خاطئ، أو مُصفّى بواسطة relabeling",
+  "A custom job loads, but its target answers 'connection refused', HTTP 404/400 or requires authentication, so up=0 and no metrics are produced. Relabel configs can also filter the target out, and label/series limits can fail an entire scrape.": "يتم تحميل job مخصص، لكن هدفه يرد بـ 'connection refused' أو HTTP 404/400 أو يتطلب مصادقة، فتكون up=0 ولا تُنتَج مقاييس. كما يمكن لإعدادات relabel أن تستبعد الهدف، وقد تُفشل حدود labels/السلاسل عملية scrape بالكامل.",
+  "kubectl port-forward <ama-metrics pod> -n kube-system 9090, then open /config, /service-discovery and /targets (health, last error)": "kubectl port-forward <ama-metrics pod> -n kube-system 9090، ثم افتح /config و/service-discovery و/targets (الصحة، آخر خطأ)",
+  "kubectl get pods,svc,endpoints -n <target namespace>": "kubectl get pods,svc,endpoints -n <target namespace>",
+  "Check the metrics path (default /metrics), port, scheme and any auth": "تحقق من مسار المقاييس (الافتراضي /metrics) والمنفذ والمخطط (scheme) وأي مصادقة",
+  "Port-forward port 9090 of the collector pod and check `/config`, `/service-discovery` and `/targets`; also check that relabeling does not filter out the targets.": "يُجرى port-forward للمنفذ 9090 في pod الخاصة بـ collector، ثم تُفحص `/config` و`/service-discovery` و`/targets`؛ كما يُتحقق من أن relabeling لا يستبعد الأهداف.",
+  "Custom config not loaded (invalid ConfigMap, wrong name or key) or PodMonitor/ServiceMonitor not picked up": "الإعداد المخصص غير محمَّل (ConfigMap غير صالح أو اسم أو مفتاح خاطئ) أو لم يتم التقاط PodMonitor/ServiceMonitor",
+  "The ConfigMap must be named ama-metrics-prometheus-config in kube-system with the config under data.prometheus-config; invalid YAML or scrape config is rejected by the config-reader. For PodMonitor/ServiceMonitor, the CRD API group is azmonitoring.coreos.com and selectors must match; the targetallocator distributes the targets. These custom resources are not supported on Arc-enabled Kubernetes.": "يجب تسمية ConfigMap بالاسم ama-metrics-prometheus-config في kube-system مع وضع الإعداد تحت data.prometheus-config؛ ويرفض config-reader ملف YAML أو إعداد scrape غير الصالح. أما PodMonitor/ServiceMonitor فمجموعة API الخاصة بـ CRD هي azmonitoring.coreos.com ويجب أن تتطابق selectors؛ ويوزّع targetallocator الأهداف. هذه الموارد المخصصة غير مدعومة على Arc-enabled Kubernetes.",
+  "kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader (parsing errors)": "kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader (أخطاء التحليل)",
+  "kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c targetallocator": "kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c targetallocator",
+  "kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A": "kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A",
+  "The ConfigMap must be named `ama-metrics-prometheus-config` in `kube-system` with the config under `data.prometheus-config`; `kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader` shows parsing errors.": "يجب تسمية ConfigMap بالاسم `ama-metrics-prometheus-config` في `kube-system` مع وضع الإعداد ضمن `data.prometheus-config`؛ ويعرض الأمر `kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader` أخطاء التحليل.",
+  "Label, series or case-sensitivity limits drop the series or fail the scrape": "حدود labels أو السلاسل أو حساسية حالة الأحرف تُسقط السلسلة أو تُفشل scrape",
+  "Exceeding label name/value length or label count limits can fail the whole scrape job (up=0); labels that differ only by case are treated as duplicates and dropped.": "تجاوز حدود طول اسم/قيمة label أو عدد labels قد يُفشل job الـ scrape بالكامل (up=0)؛ أما labels التي تختلف في حالة الأحرف فقط فتُعامل كمكرّرة وتُسقَط.",
+  "Prometheus UI /targets error text for the job": "نص الخطأ في صفحة /targets بواجهة Prometheus للـ job",
+  "Check the labels of the missing series for case-only duplicates": "افحص labels السلسلة المفقودة بحثًا عن مكرّرات تختلف في حالة الأحرف فقط",
+  "Label names over 511 characters, label values over 1023 characters or more than 63 labels per series fail the whole scrape job (up=0); labels that differ only in case are dropped as duplicates.": "تؤدي أسماء labels التي تتجاوز 511 حرفًا، أو قيم labels التي تتجاوز 1023 حرفًا، أو وجود أكثر من 63 label لكل سلسلة، إلى فشل مهمة scrape بالكامل (up=0)؛ وتُسقط labels التي تختلف في حالة الأحرف فقط باعتبارها مكرّرة.",
+  "Windows node metrics (ama-metrics-win-node) not collected": "عدم جمع مقاييس nodes من نوع Windows (ama-metrics-win-node)",
+  "Windows nodes use dedicated ama-metrics-win-node pods and Windows-specific default targets; separate known issues cover crashing win-node pods and missing daemonsets on Arc-enabled clusters.": "تستخدم nodes من نوع Windows pods مخصصة هي ama-metrics-win-node وأهدافًا افتراضية خاصة بـ Windows؛ وتغطي مشكلات معروفة منفصلة تعطل pods الخاصة بـ win-node وغياب daemonsets على clusters المُفعَّلة بـ Arc.",
+  "kubectl get pods -n kube-system | findstr ama-metrics-win": "kubectl get pods -n kube-system | findstr ama-metrics-win",
+  "kubectl logs <win pod> -n kube-system -c prometheus-collector": "kubectl logs <win pod> -n kube-system -c prometheus-collector",
+  "The public troubleshooting script also checks the `ama-metrics-win-node` DaemonSet when the cluster has Windows node pools.": "يفحص البرنامج النصي العام لاستكشاف الأخطاء أيضًا DaemonSet باسم `ama-metrics-win-node` عندما يحتوي cluster على node pools من نوع Windows.",
+  "Data is in the workspace but cannot be seen (query, Grafana, RBAC or browser)": "البيانات موجودة في workspace لكن لا يمكن رؤيتها (الاستعلام أو Grafana أو RBAC أو المتصفح)",
+  "If the up query returns data for the cluster, collection works and the problem is on the query path: Grafana data source and Monitoring Data Reader permission, ad-blocking browser extensions, or a resource-centric query entry point.": "إذا أعاد استعلام up بيانات للـ cluster فهذا يعني أن الجمع يعمل وأن المشكلة في مسار الاستعلام: مصدر بيانات Grafana وصلاحية Monitoring Data Reader، أو إضافات المتصفح التي تحظر الإعلانات، أو نقطة دخول الاستعلام على مستوى المورد (resource-centric).",
+  "Run sum(up) by (cluster, job) in the Azure Monitor workspace (Prometheus explorer) or ASC": "شغّل sum(up) by (cluster, job) في Azure Monitor workspace (Prometheus explorer) أو ASC",
+  "Verify the Monitoring Data Reader role for the user or Grafana identity on the workspace": "تحقق من دور Monitoring Data Reader للمستخدم أو لهوية Grafana على workspace",
+  "Charts stuck loading usually mean traffic to `monitor.azure.com` is blocked (ad blockers or network policies); disable the blocker or allowlist the domain.": "يعني تعطل تحميل المخططات عادةً أن حركة المرور إلى `monitor.azure.com` محظورة (بسبب أدوات حظر الإعلانات أو network policies)؛ ويُعطَّل أداة الحظر أو يُضاف النطاق إلى قائمة السماح.",
+  "Which exact metric(s) or job(s) are missing, and where do you look at them (Grafana dashboard, workbook, PromQL, alert)?": "ما المقاييس أو jobs المفقودة بالضبط، وأين يطّلع العميل عليها (لوحة Grafana أو workbook أو PromQL أو تنبيه)؟",
+  "Are the default metrics (`up`, `node_*`, `container_*`, `kube_*`) and other metrics from this cluster visible in the workspace? Does `sum(up) by (cluster, job)` return the default jobs (kubelet, cadvisor, node, kube-state-metrics)?": "هل المقاييس الافتراضية (`up` و`node_*` و`container_*` و`kube_*`) وغيرها من مقاييس هذا cluster ظاهرة في workspace؟ وهل يعيد `sum(up) by (cluster, job)` الـ jobs الافتراضية (kubelet وcadvisor وnode وkube-state-metrics)؟",
+  "Did these metrics ever work? If so, when did they stop (UTC time) and what changed just before (enable, upgrade, scale, ConfigMap, network, policy)?": "هل عملت هذه المقاييس من قبل؟ إذا كان الأمر كذلك، فمتى توقفت (بتوقيت UTC) وما الذي تغيّر قبل ذلك مباشرة (تفعيل، ترقية، تغيير حجم، ConfigMap، شبكة، سياسة)؟",
+  "Are all clusters affected or only this one? Are all jobs missing, or only some?": "هل تتأثر كل clusters أم هذا cluster فقط؟ وهل كل jobs مفقودة أم بعضها فقط؟",
+  "Is the cluster private, behind a firewall/proxy, or are the workspace and DCE using Private Link (AMPLS)?": "هل cluster خاص، أو خلف firewall/proxy، أم أن workspace وDCE يستخدمان Private Link (AMPLS)؟",
+  "Were the metrics added through a custom ConfigMap, PodMonitor or ServiceMonitor? Which namespace, service and port does the target use?": "هل أُضيفت المقاييس عبر ConfigMap أو PodMonitor أو ServiceMonitor مخصص؟ وما namespace وservice والمنفذ الذي يستخدمه الهدف؟",
+  "Does the customer see throttling or high utilization on the Azure Monitor workspace (Active Time Series % Utilization, Events Per Minute Ingested % Utilization)?": "هل يلاحظ العميل تقييدًا (throttling) أو استخدامًا مرتفعًا على Azure Monitor workspace (Active Time Series % Utilization وEvents Per Minute Ingested % Utilization)؟",
+  "Can the customer run commands against the cluster and in the Azure portal during a call (screen share) and send you the outputs listed below?": "هل يستطيع العميل تشغيل أوامر على cluster وفي Azure portal أثناء مكالمة (مشاركة الشاشة) وإرسال المخرجات المدرجة أدناه؟",
+  "Resource identifiers and time window": "معرّفات الموارد والنافذة الزمنية",
+  "AKS cluster resource ID": "معرّف مورد cluster من نوع AKS",
+  "Portal: cluster > Properties > Resource ID, or `az aks show -g <rg> -n <cluster> --query id -o tsv`.": "Azure portal: cluster > Properties > Resource ID، أو `az aks show -g <rg> -n <cluster> --query id -o tsv`.",
+  "Arc-enabled Kubernetes cluster resource ID": "معرّف مورد cluster من نوع Arc-enabled Kubernetes",
+  "Portal: connected cluster > Properties > Resource ID, or `az connectedk8s show -g <rg> -n <cluster> --query id -o tsv`.": "Azure portal: connected cluster > Properties > Resource ID، أو `az connectedk8s show -g <rg> -n <cluster> --query id -o tsv`.",
+  "Azure Monitor workspace resource ID the cluster should send to": "معرّف مورد Azure Monitor workspace الذي ينبغي أن يرسل إليه cluster",
+  "Portal: Azure Monitor workspace > Properties > Resource ID. If the customer does not know it, it is in the DCR JSON under `destinations.monitoringAccounts[].accountResourceId`.": "Azure portal: Azure Monitor workspace > Properties > Resource ID. إذا لم يكن العميل يعرفه، فهو موجود في JSON الخاص بـ DCR ضمن `destinations.monitoringAccounts[].accountResourceId`.",
+  "DCR and DCE resource IDs (usually named `MSProm-<region>-<cluster>`) and the DCR association on the cluster": "معرّفا مورد DCR وDCE (عادةً باسم `MSProm-<region>-<cluster>`) وارتباط DCR على cluster",
+  "Portal: Monitor > Data Collection Rules and Data Collection Endpoints, or the commands in the Azure configuration list below.": "Azure portal: Monitor > Data Collection Rules وData Collection Endpoints، أو الأوامر الواردة في قائمة إعدادات Azure أدناه.",
+  "Azure Managed Grafana resource ID, if the data is missing in Grafana": "معرّف مورد Azure Managed Grafana، إذا كانت البيانات مفقودة في Grafana",
+  "Portal: the Managed Grafana resource > Properties, plus the name of the Azure Monitor data source and the dashboard or panel.": "Azure portal: مورد Managed Grafana > Properties، بالإضافة إلى اسم مصدر بيانات Azure Monitor واللوحة أو dashboard المعنية.",
+  "Subscription ID, region, and the UTC time window when the metric is missing": "معرّف الاشتراك (Subscription ID) والمنطقة والنافذة الزمنية بتوقيت UTC التي يغيب فيها المقياس",
+  "Ask for the first missing timestamp and whether it is still missing now.": "اطلب أول طابع زمني مفقود، وهل ما زال المقياس مفقودًا حتى الآن.",
+  "Preferred: run the public troubleshooting script": "المفضّل: تشغيل البرنامج النصي العام لاستكشاف الأخطاء",
+  "Run the public Managed Prometheus troubleshooting script and send the two files it creates, `TroubleshootDump.txt` and `debugLogs.zip`": "تشغيل البرنامج النصي العام لاستكشاف أخطاء Managed Prometheus وإرسال الملفين اللذين ينشئهما، `TroubleshootDump.txt` و`debugLogs.zip`",
+  "In Azure Cloud Shell (PowerShell): `cd ~`, then `curl -LO https://raw.githubusercontent.com/Azure/prometheus-collector/main/internal/scripts/troubleshoot/TroubleshootError.ps1`, then `./TroubleshootError.ps1 -ClusterResourceId <cluster resource ID>`. It checks the cluster's Managed Prometheus profile, the DCR association, the ama-metrics pods and collects their logs.": "في Azure Cloud Shell (PowerShell): `cd ~`، ثم `curl -LO https://raw.githubusercontent.com/Azure/prometheus-collector/main/internal/scripts/troubleshoot/TroubleshootError.ps1`، ثم `./TroubleshootError.ps1 -ClusterResourceId <cluster resource ID>`. يفحص البرنامج النصي ملف Managed Prometheus الخاص بـ cluster وارتباط DCR وpods ama-metrics، ويجمع سجلاتها.",
+  "The public troubleshooting script supports AKS only, so collect the information in the next sections instead": "يدعم البرنامج النصي العام لاستكشاف الأخطاء AKS فقط، لذا تُجمع المعلومات الواردة في الأقسام التالية بدلًا من ذلك",
+  "Public docs: https://github.com/Azure/prometheus-collector/tree/main/internal/scripts/troubleshoot": "الوثائق العامة: https://github.com/Azure/prometheus-collector/tree/main/internal/scripts/troubleshoot",
+  "Screenshots": "لقطات الشاشة",
+  "The panel, workbook or Prometheus explorer query where the metric is missing, with the full query and the time range visible": "اللوحة أو workbook أو استعلام Prometheus explorer الذي يغيب فيه المقياس، مع ظهور الاستعلام كاملًا والنطاق الزمني",
+  "Grafana panel (Inspect > Query), workbook, or Azure Monitor workspace > Prometheus explorer.": "لوحة Grafana (Inspect > Query) أو workbook أو Azure Monitor workspace > Prometheus explorer.",
+  "Result of `sum(up) by (cluster, job)` for this cluster over the problem window": "نتيجة `sum(up) by (cluster, job)` لهذا cluster خلال نافذة المشكلة",
+  "Shows which jobs report at all (node should be 1 or more per node). If default jobs are missing, this is not only a custom-metrics problem.": "تُظهر أي jobs تُبلغ أصلًا (ينبغي أن تكون قيمة node واحدة أو أكثر لكل node). إذا كانت jobs الافتراضية مفقودة، فالمشكلة ليست مقتصرة على المقاييس المخصصة.",
+  "Azure Monitor workspace > Metrics: **Active Time Series % Utilization** and **Events Per Minute Ingested % Utilization** (and the matching limits), last 24 hours and 7 days": "Azure Monitor workspace > Metrics: **Active Time Series % Utilization** و**Events Per Minute Ingested % Utilization** (والحدود المقابلة لهما)، لآخر 24 ساعة وآخر 7 أيام",
+  "Utilization at or above 100% means throttling (see the limits TSG).": "يعني الاستخدام عند 100% أو أعلى وجود تقييد (throttling) (راجع TSG الخاص بالحدود).",
+  "Cluster monitoring status: cluster > Monitor settings > Managed Prometheus enabled and the selected workspace": "حالة مراقبة cluster: cluster > Monitor settings > تفعيل Managed Prometheus وworkspace المحدد",
+  "Portal: AKS cluster > Monitor > Monitor Settings (or Insights > Configure monitoring).": "Azure portal: AKS cluster > Monitor > Monitor Settings (أو Insights > Configure monitoring).",
+  "Cluster extensions page showing the `azuremonitor-metrics` extension and its provisioning state": "صفحة Cluster extensions التي تعرض الامتداد `azuremonitor-metrics` وحالة provisioning الخاصة به",
+  "Portal: connected cluster > Extensions.": "Azure portal: connected cluster > Extensions.",
+  "The Prometheus UI **Targets** page of the collector pod showing the custom job, its state and last error": "صفحة **Targets** في واجهة Prometheus الخاصة بـ pod الـ collector، وتعرض job المخصص وحالته وآخر خطأ",
+  "`kubectl port-forward <ama-metrics pod> -n kube-system 9090`, then open `http://localhost:9090/targets`.": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090`، ثم افتح `http://localhost:9090/targets`.",
+  "Cluster state and configuration (kubectl, redact secrets first)": "حالة cluster وإعداداته (kubectl، مع حجب الأسرار أولًا)",
+  "ama-metrics pod and workload status (the script checks the ama-metrics deployment, its HPA and the ama-metrics-node DaemonSet)": "حالة pods ama-metrics وحمل العمل (يفحص البرنامج النصي نشر ama-metrics وHPA الخاص به وDaemonSet باسم ama-metrics-node)",
+  "`kubectl get pods -n kube-system -o wide | grep ama-metrics`, `kubectl get deployment ama-metrics -n kube-system`, `kubectl get hpa -n kube-system` and `kubectl get ds ama-metrics-node -n kube-system`. Expect Running with all containers Ready.": "`kubectl get pods -n kube-system -o wide | grep ama-metrics` و`kubectl get deployment ama-metrics -n kube-system` و`kubectl get hpa -n kube-system` و`kubectl get ds ama-metrics-node -n kube-system`. المتوقع: Running مع Ready لجميع containers.",
+  "`kubectl describe` of every ama-metrics pod that is not Ready or has restarts": "ناتج `kubectl describe` لكل pod من pods ama-metrics غير الجاهزة أو التي أُعيد تشغيلها",
+  "`kubectl describe pod <pod> -n kube-system` (look for OOMKilled, Pending reasons, probe failures).": "`kubectl describe pod <pod> -n kube-system` (ابحث عن OOMKilled وأسباب Pending وإخفاقات probe).",
+  "Collector logs, including the previous container if it restarted": "سجلات collector، بما فيها container السابق إذا أُعيد تشغيله",
+  "`kubectl logs <ama-metrics pod> -n kube-system -c prometheus-collector` (add `--previous` after a restart) and `-c addon-token-adapter` for authentication errors.": "`kubectl logs <ama-metrics pod> -n kube-system -c prometheus-collector` (أضف `--previous` بعد إعادة التشغيل) و`-c addon-token-adapter` لأخطاء المصادقة.",
+  "The collector's internal logs from one ama-metrics pod and one ama-metrics-node pod (the script copies these files)": "السجلات الداخلية لـ collector من pod واحدة من ama-metrics وpod واحدة من ama-metrics-node (ينسخ البرنامج النصي هذه الملفات)",
+  "`kubectl cp kube-system/<pod>:/opt/microsoft/linuxmonagent/mdsd.err ./mdsd.err`, the same for `mdsd.warn`, `mdsd.info` and `mdsd.qos`, and `kubectl cp kube-system/<pod>:/MetricsExtensionConsoleDebugLog.log ./MetricsExtensionConsoleDebugLog.log`.": "`kubectl cp kube-system/<pod>:/opt/microsoft/linuxmonagent/mdsd.err ./mdsd.err`، والأمر نفسه لكل من `mdsd.warn` و`mdsd.info` و`mdsd.qos`، و`kubectl cp kube-system/<pod>:/MetricsExtensionConsoleDebugLog.log ./MetricsExtensionConsoleDebugLog.log`.",
+  "The settings ConfigMap (default targets, keep lists, minimal ingestion, debug mode)": "settings ConfigMap (الأهداف الافتراضية وقوائم keep وminimal ingestion ووضع debug)",
+  "`kubectl get configmap ama-metrics-settings-configmap -n kube-system -o yaml`, and `kubectl get configmap -n kube-system | grep ama-metrics` for the full list.": "`kubectl get configmap ama-metrics-settings-configmap -n kube-system -o yaml`، و`kubectl get configmap -n kube-system | grep ama-metrics` للقائمة الكاملة.",
+  "Nodes, taints and Windows pools": "nodes وtaints ومجموعات Windows",
+  "`kubectl get nodes -o wide` and `kubectl describe nodes | grep -i taint`. Windows pools need the `ama-metrics-win-node` pods.": "`kubectl get nodes -o wide` و`kubectl describe nodes | grep -i taint`. تتطلب مجموعات Windows وجود pods باسم `ama-metrics-win-node`.",
+  "Kubernetes and add-on versions plus any recent change (upgrade, scale, policy)": "إصدارات Kubernetes والـ add-on بالإضافة إلى أي تغيير حديث (ترقية، تغيير حجم، سياسة)",
+  "`kubectl version` and the cluster's activity log for the last 14 days.": "`kubectl version` وسجل النشاط (activity log) الخاص بالـ cluster لآخر 14 يومًا.",
+  "Azure resource configuration (az CLI or portal JSON view)": "إعدادات موارد Azure (az CLI أو عرض JSON في البوابة)",
+  "Managed Prometheus profile of the cluster": "ملف Managed Prometheus الخاص بالـ cluster",
+  "`az aks show -g <rg> -n <cluster> --query azureMonitorProfile -o json` (metrics enabled, kube-state-metrics labels allow list).": "`az aks show -g <rg> -n <cluster> --query azureMonitorProfile -o json` (تفعيل المقاييس، وقائمة السماح لـ labels في kube-state-metrics).",
+  "Managed Prometheus extension of the cluster": "امتداد Managed Prometheus الخاص بالـ cluster",
+  "`az k8s-extension show --name azuremonitor-metrics --cluster-name <cluster> --resource-group <rg> --cluster-type connectedClusters -o json` (provisioning state, configuration settings).": "`az k8s-extension show --name azuremonitor-metrics --cluster-name <cluster> --resource-group <rg> --cluster-type connectedClusters -o json` (حالة provisioning وإعدادات التهيئة).",
+  "DCR associations on the cluster": "ارتباطات DCR على cluster",
+  "`az monitor data-collection rule association list --resource <cluster resource ID> -o json`.": "`az monitor data-collection rule association list --resource <cluster resource ID> -o json`.",
+  "The Prometheus DCR (destinations, data flows, DCE reference)": "DCR الخاص بـ Prometheus (الوجهات وتدفقات البيانات ومرجع DCE)",
+  "`az monitor data-collection rule show --name <dcr> -g <rg> -o json`, or portal > DCR > JSON view. It must have the `Microsoft-PrometheusMetrics` stream and the expected workspace as destination.": "`az monitor data-collection rule show --name <dcr> -g <rg> -o json`، أو Azure portal > DCR > JSON view. يجب أن يحتوي على stream باسم `Microsoft-PrometheusMetrics` وأن تكون الوجهة هي workspace المتوقع.",
+  "The DCE (network access, private link)": "DCE (الوصول عبر الشبكة وPrivate Link)",
+  "`az monitor data-collection endpoint show --name <dce> -g <rg> -o json`.": "`az monitor data-collection endpoint show --name <dce> -g <rg> -o json`.",
+  "Network posture: private cluster or not, outbound type, firewall or proxy rules, and AMPLS (access modes and scoped resources, including the DCE and the workspace)": "وضع الشبكة: هل cluster خاص أم لا، ونوع الصادر (outbound type)، وقواعد firewall أو proxy، وAMPLS (أوضاع الوصول والموارد المضمّنة، بما فيها DCE وworkspace)",
+  "Portal: cluster > Networking; workspace > Networking; Monitor > Private Link Scopes. Ask whether the Azure Monitor endpoints are allowed through the firewall.": "Azure portal: cluster > Networking؛ workspace > Networking؛ Monitor > Private Link Scopes. اسأل هل نقاط Azure Monitor مسموح بها عبر firewall.",
+  "Workspace public network access and private endpoint connections": "الوصول العام إلى workspace واتصالات private endpoint",
+  "Portal: Azure Monitor workspace > Networking.": "Azure portal: Azure Monitor workspace > Networking.",
+  "Custom metrics: scrape configuration and evidence": "المقاييس المخصصة: إعدادات scrape والأدلة",
+  "The custom scrape ConfigMaps": "ConfigMaps الخاصة بـ scrape المخصص",
+  "`kubectl get configmap ama-metrics-prometheus-config -n kube-system -o yaml`, plus `ama-metrics-prometheus-config-node` and `ama-metrics-prometheus-config-node-windows` if used. The config must be under `data.prometheus-config`.": "`kubectl get configmap ama-metrics-prometheus-config -n kube-system -o yaml`، بالإضافة إلى `ama-metrics-prometheus-config-node` و`ama-metrics-prometheus-config-node-windows` إن وُجدتا. يجب أن يكون الإعداد تحت `data.prometheus-config`.",
+  "PodMonitor and ServiceMonitor definitions (API group `azmonitoring.coreos.com`)": "تعريفات PodMonitor وServiceMonitor (مجموعة API `azmonitoring.coreos.com`)",
+  "`kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A -o yaml`. Not supported on Arc-enabled Kubernetes per the known issue: verify before spending time here.": "`kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A -o yaml`. غير مدعومة على Arc-enabled Kubernetes وفق المشكلة المعروفة: تحقق قبل قضاء الوقت هنا.",
+  "The target workload: Service/Pod YAML with labels, port names and namespace": "workload الهدف: ملف YAML الخاص بـ Service/Pod مع labels وأسماء المنافذ وnamespace",
+  "`kubectl get svc,pods -n <namespace> --show-labels` and `kubectl get svc <name> -n <namespace> -o yaml`. PodMonitor/ServiceMonitor selectors must match these labels.": "`kubectl get svc,pods -n <namespace> --show-labels` و`kubectl get svc <name> -n <namespace> -o yaml`. يجب أن تتطابق selectors الخاصة بـ PodMonitor/ServiceMonitor مع هذه labels.",
+  "Proof that the endpoint exposes the metric": "دليل على أن endpoint يعرض المقياس",
+  "From inside the cluster: `curl http://<pod ip>:<port>/metrics | grep <metric name>`. Note the path, scheme (http or https), and any authentication the endpoint needs.": "من داخل cluster: `curl http://<pod ip>:<port>/metrics | grep <metric name>`. دوّن المسار والمخطط (http أو https) وأي مصادقة يتطلبها endpoint.",
+  "Config parsing and target discovery logs": "سجلات تحليل الإعداد واكتشاف الأهداف",
+  "`kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader` and `-c targetallocator`; the collector log line that confirms the custom config was loaded.": "`kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader` و`-c targetallocator`؛ وسطر سجل collector الذي يؤكد تحميل الإعداد المخصص.",
+  "The Prometheus UI `/config` and `/service-discovery` pages": "صفحتا `/config` و`/service-discovery` في واجهة Prometheus",
+  "`kubectl port-forward <ama-metrics pod> -n kube-system 9090` then `http://localhost:9090/config` and `/service-discovery`. Custom jobs run in the replica pod, node jobs in the ama-metrics-node pods.": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090` ثم `http://localhost:9090/config` و`/service-discovery`. تعمل jobs المخصصة في pod الـ replica، وjobs الخاصة بـ node في pods ama-metrics-node.",
+  "The metric name, expected labels and the PromQL query used, plus any relabeling, keep list or minimal ingestion settings that could drop the series": "اسم المقياس وlabels المتوقعة واستعلام PromQL المستخدم، بالإضافة إلى أي relabeling أو keep list أو إعدادات minimal ingestion قد تُسقط السلسلة",
+  "Ask for the query as typed. Check `metric_relabel_configs` in the scrape job and the minimal ingestion profile in the settings ConfigMap.": "اطلب الاستعلام كما كُتب. افحص `metric_relabel_configs` في job الـ scrape وملف minimal ingestion في settings ConfigMap.",
+  "Since the customer's problem is with **custom metrics**, confirm one thing first: **are the default metrics (for example `up`, `node_*`, `container_*`, `kube_*`) and any other metrics from this cluster being collected?** A custom-metrics complaint is sometimes really a general 'no metrics collected' problem, and that changes where to start.": "بما أن مشكلة العميل تخص **المقاييس المخصصة**، فتأكد من أمر واحد أولًا: **هل يتم جمع المقاييس الافتراضية (مثل `up` و`node_*` و`container_*` و`kube_*`) وأي مقاييس أخرى من هذا cluster؟** فقد تكون شكوى المقاييس المخصصة في الحقيقة مشكلة عامة هي «لا يتم جمع أي مقاييس»، وهذا يغيّر نقطة البداية.",
+  "Default metrics are flowing, so the collection pipeline (pods, DCR/DCE, network, authentication) is working and the problem is most likely limited to the custom scrape job or its target.": "المقاييس الافتراضية تتدفق، أي أن مسار الجمع (pods وDCR/DCE والشبكة والمصادقة) يعمل، ومن المرجح أن تنحصر المشكلة في job الـ scrape المخصص أو هدفه.",
+  "If **no metrics at all** are collected, the custom scrape job is probably not the cause. This case is now scoped as **complete default metrics missing**: work the pipeline first (pods, DCR/DCE, authentication, network, throttling). The custom configuration comes second.": "إذا كانت **أي مقاييس لا تُجمع إطلاقًا** فمن المرجح ألا يكون job الـ scrape المخصص هو السبب. تم الآن تحديد نطاق هذه الحالة على أنها **غياب كامل للمقاييس الافتراضية**: عالج المسار أولًا (pods وDCR/DCE والمصادقة والشبكة والتقييد). ويأتي الإعداد المخصص في المرتبة الثانية.",
+  "Some metrics flow and others do not, so the custom job stays the main suspect, but the pipeline still needs to be checked.": "تتدفق بعض المقاييس ولا تتدفق أخرى، لذا يبقى job المخصص هو المشتبه به الرئيسي، لكن لا يزال المسار بحاجة إلى فحص.",
+  "A general collection problem can't be ruled out yet. **Ask the customer to run `sum(up) by (cluster, job)` for this cluster** (Grafana, workbook or the workspace Prometheus explorer). If the default jobs (kubelet, cadvisor, node, kube-state-metrics) are missing too, this is not a custom-metrics case. This check was added to the customer request list.": "لا يمكن استبعاد مشكلة جمع عامة بعد. **اطلب من العميل تشغيل `sum(up) by (cluster, job)` لهذا cluster** (في Grafana أو workbook أو Prometheus explorer الخاص بـ workspace). إذا كانت jobs الافتراضية (kubelet وcadvisor وnode وkube-state-metrics) مفقودة أيضًا، فهذه ليست حالة مقاييس مخصصة. أُضيف هذا الفحص إلى قائمة طلبات العميل.",
+  "Platform": "المنصة",
+  "whether the customer's cluster is an AKS cluster or an Azure Arc-enabled Kubernetes cluster": "هل cluster الخاص بالعميل من نوع AKS أم Azure Arc-enabled Kubernetes",
+  "Ask the customer, or check the support case's resource type (Microsoft.ContainerService/managedClusters = AKS, Microsoft.Kubernetes/connectedClusters = Arc-enabled Kubernetes).": "اسأل العميل، أو افحص نوع المورد في حالة الدعم (Microsoft.ContainerService/managedClusters = AKS، وMicrosoft.Kubernetes/connectedClusters = Arc-enabled Kubernetes).",
+  "Expected metric or job names": "أسماء المقاييس أو jobs المتوقعة",
+  "which metric names or job names are missing (for example redis_up, node_cpu_seconds_total, or the job name)": "أسماء المقاييس أو jobs المفقودة (مثل redis_up أو node_cpu_seconds_total أو اسم job)",
+  "Ask the customer for one concrete metric name and the dashboard, query or alert where they expect it.": "اطلب من العميل اسم مقياس واحد محدد، واللوحة أو الاستعلام أو التنبيه الذي يتوقع ظهوره فيه.",
+  "When it started and what changed": "متى بدأت المشكلة وما الذي تغيّر",
+  "when it started and what changed just before (enable, upgrade, scale, ConfigMap or network change)": "متى بدأت المشكلة وما الذي تغيّر قبلها مباشرة (تفعيل، ترقية، تغيير حجم، تغيير ConfigMap أو الشبكة)",
+  "Ask for the first missing timestamp (UTC) and recent changes. ASC resource change history (last 14 days) shows cluster profile changes.": "اطلب أول طابع زمني مفقود (UTC) والتغييرات الأخيرة. يعرض سجل تغييرات المورد في ASC (آخر 14 يومًا) تغييرات ملف cluster.",
+  "Network posture": "وضع الشبكة",
+  "whether the cluster is private, uses a firewall/NSG/proxy, or the workspace/DCE use Private Link (AMPLS)": "هل cluster خاص، أو يستخدم firewall/NSG/proxy، أو هل يستخدم workspace/DCE خاصية Private Link (AMPLS)",
+  "AKS > Networking (private cluster, outbound type), the workspace > Networking (public access), the DCE's AMPLS associations.": "AKS > Networking (cluster خاص، ونوع الصادر)، وworkspace > Networking (الوصول العام)، وارتباطات AMPLS الخاصة بـ DCE.",
+  "Custom scrape configuration": "إعدادات scrape المخصصة",
+  "how the custom metrics are scraped (ama-metrics-prometheus-config ConfigMap, PodMonitor or ServiceMonitor) and the job or target": "كيفية جمع المقاييس المخصصة (ConfigMap باسم ama-metrics-prometheus-config أو PodMonitor أو ServiceMonitor) والـ job أو الهدف",
+  "kubectl get configmap -n kube-system | findstr ama-metrics; kubectl get podmonitors,servicemonitors -A (azmonitoring.coreos.com).": "kubectl get configmap -n kube-system | findstr ama-metrics; kubectl get podmonitors,servicemonitors -A (azmonitoring.coreos.com).",
+  "The collector ran out of memory, so data is lost around each restart; metric volume is probably too high for the pod.": "نفدت ذاكرة collector، لذا تضيع البيانات حول كل إعادة تشغيل؛ ومن المرجح أن حجم المقاييس مرتفع جدًا بالنسبة إلى pod.",
+  "Run the throttling check (utilization over 100% needs an ICM for a limit increase).": "شغّل فحص التقييد (الاستخدام فوق 100% يتطلب ICM لرفع الحد).",
+  "If throttling is not the cause, engage the AKS team to review node resource allocation (per the pod status how-to).": "إذا لم يكن التقييد هو السبب، فاستعن بفريق AKS لمراجعة تخصيص موارد node (وفق دليل حالة pod).",
+  "Containers that are not Ready or that restarted are not reliably scraping or exporting. Restarts equal to the number of settings ConfigMap changes are expected.": "لا تقوم containers غير الجاهزة أو التي أُعيد تشغيلها بعمليات scrape أو تصدير موثوقة. وإعادة التشغيل بعدد مساوٍ لعدد تغييرات settings ConfigMap أمر متوقع.",
+  "kubectl describe pod <pod> -n kube-system for Last State and exit code (137 OOMKilled, 143 SIGTERM).": "kubectl describe pod <pod> -n kube-system للاطلاع على Last State ورمز الخروج (137 OOMKilled، 143 SIGTERM).",
+  "Review the container logs of the restarted container with --previous.": "راجع سجلات container الذي أُعيد تشغيله باستخدام --previous.",
+  "No collector pods exist, so the add-on is not deployed (or is scheduled nowhere).": "لا توجد pods للـ collector، أي أن add-on غير منشور (أو غير مجدول على أي node).",
+  "Check azureMonitorProfile.metrics.enabled on the cluster and re-enable Managed Prometheus if needed.": "تحقق من azureMonitorProfile.metrics.enabled على cluster وأعد تفعيل Managed Prometheus عند الحاجة.",
+  "Check for taints, node pressure or admission policies that block the deployments.": "تحقق من وجود taints أو ضغط على node أو سياسات admission تمنع النشر.",
+  "Without a DCR association the collector has no destination workspace, so nothing is ingested.": "من دون ارتباط DCR لا يملك collector وجهة workspace، فلا يُستوعَب أي شيء.",
+  "Verify the MSProm-<region>-<cluster> DCR and its Resources tab.": "تحقق من DCR باسم MSProm-<region>-<cluster> وعلامة التبويب Resources الخاصة به.",
+  "Reset with delete DCR plus disable/enable Managed Prometheus if the DCR is wrong.": "أعد الضبط بحذف DCR ثم تعطيل Managed Prometheus وإعادة تفعيله إذا كان DCR خاطئًا.",
+  "Utilization at or above 100% means the workspace drops data; close to the limit leaves no headroom.": "الاستخدام عند 100% أو أعلى يعني أن workspace يُسقط البيانات؛ والاقتراب من الحد لا يترك أي هامش.",
+  "If over 100%: create an ICM using the limits TSG template (request based on the observed value plus headroom).": "إذا تجاوز 100%: أنشئ ICM باستخدام قالب TSG الخاص بالحدود (اطلب الرفع بناءً على القيمة المرصودة مضافًا إليها هامش).",
+  "Reduce series volume with keep lists or scrape intervals while the limit request is in progress.": "قلّل حجم السلاسل عبر قوائم keep أو فترات scrape أثناء معالجة طلب رفع الحد.",
+  "Ingestion depends on a working private path. With public access disabled and no AMPLS link, or with a broken private DNS setup, the collector cannot deliver data.": "يعتمد الاستيعاب على مسار خاص يعمل. فمع تعطيل الوصول العام وعدم وجود رابط AMPLS، أو مع إعداد DNS خاص معطوب، لا يستطيع collector تسليم البيانات.",
+  "Check the AMPLS scope contains the workspace and the DCE, and the access modes.": "تحقق من أن نطاق AMPLS يحتوي على workspace وDCE، ومن أوضاع الوصول.",
+  "Resolve the DCE ingestion hostname from the cluster; look for 403 InvalidAccess in mdsd.err.": "حلّ اسم مضيف الاستيعاب الخاص بـ DCE من cluster؛ وابحث عن 403 InvalidAccess في mdsd.err.",
+  "The collector cannot authenticate to the workspace or has no configuration for the cluster.": "لا يستطيع collector المصادقة إلى workspace أو لا يملك إعدادًا للـ cluster.",
+  "kubectl logs <pod> -c addon-token-adapter.": "kubectl logs <pod> -c addon-token-adapter.",
+  "Confirm the DCR, DCE and workspace exist and are linked; check AMPLS and firewall findings.": "تأكد من وجود DCR وDCE وworkspace وارتباطها ببعضها؛ وراجع نتائج AMPLS وfirewall.",
+  "The collector (or a scrape target) cannot be reached: DNS, firewall, proxy or TLS problems.": "لا يمكن الوصول إلى collector (أو إلى هدف scrape): مشكلات DNS أو firewall أو proxy أو TLS.",
+  "Decide whether the failing address is a scrape target or an Azure Monitor endpoint.": "حدّد ما إذا كان العنوان الفاشل هدف scrape أم نقطة نهاية Azure Monitor.",
+  "For Azure Monitor endpoints follow the firewall TSG and compare the required endpoints with the customer's rules.": "بالنسبة إلى نقاط Azure Monitor اتبع TSG الخاص بـ firewall وقارن نقاط النهاية المطلوبة بقواعد العميل.",
+  "These jobs report up=0, so their metrics are missing. The evidence names the job, the target and the error (connection refused, HTTP 404, and so on).": "تُبلغ هذه jobs بالقيمة up=0، لذا فمقاييسها مفقودة. وتحدد الأدلة اسم job والهدف والخطأ (connection refused أو HTTP 404 وغيرها).",
+  "Open the Prometheus UI targets page (port-forward 9090) and confirm the error per target.": "افتح صفحة targets في واجهة Prometheus (port-forward على 9090) وأكّد الخطأ لكل هدف.",
+  "Fix the workload behind the target: Service/endpoints, port, metrics path, auth; then confirm up{job=...} = 1 in the workspace.": "أصلح workload الذي يقف خلف الهدف: Service/endpoints والمنفذ ومسار المقاييس والمصادقة؛ ثم تأكد من أن up{job=...} = 1 في workspace.",
+  "The custom configuration is being rejected, so its jobs never load.": "يتم رفض الإعداد المخصص، لذا لا تُحمَّل jobs الخاصة به أبدًا.",
+  "kubectl logs <operator-targets pod> -c config-reader and -c targetallocator.": "kubectl logs <operator-targets pod> -c config-reader و -c targetallocator.",
+  "Validate the ConfigMap name, the prometheus-config key and the YAML.": "تحقق من اسم ConfigMap والمفتاح prometheus-config وملف YAML.",
+  "Default targets send only the curated metric list; a specific default metric can be missing by design.": "ترسل الأهداف الافتراضية القائمة المنتقاة من المقاييس فقط؛ وقد يغيب مقياس افتراضي معين بحكم التصميم.",
+  "Check the metric against the minimal ingestion list; add it through the default-targets-metrics-keep-list or disable the profile (watch ingestion).": "قارن المقياس بقائمة minimal ingestion؛ وأضفه عبر default-targets-metrics-keep-list أو عطّل الملف (مع مراقبة الاستيعاب).",
+  "Custom job metrics are not affected by this profile.": "لا تتأثر مقاييس jobs المخصصة بهذا الملف.",
+  "A custom job is configured on the replica collector; its health must be validated target by target.": "يُهيأ job مخصص على replica collector؛ ويجب التحقق من صحته هدفًا بهدف.",
+  "Port-forward the collector pod to 9090 and review /config, /service-discovery and /targets.": "نفّذ port-forward لـ pod الـ collector على المنفذ 9090 وراجع /config و/service-discovery و/targets.",
+  "Verify the target workload (Service, endpoints, port, path).": "تحقق من workload الهدف (Service وendpoints والمنفذ والمسار).",
+  "Informational: with debug mode off the exact scraped metrics cannot be inspected on port 9091.": "للعلم: مع إيقاف وضع debug لا يمكن فحص المقاييس التي جرى scrape لها فعليًا على المنفذ 9091.",
+  "Only if needed, enable debug mode briefly (it can affect performance) and review 127.0.0.1:9091/metrics.": "عند الحاجة فقط، فعّل وضع debug لفترة وجيزة (قد يؤثر في الأداء) وراجع 127.0.0.1:9091/metrics.",
+  "Label length/count limits can fail the entire scrape job.": "قد تُفشل حدود طول/عدد labels job الـ scrape بالكامل.",
+  "Read the exact error on the targets page and reduce label size or count on the affected job.": "اقرأ الخطأ الدقيق في صفحة targets وقلّل حجم labels أو عددها في job المتأثر.",
+  "Informational noise commonly seen in healthy collectors. It matters only if the same logs also show authentication, throttling or network errors.": "ضوضاء معلوماتية تُشاهد عادةً في collectors السليمة. ولا تهم إلا إذا أظهرت السجلات نفسها أخطاء مصادقة أو تقييد أو شبكة.",
+  "Do not stop the investigation on these lines; prioritize Critical and Warning findings.": "لا توقف التحقيق عند هذه الأسطر؛ وأعطِ الأولوية لنتائج Critical وWarning.",
+  "Managed Prometheus is not enabled on the cluster": "Managed Prometheus غير مفعّل على cluster",
+  "The cluster's Azure Monitor profile does not have metrics enabled, so nothing is collected.": "لا يحتوي ملف Azure Monitor الخاص بـ cluster على تفعيل للمقاييس، لذا لا يُجمع أي شيء.",
+  "Enable Managed Prometheus following the public enablement guide, then check the ama-metrics pods and the DCR association again.": "تفعيل Managed Prometheus وفق دليل التفعيل العام، ثم إعادة فحص pods ama-metrics وارتباط DCR.",
+  "No Prometheus DCR is associated with the cluster": "لا يوجد DCR خاص بـ Prometheus مرتبط بـ cluster",
+  "None of the cluster's DCR associations has the Microsoft-PrometheusMetrics stream, so the collector has no destination.": "لا يحتوي أي من ارتباطات DCR الخاصة بـ cluster على stream باسم Microsoft-PrometheusMetrics، لذا لا توجد وجهة لدى collector.",
+  "List the DCR associations (`az monitor data-collection rule association list`) and check the DCR for the `Microsoft-PrometheusMetrics` stream and the workspace destination.": "سرد ارتباطات DCR (`az monitor data-collection rule association list`) وفحص DCR بحثًا عن stream باسم `Microsoft-PrometheusMetrics` ووجهة workspace.",
+  "If the DCR or the association is missing or wrong, disable and enable Managed Prometheus again.": "إذا كان DCR أو الارتباط مفقودًا أو خاطئًا، يُعطَّل Managed Prometheus ثم يُفعَّل مرة أخرى.",
+  "The script could not read the DCR details": "تعذّر على البرنامج النصي قراءة تفاصيل DCR",
+  "The signed-in account may lack permissions, or the DCR does not exist.": "قد يفتقر الحساب الذي سُجّل الدخول به إلى الأذونات، أو أن DCR غير موجود.",
+  "Ask the customer to open the DCR and its associations in the portal and send the JSON.": "اطلب من العميل فتح DCR وارتباطاته في Azure portal وإرسال JSON.",
+  "The ama-metrics replica pods are not scheduled or not ready": "pods الخاصة بـ replica في ama-metrics غير مجدولة أو غير جاهزة",
+  "The cluster-level collector is not running, so kube-state-metrics and the custom targets are not collected.": "collector على مستوى cluster لا يعمل، لذا لا تُجمع kube-state-metrics والأهداف المخصصة.",
+  "Ask for `kubectl get pods -n kube-system -l rsName=ama-metrics` and `kubectl describe pod` of the failing pods (Pending reason, OOMKilled, node pressure).": "اطلب `kubectl get pods -n kube-system -l rsName=ama-metrics` و`kubectl describe pod` للـ pods المتعطلة (سبب Pending أو OOMKilled أو ضغط node).",
+  "The ama-metrics-node DaemonSet pods are not scheduled or not ready": "pods الخاصة بـ DaemonSet باسم ama-metrics-node غير مجدولة أو غير جاهزة",
+  "The node-level collector is not running, so kubelet, cAdvisor and node-exporter metrics are missing on those nodes.": "collector على مستوى node لا يعمل، لذا تغيب مقاييس kubelet وcAdvisor وnode-exporter على تلك nodes.",
+  "Ask for `kubectl get ds ama-metrics-node -n kube-system` and `kubectl describe` of the missing pods (taints, resources, node selectors).": "اطلب `kubectl get ds ama-metrics-node -n kube-system` و`kubectl describe` للـ pods المفقودة (taints والموارد وnode selectors).",
+  "The ama-metrics-win-node DaemonSet pods are not scheduled or not ready": "pods الخاصة بـ DaemonSet باسم ama-metrics-win-node غير مجدولة أو غير جاهزة",
+  "Windows node metrics are not collected.": "لا تُجمع مقاييس nodes من نوع Windows.",
+  "Ask for `kubectl get ds ama-metrics-win-node -n kube-system` and the pod logs, and check the Windows known issues.": "اطلب `kubectl get ds ama-metrics-win-node -n kube-system` وسجلات pod، ثم تحقق من المشكلات المعروفة الخاصة بـ Windows.",
+  "The ama-metrics HPA is not at its desired replica count": "HPA الخاص بـ ama-metrics لم يبلغ عدد replicas المطلوب",
+  "The autoscaler wants more replicas than are running, so the cluster-level collector may be under-provisioned.": "يتطلب autoscaler عدد replicas أكبر من العدد العامل حاليًا، لذا قد يكون collector على مستوى cluster غير مهيأ بموارد كافية.",
+  "Ask for `kubectl get hpa ama-metrics-hpa -n kube-system -o yaml` and the pod events.": "اطلب `kubectl get hpa ama-metrics-hpa -n kube-system -o yaml` وأحداث pod.",
+  "An ama-metrics pod is not Ready": "إحدى pods ama-metrics ليست في حالة Ready",
+  "A collector pod that is not Ready is not reliably scraping or exporting.": "pod الخاصة بـ collector وغير الجاهزة (Ready) لا تجمع المقاييس أو تصدّرها بشكل موثوق.",
+  "Ask for `kubectl describe pod <pod> -n kube-system` and the `prometheus-collector` logs.": "اطلب `kubectl describe pod <pod> -n kube-system` وسجلات `prometheus-collector`.",
+  "The script could not validate the ama-metrics pods": "تعذّر على البرنامج النصي التحقق من pods ama-metrics",
+  "kubectl access or the pods themselves failed during the check.": "فشل الوصول عبر kubectl أو فشلت pods نفسها أثناء الفحص.",
+  "Ask for the full `TroubleshootDump.txt` and the output of `kubectl get pods -n kube-system | grep ama-metrics`.": "اطلب ملف `TroubleshootDump.txt` كاملًا ومخرجات `kubectl get pods -n kube-system | grep ama-metrics`.",
+  "Managed Prometheus is enabled on the cluster": "Managed Prometheus مفعّل على cluster",
+  "The cluster's Azure Monitor profile has metrics enabled.": "يحتوي ملف Azure Monitor الخاص بـ cluster على تفعيل للمقاييس.",
+  "A DCR with the Prometheus stream is associated with the cluster": "DCR يحتوي على stream الخاص بـ Prometheus مرتبط بـ cluster",
+  "The DCR association exists, so check that its destination is the expected workspace.": "ارتباط DCR موجود، لذا يُتحقق من أن وجهته هي workspace المتوقع.",
+  "The ama-metrics pods are running": "pods ama-metrics قيد التشغيل",
+  "The collector pods are scheduled and Ready; continue with the collected logs and the scrape configuration.": "pods الخاصة بـ collector مجدولة وفي حالة Ready؛ يُستكمل الفحص بالسجلات المجمّعة وإعدادات scrape.",
+  "Entry point for every Managed Prometheus case: classify, run the two pre-checks, then route to the right TSG.": "نقطة الدخول لكل حالة Managed Prometheus: صنّف الحالة، ثم نفّذ الفحصين المسبقين، ثم انتقل إلى TSG المناسب.",
+  "Support boundaries and the ICM templates used for PG escalation.": "حدود الدعم وقوالب ICM المستخدمة في التصعيد إلى PG.",
+  "Primary TSG for all or partial missing metrics: throttling check, validate data in the workspace, verify the DCR, pod status, logs.": "TSG الأساسي لفقدان المقاييس كليًا أو جزئيًا: فحص التقييد، والتحقق من البيانات في workspace، والتحقق من DCR، وحالة pods، والسجلات.",
+  "Only the node job (node-exporter, kubelet/cAdvisor host metrics) is down while the other jobs are up.": "حين يتعطل job الخاص بـ node فقط (node-exporter ومقاييس المضيف في kubelet/cAdvisor) بينما تعمل jobs الأخرى.",
+  "kube_*_labels / annotations metrics lost their labels: check the metricLabelsAllowlist in the cluster's azureMonitorProfile.": "فقدت مقاييس kube_*_labels / annotations الـ labels الخاصة بها: تحقق من metricLabelsAllowlist في azureMonitorProfile الخاص بالـ cluster.",
+  "How to request ingestion, query and rule limit increases and which ICM template to use.": "كيفية طلب رفع حدود الاستيعاب والاستعلام والقواعد، وأي قالب ICM يُستخدم.",
+  "Connection refused / Unavailable errors: agent endpoints blocked by a firewall, NSG or proxy.": "أخطاء Connection refused / Unavailable: نقاط نهاية الـ agent محظورة بواسطة firewall أو NSG أو proxy.",
+  "403 InvalidAccess in mdsd.err: DCE not reachable over private link or AMPLS access mode / scope misconfigured.": "الخطأ 403 InvalidAccess في mdsd.err: تعذّر الوصول إلى DCE عبر Private Link أو إعداد خاطئ لوضع الوصول / نطاق AMPLS.",
+  "Out of scope for the AKS add-on: on-premises or VM-based Prometheus using remote write.": "خارج نطاق add-on الخاص بـ AKS: Prometheus المحلي أو المعتمد على VMs الذي يستخدم remote write.",
+  "The portal 'view workspace metrics' entry point is missing on the resource blade, or permission errors in a resource context.": "نقطة الدخول «view workspace metrics» في البوابة غير موجودة على blade المورد، أو أخطاء صلاحيات في سياق المورد.",
+  "Rule evaluation problems; relevant when the 'missing metric' is the output of a recording rule.": "مشكلات تقييم القواعد؛ وهي ذات صلة عندما يكون «المقياس المفقود» ناتج قاعدة تسجيل (recording rule).",
+  "Data exists but cannot be queried from a workbook, explorer or Grafana.": "البيانات موجودة لكن لا يمكن الاستعلام عنها من workbook أو explorer أو Grafana.",
+  "Pre-check 1: pods Running with 2/2 containers, restart reasons, OOMKilled, Pending or missing pods.": "الفحص المسبق 1: pods بحالة Running مع 2/2 containers، وأسباب إعادة التشغيل، وOOMKilled، وpods من نوع Pending أو المفقودة.",
+  "Which log file answers which symptom (mdsd.err, collector-log.txt, MetricsExtensionConsoleDebugLog.log, addon-token-adapter, config-reader, targetallocator).": "أي ملف سجل يجيب عن أي عَرَض (mdsd.err، collector-log.txt، MetricsExtensionConsoleDebugLog.log، addon-token-adapter، config-reader، targetallocator).",
+  "Pre-check 2: confirm what the workspace is actually receiving (sum(up) by (cluster, job)).": "الفحص المسبق 2: تأكد مما يتلقاه workspace فعليًا (sum(up) by (cluster, job)).",
+  "Clean offboard/onboard when the DCR or association is wrong, or to switch workspace.": "إلغاء التهيئة ثم إعادة التهيئة بشكل نظيف عندما يكون DCR أو الارتباط خاطئًا، أو للتبديل إلى workspace آخر.",
+  "Components and data path: prometheus-collector, OTel collector, Metrics Extension, DCE, workspace.": "المكونات ومسار البيانات: prometheus-collector وOTel collector وMetrics Extension وDCE وworkspace.",
+  "Quick command reference.": "مرجع سريع للأوامر.",
+  "FAQ from the deep-dive session (private endpoints, AMPLS, Arc).": "الأسئلة الشائعة من جلسة التعمق (private endpoints وAMPLS وArc).",
+  "Hands-on: how a custom ConfigMap scrape job works and how to analyze it in ASC.": "تطبيق عملي: كيف يعمل job scrape مخصص عبر ConfigMap وكيفية تحليله في ASC.",
+  "Hands-on: CRD based custom scraping and how the operator-targets pod fits in.": "تطبيق عملي: الـ scrape المخصص المعتمد على CRD، وموقع pod الـ operator-targets فيه.",
+  "Windows node collection (ama-metrics-win-node).": "جمع المقاييس من nodes من نوع Windows (ama-metrics-win-node).",
+  "Hands-on AMPLS setup; useful to reproduce private link behaviour.": "تطبيق عملي لإعداد AMPLS؛ مفيد لإعادة إنتاج سلوك Private Link.",
+  "End-to-end learning lab for the product.": "مختبر تعلّم شامل للمنتج من البداية إلى النهاية."
  },
  "patterns": {
   "flags": {
