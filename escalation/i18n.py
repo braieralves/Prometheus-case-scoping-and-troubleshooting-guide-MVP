@@ -125,6 +125,7 @@ def playbook_template(book: dict) -> dict:
     template["facts"] = [pick(f, ("label", "ask", "how_to_get")) for f in book["facts"]]
     template["analysis_map"] = [pick(r, ("meaning", "next")) for r in book["analysis_map"]]
     template["script_rules"] = [pick(r, ("title", "meaning", "next")) for r in book.get("script_rules", [])]
+    template["log_rules"] = [pick(r, ("title", "meaning", "fix")) for r in book.get("log_rules", [])]
     template["wiki"] = {key: pick(value, ("why",)) for key, value in book["wiki"].items()}
     return template
 

@@ -1,0 +1,184 @@
+"""Reads an uploaded archive (zip, tar, tar.gz or a single .gz) of collected evidence in memory, finds known problems in its
+folders and files, and maps them to causes and fixes from the playbook (wiki and public documentation).
+
+Nothing is extracted to disk and nothing from the files is stored except short excerpts of the matching lines.
+"""
+from __future__ import annotations
+
+import gzip
+import io
+import re
+import tarfile
+import zipfile
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import PurePosixPath
+
+from . import analyzer
+from .analyzer import Finding
+from .knowledge import playbook
+
+MAX_ARCHIVE = 100 * 1024 * 1024
+MAX_UNPACKED = 400 * 1024 * 1024
+MAX_FILES = 3000
+MAX_RAW = 8 * 1024 * 1024
+KEEP_TAIL = 2 * 1024 * 1024
+MAX_TOTAL_READ = 80 * 1024 * 1024
+SAMPLES_PER_RULE = 3
+EXCERPT = 180
+
+ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+SECRET = re.compile(r"(?i)\b(authorization|bearer|password|passwd|pwd|secret|token|sig|accountkey|client_secret|apikey|api-key)\b(\s*[=:]\s*|\s+)\S+")
+JWT = re.compile(r"eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}")
+SEVERITY_ORDER = {"CRITICAL": 0, "WARNING": 1, "INFO": 2}
+KEY_FILES = re.compile(r"(mdsd\.(err|warn|info|qos)|metricsextensionconsoledebuglog\.log|promcollector\.log|addontokenadapter\.log|troubleshootdump\.txt|technical-report\.txt)$", re.I)
+
+
+class EvidenceError(Exception):
+    """The archive cannot be analyzed; the message is safe to show to the engineer."""
+
+
+@dataclass
+class Entry:
+    path: str
+    size: int
+    read: object  # callable returning the raw bytes (at most MAX_RAW)
+
+
+@dataclass
+class Result:
+    name: str
+    files: int = 0
+    folders: int = 0
+    unreadable: int = 0
+    key_files: list[str] = field(default_factory=list)
+    findings: list[Finding] = field(default_factory=list)
+
+
+def _clean_path(path: str) -> str:
+    return str(PurePosixPath(path.replace("\\", "/").lstrip("./"))) if path.strip("./\\") else ""
+
+
+def _entries(name: str, data: bytes) -> list[Entry]:
+    if len(data) > MAX_ARCHIVE:
+        raise EvidenceError("The archive is larger than 100 MB. Send only the logs and configuration files.")
+    buffer = io.BytesIO(data)
+    if zipfile.is_zipfile(buffer):
+        archive = zipfile.ZipFile(buffer)
+        infos = [i for i in archive.infolist() if not i.is_dir()]
+        if len(infos) > MAX_FILES:
+            raise EvidenceError(f"The archive has more than {MAX_FILES} files.")
+        if sum(i.file_size for i in infos) > MAX_UNPACKED:
+            raise EvidenceError("The archive is too large once unpacked.")
+        return [Entry(_clean_path(i.filename), i.file_size, (lambda info=i: archive.open(info).read(MAX_RAW))) for i in infos if _clean_path(i.filename)]
+    buffer.seek(0)
+    try:
+        archive = tarfile.open(fileobj=buffer, mode="r:*")
+    except tarfile.TarError:
+        archive = None
+    if archive is not None:
+        members = [m for m in archive.getmembers() if m.isfile()]
+        if len(members) > MAX_FILES:
+            raise EvidenceError(f"The archive has more than {MAX_FILES} files.")
+        if sum(m.size for m in members) > MAX_UNPACKED:
+            raise EvidenceError("The archive is too large once unpacked.")
+        return [Entry(_clean_path(m.name), m.size, (lambda member=m: archive.extractfile(member).read(MAX_RAW))) for m in members if _clean_path(m.name)]
+    if data[:2] == b"\x1f\x8b":
+        try:
+            inner = gzip.GzipFile(fileobj=io.BytesIO(data)).read(MAX_RAW)
+        except (OSError, EOFError) as error:
+            raise EvidenceError("The .gz file could not be read.") from error
+        return [Entry(re.sub(r"\.gz$", "", name, flags=re.I) or "file", len(inner), lambda: inner)]
+    raise EvidenceError("This is not a zip, tar or gzip archive.")
+
+
+def _decode(raw: bytes) -> str | None:
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", "replace")
+    if b"\x00" in raw[:4096]:
+        return None
+    return raw.decode("utf-8-sig", "replace")
+
+
+def _redact(text: str) -> str:
+    return JWT.sub("***", SECRET.sub(lambda m: f"{m.group(1)}=***", text))
+
+
+def _excerpt(line: str) -> str:
+    line = _redact(ANSI.sub("", line).strip())
+    return line if len(line) <= EXCERPT else line[:EXCERPT].rsplit(" ", 1)[0] + "..."
+
+
+@lru_cache(maxsize=None)
+def _compile(pattern: str | None):
+    return re.compile(pattern, re.I) if pattern else None
+
+
+def analyze(name: str, data: bytes) -> Result:
+    try:
+        entries = _entries(name, data)
+    except (zipfile.BadZipFile, tarfile.TarError, OSError, EOFError, NotImplementedError, ValueError) as error:
+        raise EvidenceError("The archive is damaged or uses an unsupported format.") from error
+    if not entries:
+        raise EvidenceError("The archive has no files.")
+    result = Result(name=name, files=len(entries), folders=len({str(PurePosixPath(e.path).parent) for e in entries if "/" in e.path}))
+    rules = playbook().get("log_rules", [])
+    hits: dict[int, dict] = {}
+    dump_findings: dict[str, Finding] = {}
+    budget = MAX_TOTAL_READ
+    for entry in sorted(entries, key=lambda e: (not KEY_FILES.search(e.path), e.path)):
+        if budget <= 0:
+            result.unreadable += 1
+            continue
+        try:
+            raw = entry.read()
+        except Exception:  # noqa: BLE001 - a damaged member must not stop the analysis of the others
+            result.unreadable += 1
+            continue
+        budget -= len(raw)
+        if entry.size > KEEP_TAIL and len(raw) > KEEP_TAIL:
+            raw = raw[-KEEP_TAIL:]
+        text = _decode(raw)
+        if text is None:
+            result.unreadable += 1
+            continue
+        text = ANSI.sub("", text)
+        base = PurePosixPath(entry.path).name
+        if KEY_FILES.search(entry.path):
+            result.key_files.append(base)
+        lowered = entry.path.lower()
+        if "troubleshootdump" in lowered or analyzer.looks_like_troubleshoot_dump(text):
+            for finding in analyzer.parse_troubleshoot(text).findings:
+                finding.evidence = [f"{entry.path}: {finding.evidence[0]}" if finding.evidence else entry.path]
+                dump_findings.setdefault(finding.title, finding)
+        for index, rule in enumerate(rules):
+            if not re.search(rule.get("file") or ".", lowered):
+                continue
+            pattern = _compile(rule["match"])
+            if rule.get("whole"):
+                found = pattern.search(text)
+                if found and not (rule.get("unless") and _compile(rule["unless"]).search(text)):
+                    _record(hits, index, entry.path, text[max(0, found.start() - 20):found.end() + 60].replace("\n", " "))
+                continue
+            for line in text.splitlines():
+                if pattern.search(line):
+                    _record(hits, index, entry.path, line)
+    findings = list(dump_findings.values())
+    for index, hit in hits.items():
+        rule = rules[index]
+        extra = hit["count"] - len(hit["samples"])
+        evidence = [f"{path}: {_excerpt(line)}" for path, line in hit["samples"]]
+        if extra > 0:
+            evidence.append(f"+{extra}")
+        findings.append(Finding(rule["severity"], rule["title"], evidence, rule["hypothesis"], rule["meaning"], [rule["fix"]]))
+    findings.sort(key=lambda f: (SEVERITY_ORDER.get(f.severity, 3), f.title))
+    result.findings = findings
+    result.key_files = sorted(set(result.key_files))
+    return result
+
+
+def _record(hits: dict, index: int, path: str, line: str) -> None:
+    hit = hits.setdefault(index, {"count": 0, "samples": []})
+    hit["count"] += 1
+    if len(hit["samples"]) < SAMPLES_PER_RULE and (path, line) not in hit["samples"]:
+        hit["samples"].append((path, line))

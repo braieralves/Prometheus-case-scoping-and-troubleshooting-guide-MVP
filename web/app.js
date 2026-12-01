@@ -149,12 +149,34 @@ $("composer").addEventListener("submit", (e) => {
   send(text, "", "");
 });
 inputEl.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); } });
+async function uploadArchive(file) {
+  if (busy || !caseId) return;
+  busy = true; sendBtn.disabled = true;
+  try {
+    addMessage("user", file.name + " (" + Math.max(1, Math.round(file.size / 1024)) + " KB)");
+    quickEl.innerHTML = "";
+    typingEl.hidden = false;
+    const res = await fetch("/api/upload?case=" + encodeURIComponent(caseId) + "&name=" + encodeURIComponent(file.name),
+      { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+    const data = await res.json();
+    typingEl.hidden = true;
+    if (!res.ok) throw new Error(data.error || "Upload failed");
+    renderSummary(data.summary);
+    await playMessages(data.messages);
+  } catch (error) {
+    typingEl.hidden = true;
+    addMessage("assistant", t("error_prefix", "Something went wrong: ") + error.message);
+  } finally {
+    busy = false; sendBtn.disabled = false; inputEl.focus();
+  }
+}
+
 $("file").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
-  const text = await file.text();
   e.target.value = "";
-  send(text, "", "");
+  if (/\.(zip|tar|tgz|gz)$/i.test(file.name)) return uploadArchive(file);
+  send(await file.text(), "", "");
 });
 $("newBtn").addEventListener("click", startNewCase);
 

@@ -16,6 +16,7 @@ from .conversation import Case, Engine
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 CASE_ID = re.compile(r"^[a-f0-9]{10}$")
 MAX_BODY = 2_000_000
+MAX_UPLOAD = 100 * 1024 * 1024
 
 
 class AppState:
@@ -101,8 +102,31 @@ def make_handler(state: AppState):
             except (ValueError, json.JSONDecodeError):
                 return None
 
+        def _read_body(self, limit: int) -> bytes | None:
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                return None
+            if length <= 0 or length > limit:
+                return None
+            return self.rfile.read(length)
+
         def do_POST(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)
+            if parsed.path == "/api/upload":
+                query = parse_qs(parsed.query)
+                case_id = (query.get("case") or [""])[0]
+                name = re.sub(r"[^\w.\- ]", "_", Path((query.get("name") or ["evidence"])[0]).name)[:120] or "evidence"
+                if not CASE_ID.match(case_id) or case_id not in state.cases:
+                    return self._json(HTTPStatus.BAD_REQUEST, {"error": "Invalid or unknown case."})
+                data = self._read_body(MAX_UPLOAD)
+                if data is None:
+                    return self._json(HTTPStatus.BAD_REQUEST, {"error": "The upload is empty or larger than 100 MB."})
+                case = state.cases[case_id]
+                with state.lock:
+                    messages = state.engine.analyze_archive(case, name, data)
+                    state.save(case)
+                return self._json(HTTPStatus.OK, {"caseId": case.id, "stage": case.stage, "messages": messages, "summary": state.engine.summary(case)})
             payload = self._read_json()
             if payload is None:
                 return self._json(HTTPStatus.BAD_REQUEST, {"error": "Invalid or too large JSON body."})

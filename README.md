@@ -30,7 +30,7 @@ The guide asks the engineer for the case description and a few facts, one step a
 | 3. Information | Confirms the platform (AKS or Arc-enabled Kubernetes), then asks what the engineer already knows: metric/job names, onset and changes, network posture and custom config. It does **not** ask for resource IDs, because the engineer has no access to the customer's resources. |
 | 4. Scope | Gives the scope: the scenario and the **three most likely causes**, each with one sentence, the first check to run, the matching guidance from the **public documentation** and its internal wiki article, plus up to three matching **known issues**. |
 | 5. Customer | Lists the **questions to ask the customer** and a short **checklist of evidence to request**, one line per item with the command or portal path: resource identifiers (cluster, workspace, DCR, DCE), the **public troubleshooting script** (preferred, AKS), screenshots and, **if the customer cannot run the script**, the commands that collect the same information (pod status, logs, `mdsd.err`, ConfigMaps, DCR, DCE, associations, Azure Monitor profile or extension, network). For custom metrics it adds the custom scrape ConfigMaps, PodMonitor/ServiceMonitor, target workload and `/metrics` evidence. |
-| 6. Analyze | The engineer pastes or uploads what the customer sends (for example `TroubleshootDump.txt` from the public script, or `technical-report.txt` from the bundled collector); the guide explains each Critical/Warning finding, links the wiki article, and re-ranks the causes. New information typed in also re-ranks them. |
+| 6. Analyze | The engineer pastes or uploads what the customer sends: text (for example `TroubleshootDump.txt` from the public script or `technical-report.txt` from the bundled collector) or a **zip / tar.gz archive** such as `debugLogs.zip`; the guide explains each Critical/Warning finding, links the wiki article, and re-ranks the causes. New information typed in also re-ranks them. |
 | 7. Report | Generates the **technical report** (HTML and Markdown) at any time. |
 
 The technical report is deliberately short (about one page) so a junior engineer can follow it: **case summary**, **scope**, the **three most likely causes** (with the first check and the wiki article for each), the evidence reviewed (when results were provided), **what to ask and request from the customer**, known issues to rule out, a few references (internal wiki first, then the public docs and the troubleshooting script) and a short draft message to the customer. Less important items in the playbook are marked `"extra": true` and left out of the lists.
@@ -64,6 +64,12 @@ The translations were written without review by native speakers, so treat the wo
 The wiki is the Azure Monitor support wiki on Azure DevOps (Insights, Workbooks and Managed Products > Managed Prometheus, including the Known Issues query). It is read **read-only with your own identity**: `escalation/wiki.py` gets an Azure DevOps token from your Azure CLI session (default identity first, then the Microsoft corporate tenant) and calls the wiki and work item REST APIs. Anonymous access is redirected to sign-in, so `az login` with an account that can open the wiki is required.
 
 The pages are cached under `knowledge/wiki_cache/`, which is **git-ignored** because the content is internal. The committed playbook contains only article titles and links plus short paraphrased guidance. Generated cases (`cases/`) are git-ignored too.
+
+## Uploading evidence (zip and folders)
+
+**Upload evidence** accepts text files and archives (`.zip`, `.tar`, `.tar.gz`/`.tgz`, `.gz`, up to 100 MB). The archive is read **in memory** (nothing is extracted to disk): every folder, subfolder and file is scanned for known problem patterns, binary files are skipped, big logs are read from their end (the recent part), and limits protect against huge or malicious archives. Secrets in the matching lines (tokens, passwords, keys, JWTs) are redacted in the excerpts.
+
+The guide lists what it found (files, folders, key files such as `mdsd.err`, `MetricsExtensionConsoleDebugLog.log`, the collector and `addon-token-adapter` logs, `TroubleshootDump.txt`, pod/describe output, ConfigMaps, DCR and AKS JSON) and, for each problem, the file and the matching line, the **fix** to try, the guidance from the **public documentation** and the **internal wiki** article. The findings re-rank the probable causes and go into the technical report. The patterns are the `log_rules` of `knowledge/playbook.json` (403 InvalidAccess, no configuration present, connection errors, certificate errors, failing scrape targets, authentication errors, throttling, OOMKilled, CrashLoopBackOff, scheduling and image pull errors, pods not Ready or restarting, custom config errors, label limits, default targets turned off, minimal ingestion, Managed Prometheus disabled, DCR without the Prometheus stream); add or adjust rules there.
 
 ## Collecting the evidence
 
@@ -99,7 +105,8 @@ escalation/
   extract.py, reasoning.py    understanding the engineer's text; ranking causes
   customer_requests.py        what to request from the customer (IDs, screenshots, configuration)
   i18n.py                     language detection, translations lookup, translation checks
-  analyzer.py                 reads the diagnostic starter's technical report
+  analyzer.py                 reads the bundled collector's report and the public script's output
+  evidence.py                 reads uploaded archives (zip/tar/gz) in memory and finds problems in their files
   report.py, mdhtml.py        technical report (Markdown and HTML)
   wiki.py, knowledge.py       wiki sync/search and playbook access
   server.py                   local HTTP server and JSON API

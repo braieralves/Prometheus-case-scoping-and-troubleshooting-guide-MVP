@@ -6,7 +6,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
-from . import analyzer, customer_requests, i18n, wiki
+from . import analyzer, customer_requests, evidence, i18n, wiki
 from .extract import classify, extract
 from .i18n import _
 from .knowledge import _english_playbook, known_issue, playbook, wiki_entry
@@ -534,6 +534,57 @@ class Engine:
                 e = wiki_entry(key)
                 results.append(f"- [{e['title']}]({e['url']}): {e['why']}")
         return "\n".join(results[:3])
+
+    def analyze_archive(self, case: Case, name: str, data: bytes) -> list[dict]:
+        """Analyzes an uploaded archive of evidence (zip, tar, gz): folders, subfolders and files."""
+        i18n.set_language(case.language)
+        case.transcript.append({"role": "user", "text": name})
+        try:
+            result = evidence.analyze(name, data)
+        except evidence.EvidenceError as error:
+            return self._record(case, [msg(_("The archive could not be analyzed: {reason}", reason=str(error)))])
+        header = _("**Evidence analyzed: {name}.** {files} files in {folders} folders.", name=name, files=result.files, folders=result.folders)
+        if result.unreadable:
+            header += " " + _("{count} files could not be read (binary or too large).", count=result.unreadable)
+        if result.key_files:
+            header += "\n" + _("Key files found: {items}.", items=", ".join(f"`{f}`" for f in result.key_files))
+        problems = [f for f in result.findings if f.severity in ("CRITICAL", "WARNING")] or result.findings
+        seen: set[str] = set()
+        lines = [self._finding_block(f, seen) for f in problems[:6]]
+        if len(problems) > 6:
+            lines.append(_("{count} more findings are in the technical report.", count=len(problems) - 6))
+        out = [msg(header + ("\n\n" + "\n\n".join(lines) if lines else "\n" + _("No known problem pattern was found in the files. Check the logs manually (`mdsd.err`, the `prometheus-collector` log) and ask the customer for what is missing from the request list.")))]
+        if result.findings:
+            case.findings = [f.__dict__ for f in result.findings]
+            case.evidence = analyzer.evidence_by_hypothesis(analyzer.ParsedReport(result.findings, None, None, None, True))
+            ranking = self._ranking(case)
+            out.append(msg(_("With that evidence, the updated order of causes:") + "\n" + self._ranking_lines(ranking[:3])
+                           + "\n\n" + _("Start with: **{cause}**.", cause=ranking[0].title), [(_("Generate the technical report"), "report")]))
+        return self._record(case, out)
+
+    def _finding_block(self, finding, seen: set[str]) -> str:
+        lines = [f"**[{finding.severity}] {finding.title}**"]
+        if finding.meaning:
+            lines.append(self._first_sentence(finding.meaning, 200))
+        extra = next((e for e in finding.evidence if e.startswith("+")), None)
+        shown = [e for e in finding.evidence if not e.startswith("+")][:2]
+        for item in shown:
+            path, _sep, excerpt = item.partition(": ")
+            lines.append(f"- `{path}`: {excerpt}")
+        if extra:
+            lines.append("  " + _("(+{count} more)", count=extra[1:]))
+        if finding.next_steps:
+            lines.append(f"- {_('Fix:')} {finding.next_steps[0]}")
+        hypothesis = next((h for h in playbook()["hypotheses"] if h["id"] == finding.hypothesis), None)
+        if hypothesis and finding.hypothesis not in seen:
+            seen.add(finding.hypothesis)
+            hint = customer_requests.public_hint(hypothesis)
+            if hint:
+                lines.append(f"- {hint}")
+            if hypothesis.get("wiki"):
+                entry = wiki_entry(hypothesis["wiki"][0])
+                lines.append(f"- {_('Internal wiki:')} [{entry['title']}]({entry['url']})")
+        return "\n".join(lines)
 
     # ------------------------------------------------------------------ report
     def _report(self, case: Case) -> list[dict]:
