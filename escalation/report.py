@@ -5,7 +5,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import mdhtml, wiki
+from . import customer_requests, mdhtml, wiki
 from .conversation import Case, Engine
 from .knowledge import known_issue, playbook, public_doc, wiki_entry, wiki_outline
 from .reasoning import rank
@@ -31,7 +31,7 @@ def _now() -> str:
 def build_markdown(case: Case) -> str:
     book = playbook()
     scenario = book["scenarios"].get(case.scenario or "", {"label": "Not classified yet", "summary": "", "decision_hint": ""})
-    ranking = rank(case.scenario or "all_default", case.flags, case.evidence)
+    ranking = rank(case.scenario or "all_default", case.ranking_flags(), case.evidence)
     engine = Engine()
     starter = book["starter_project"]
     aks = case.facts["aks_id"] or "<AKS_RESOURCE_ID>"
@@ -39,33 +39,37 @@ def build_markdown(case: Case) -> str:
     lines: list[str] = []
     add = lines.append
 
-    add("# Technical report: missing Prometheus metrics from AKS")
+    add("# Technical report: missing Prometheus metrics from AKS or Arc-enabled Kubernetes")
     add(f"_Prepared for the support engineer by the escalation assistant. Case {case.id}, {_now()}._")
     add("")
     add("## 1. Case summary")
     add("| Item | Detail |")
     add("|---|---|")
     add(f"| Scenario | **{scenario['label']}** |")
+    platform = {"aks": "AKS", "arc": "Azure Arc-enabled Kubernetes"}.get(case.facts.get("platform") or "", "Not confirmed (AKS or Arc-enabled Kubernetes)")
+    add(f"| Platform | {platform} |")
+    default_status = {"ok": "Default metrics are being collected", "none": "No metrics are being collected at all (treated as a complete missing-metrics case)",
+                      "partial": "Only some metrics are being collected", "unsure": "Not known yet: ask the customer for `sum(up) by (cluster, job)`"}.get(case.facts.get("default_status") or "")
+    if default_status:
+        add(f"| Default and other metrics | {default_status} |")
     from .extract import AKS_ID, AMW_ID, DCR_ID
     issue = DCR_ID.sub("[DCR ID]", AMW_ID.sub("[workspace ID]", AKS_ID.sub("[AKS ID]", " ".join(case.issue_texts))))
     understood = issue[:900].replace("|", "/").replace("\n", " ") or "Not provided"
     add(f"| Issue as understood | {understood} |")
-    add(f"| AKS cluster | `{case.facts['aks_id'] or 'not provided yet'}` |")
-    add(f"| Azure Monitor workspace | `{case.facts['amw_id'] or 'not provided yet'}` |")
+    add(f"| Cluster resource ID | `{case.facts['aks_id'] or 'to be requested from the customer'}` |")
+    add(f"| Azure Monitor workspace | `{case.facts['amw_id'] or 'to be requested from the customer'}` |")
     add(f"| Metrics / jobs named | {', '.join(f'`{m}`' for m in case.facts['metrics'] + case.facts['jobs']) or 'not provided'} |")
     from .reasoning import FLAG_LABELS
     add(f"| Signals mentioned | {', '.join(FLAG_LABELS[f] for f in sorted(case.flags) if f in FLAG_LABELS) or 'none yet'} |")
-    gaps = [label for key, label in (("aks_id", "AKS resource ID"), ("amw_id", "workspace resource ID")) if not case.facts[key]]
-    add(f"| Still missing | {', '.join(gaps) or 'nothing critical'} |")
     add("")
     add(f"> {scenario['summary']} {scenario['decision_hint']}")
     add("")
 
     add("## 2. Where to start")
-    add("1. Run the two wiki pre-checks: pod health (`kubectl get pods -n kube-system | findstr ama-metrics`) and what the workspace receives (`sum(up) by (cluster, job)`).")
+    add("1. Ask the customer for the two wiki pre-check results: pod health (`kubectl get pods -n kube-system | grep ama-metrics`) and what the workspace receives (`sum(up) by (cluster, job)`).")
     add("2. Check the known issues list below before opening a TSG.")
-    add("3. Collect evidence with the diagnostic starter project (section 5) and read it in the order given in section 7.")
-    add("4. Work the probable causes in order (section 3); fix Critical findings first, then re-run the collection to confirm.")
+    add("3. Send the customer the request list in section 5 (resource IDs, screenshots, configuration) and read what they return in the order given in section 7.")
+    add("4. Work the probable causes in order (section 3); fix Critical findings first, then ask the customer to re-check.")
     add("5. Escalate through the ICM path in section 9 only when the criteria are met.")
     add("")
 
@@ -108,36 +112,42 @@ def build_markdown(case: Case) -> str:
                 add("")
     else:
         add("## 4. Analysis of the diagnostic evidence")
-        add("No diagnostic evidence has been provided yet. Run the collection (section 5) and paste `technical-report.txt` into the assistant, or use the manual checks in section 5.")
+        add("No diagnostic evidence has been provided yet. Request the items in section 5 from the customer and paste `technical-report.txt` or the command outputs into the assistant.")
         add("")
 
-    add("## 5. What to collect and how")
-    add(f"Use the diagnostic collector bundled with this project ([`{starter['folder']}`]({starter['repo']})). It gathers in one pass what the wiki checks by hand and writes its own technical report.")
+    add("## 5. What to request from the customer")
+    add("We have no access to the customer's resources, so everything below comes from the customer. Send them this list.")
     add("")
-    add("**Prerequisites**")
-    for p in starter["prerequisites"]:
-        add(f"- {p}")
+    add(customer_requests.render(case, heading_level=3))
     add("")
-    add("**Run**")
-    add("```powershell")
-    add("# from the root of this repository")
-    metric = f' `\n  -ExpectedMetricName "{case.facts["metrics"][0]}"' if case.facts["metrics"] else ""
-    add(f'powershell -ExecutionPolicy Bypass -File .\\{starter["script"]} `\n  -AksResourceId "{aks}" `\n  -MonitorWorkspaceResourceId "{amw}"{metric}')
-    add("```")
-    add("The script asks you to confirm the Azure sign-in and the AKS credentials step, and it overwrites the local kubeconfig entry for that cluster. Run it with the customer or on a screen share.")
-    add("")
-    add("**Outputs**")
-    add("| File | Content |")
-    add("|---|---|")
-    for name, what in starter["outputs"]:
-        add(f"| `{name}` | {what} |")
-    add("")
-    add("**Manual checks if the script cannot be run**")
+    add("### Focus on the top suspects")
     for item in ranking[:4]:
         for step in item.data.get("confirm", []):
             add(f"- {step}")
     add("")
-    add("**Log files inside the prometheus-collector container** (`kubectl exec -it <pod> -n kube-system -c prometheus-collector -- /bin/bash`)")
+    add("### Optional one-pass collector")
+    if case.facts.get("platform") == "arc":
+        add(f"The collector in this project (`{starter['folder']}`) supports AKS only. For an Arc-enabled cluster use the commands in the list above.")
+    else:
+        add(f"For AKS, the customer can run the collector in this project (`{starter['folder']}`), which gathers the same evidence and writes its own technical report. It runs on the customer's side with their access.")
+        add("")
+        add("Prerequisites")
+        for p in starter["prerequisites"]:
+            add(f"- {p}")
+        add("")
+        add("```powershell")
+        add("# from the root of this repository, with the IDs the customer gave you")
+        metric = f' `\n  -ExpectedMetricName "{case.facts["metrics"][0]}"' if case.facts["metrics"] else ""
+        add(f'powershell -ExecutionPolicy Bypass -File .\\{starter["script"]} `\n  -AksResourceId "{aks}" `\n  -MonitorWorkspaceResourceId "{amw}"{metric}')
+        add("```")
+        add("The script asks to confirm the Azure sign-in and the AKS credentials step, and it overwrites the local kubeconfig entry for that cluster. Run it with the customer on a screen share.")
+        add("")
+        add("| Output | Content |")
+        add("|---|---|")
+        for name, what in starter["outputs"]:
+            add(f"| `{name}` | {what} |")
+    add("")
+    add("### Log files inside the prometheus-collector container (`kubectl exec -it <pod> -n kube-system -c prometheus-collector -- /bin/bash`)")
     add("| Symptom | Where to look |")
     add("|---|---|")
     for symptom, where in (("Metrics not reaching the workspace", "`/opt/microsoft/linuxmonagent/mdsd.err`"), ("Scrape or export failures", "`/opt/microsoft/otelcollector/collector-log.txt`"),
@@ -147,8 +157,13 @@ def build_markdown(case: Case) -> str:
     add("")
 
     add("## 6. What to ask the customer")
-    for index, item in enumerate(book["customer_questions"]):
-        if index == 0 and case.facts["metrics"]:
+    for item in book["customer_questions"]:
+        qid = item["id"]
+        if qid == "which_metrics" and case.facts["metrics"]:
+            continue
+        if qid == "default_metrics" and case.facts.get("default_status") in ("ok", "none"):
+            continue
+        if item.get("scope") == "custom" and not customer_requests._wants_custom(case):
             continue
         add(f"- **{item['q']}**")
         add(f"  - _Why:_ {item['why']}")
@@ -206,7 +221,9 @@ def build_markdown(case: Case) -> str:
     add("")
 
     add("## 11. Public documentation")
-    keys: list[str] = ["troubleshoot", "overview", "enable"]
+    keys: list[str] = ["troubleshoot", "overview", "enableArc" if case.facts.get("platform") == "arc" else "enable"]
+    if not case.facts.get("platform"):
+        keys.append("enableArc")
     for item in ranking[:6]:
         keys.extend(item.data.get("docs", []))
     for key in dict.fromkeys(keys):
@@ -222,8 +239,13 @@ def build_markdown(case: Case) -> str:
 
     add("## 13. Draft message to the customer")
     add("> Hello, thank you for the details. To find why the Prometheus metrics are missing, we are checking the collection pipeline from the cluster to the Azure Monitor workspace. "
-        "Could you confirm the exact metric or job names that are missing, when it started and what changed before it, and whether the cluster uses a private network, firewall, proxy or Private Link? "
-        "If possible, please run our diagnostic collection (or share your screen while we run it) and send the generated technical report, after reviewing it for sensitive names.")
+        "Could you confirm the exact metric or job names that are missing, when it started and what changed before it"
+        + (", and whether the default metrics (for example `up`, `node_*`, `kube_*`) from this cluster are being collected" if case.scenario == "custom" else "")
+        + ", and whether the cluster uses a private network, firewall, proxy or Private Link? "
+        "Please also send the cluster and Azure Monitor workspace resource IDs, the DCR and DCE configuration, screenshots of the missing metric and of the workspace utilization metrics, "
+        "the ama-metrics pod status and logs, the ama-metrics ConfigMaps"
+        + (", and the custom scrape configuration (ConfigMap, PodMonitor or ServiceMonitor) with the target's `/metrics` output" if customer_requests._wants_custom(case) else "")
+        + ". Please review the files for sensitive names or credentials before sending them.")
     add("")
     add("---")
     add("_This report was generated from the case conversation, the playbook and, when available, the locally cached internal wiki. Treat hypotheses as things to test._")
@@ -236,5 +258,5 @@ def build(case: Case) -> dict:
     folder.mkdir(parents=True, exist_ok=True)
     markdown = build_markdown(case)
     (folder / "technical-report.md").write_text(markdown, encoding="utf-8")
-    (folder / "technical-report.html").write_text(mdhtml.convert(markdown, "Technical report: missing Prometheus metrics from AKS"), encoding="utf-8")
+    (folder / "technical-report.html").write_text(mdhtml.convert(markdown, "Technical report: missing Prometheus metrics (AKS / Arc-enabled Kubernetes)"), encoding="utf-8")
     return {"md": str(folder / "technical-report.md"), "html": str(folder / "technical-report.html")}

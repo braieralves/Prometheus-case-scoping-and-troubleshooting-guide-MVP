@@ -86,7 +86,7 @@ function renderSummary(s) {
   document.querySelectorAll("#steps li").forEach((li, i) => {
     li.className = i < s.progress ? "done" : i === s.progress ? "now" : "";
   });
-  const rows = [["Scenario", s.scenario], ["AKS cluster", s.aksId], ["Workspace", s.amwId],
+  const rows = [["Scenario", s.scenario], ["Platform", s.platform], ["Default metrics", s.defaultMetrics], ["Cluster ID", s.aksId], ["Workspace", s.amwId],
     ["Metrics", (s.metrics || []).join(", ")], ["Jobs", (s.jobs || []).join(", ")], ["Findings analyzed", s.findings ? String(s.findings) : ""]];
   $("facts").innerHTML = rows.filter((r) => r[1]).map((r) => "<dt>" + r[0] + "</dt><dd>" + esc(r[1]) + "</dd>").join("");
   $("causes").innerHTML = (s.topCauses || []).length

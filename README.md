@@ -2,11 +2,11 @@
 
 > **Status: MVP.** This repository is the single MVP for accelerating troubleshooting of missing Prometheus metrics in Azure Monitor. It combines the guided escalation assistant and the evidence collector in one project.
 >
-> **MVP scope:** AKS clusters with Azure Managed Prometheus where metrics are missing (complete default, partial default, or custom metrics). The assistant is deterministic and rule based, collection is read-only, and the output is a technical report with ranked hypotheses to test.
+> **MVP scope:** AKS and Azure Arc-enabled Kubernetes clusters with Azure Managed Prometheus where metrics are missing (complete default, partial default, or custom metrics). It is an internal tool for Microsoft support engineers, who have no access to the customer's resources, so it tells the engineer what to ask the customer for. The assistant is deterministic and rule based, and the output is a technical report with ranked hypotheses to test.
 
-A local web assistant that works a **missing Prometheus metrics (AKS)** support case *with* the support engineer, like a support escalation engineer on a call. It talks the case through, tells the engineer what to ask the customer and what to collect, uses the internal Azure Monitor wiki (TSGs, how-tos, labs, known issues), and writes a **technical report** for the engineer.
+A local web assistant that works a **missing Prometheus metrics (AKS or Arc-enabled Kubernetes)** support case *with* the support engineer, like a support escalation engineer on a call. It talks the case through, tells the engineer what to ask the customer and what to request from them (resource IDs, screenshots, ConfigMaps, PodMonitor/ServiceMonitor, DCR/DCE and other configuration), uses the internal Azure Monitor wiki (TSGs, how-tos, labs, known issues) and the public documentation, and writes a **technical report** for the engineer.
 
-It includes its own diagnostic collector in [`tools/diagnostic-starter`](tools/diagnostic-starter): the assistant gives the engineer the exact collection command with the case's resource IDs filled in, and it can read the technical report that script produces and interpret it.
+It includes its own diagnostic collector in [`tools/diagnostic-starter`](tools/diagnostic-starter) (AKS only), an optional one-pass script the customer can run; the assistant can read the technical report it produces and interpret it.
 
 ## Quick start
 
@@ -26,14 +26,14 @@ The assistant leads and the engineer answers; the sidebar shows the case at a gl
 | Step | What happens |
 |---|---|
 | 1. Issue | Asks what the customer reported and plays back its understanding (what is missing, signals it noticed, metrics that are missing versus metrics that work). |
-| 2. Scenario | Proposes one of three scenarios and asks the engineer to confirm: **complete default metrics missing**, **partial default metrics missing**, **custom metrics missing**. |
-| 3. Information | Asks for the AKS and Azure Monitor workspace resource IDs (explains how to get them if the engineer does not have them), then for metric/job names, onset and changes, network posture and custom config. |
+| 2. Scenario | Proposes one of three scenarios and asks the engineer to confirm: **complete default metrics missing**, **partial default metrics missing**, **custom metrics missing**. For **custom metrics** it also asks whether the default metrics and other metrics are being collected, because the problem can be a general "no metrics collected". If nothing is collected, the case is handled as complete default metrics missing and the pipeline is checked first. |
+| 3. Information | Confirms the platform (AKS or Arc-enabled Kubernetes), then asks what the engineer already knows: metric/job names, onset and changes, network posture and custom config. It does **not** ask for resource IDs, because the engineer has no access to the customer's resources. |
 | 4. Causes | Gives a short, ranked context of probable causes with the reasons they fit this case, the wiki article for each, and matching **known issues**. |
-| 5. Collect | Lists what to ask the customer and how to collect evidence with the diagnostic collector (run command with the IDs, prerequisites, what it produces), plus manual checks if the customer cannot run scripts. |
-| 6. Analyze | The engineer pastes or uploads `technical-report.txt`; the assistant explains each Critical/Warning finding, links the wiki article, and re-ranks the causes. New information typed in chat also re-ranks them. |
+| 5. Customer | Lists the **questions to ask the customer** and the **evidence to request**, grouped as resource identifiers (cluster, workspace, DCR, DCE, Grafana), screenshots, cluster configuration (pod status, logs, ConfigMaps) and Azure configuration (DCR, DCE, associations, extension or Azure Monitor profile, network). For custom metrics it adds the custom scrape ConfigMaps, PodMonitor/ServiceMonitor, target workload, `/metrics` evidence and Prometheus UI targets. Each item has the command or portal path, with public documentation and wiki references. |
+| 6. Analyze | The engineer pastes or uploads what the customer sends (for example the collector's `technical-report.txt`); the assistant explains each Critical/Warning finding, links the wiki article, and re-ranks the causes. New information typed in chat also re-ranks them. |
 | 7. Report | Generates the **technical report** (HTML and Markdown) at any time. |
 
-The technical report covers: case summary, where to start, probable causes in test order with how to confirm each, analysis of the evidence (when provided), what to collect and how, what to ask the customer, how to analyze the results, known issues to rule out, escalation guidance (throttling and ICM, support boundaries, PG escalation), internal wiki references, public Microsoft documentation, an architecture reference, and a draft message to the customer.
+The technical report covers: case summary, where to start, probable causes in test order with how to confirm each, analysis of the evidence (when provided), what to request from the customer (and the optional collector), what to ask the customer, how to analyze the results, known issues to rule out, escalation guidance (throttling and ICM, support boundaries, PG escalation), internal wiki references, public Microsoft documentation, an architecture reference, and a draft message to the customer.
 
 ## How it reasons
 
@@ -52,13 +52,13 @@ The wiki is the Azure Monitor support wiki on Azure DevOps (Insights, Workbooks 
 
 The pages are cached under `knowledge/wiki_cache/`, which is **git-ignored** because the content is internal. The committed playbook contains only article titles and links plus short paraphrased guidance. Generated cases (`cases/`) are git-ignored too.
 
-## Collecting evidence with the diagnostic collector
+## Optional one-pass collector (AKS only)
 
-The collector lives in [`tools/diagnostic-starter`](tools/diagnostic-starter) (full documentation in its [README](tools/diagnostic-starter/README.md)). It is read-only: it gathers DCR/DCE/AMPLS associations, ama-metrics pod health and logs, scrape ConfigMaps and monitors, and the workspace ingestion limits, then writes a technical report.
+The engineer has no access to the customer's resources, so the collector runs **on the customer's side** (ideally with the engineer on a screen share). It is an optional shortcut to the evidence list the assistant gives the engineer; for Arc-enabled Kubernetes use the commands in that list. The collector lives in [`tools/diagnostic-starter`](tools/diagnostic-starter) (full documentation in its [README](tools/diagnostic-starter/README.md)). It is read-only: it gathers DCR/DCE/AMPLS associations, ama-metrics pod health and logs, scrape ConfigMaps and monitors, and the workspace ingestion limits, then writes a technical report.
 
 Prerequisites: PowerShell 5.1+ or 7+, Azure CLI (`az`), `kubectl` (and `kubelogin` for Entra-enabled clusters), and read access to the AKS cluster, the Azure Monitor workspace and the linked DCR/DCE resources.
 
-Run from the repository root (the assistant prints this command with the case's IDs filled in):
+Run from the repository root, using the IDs the customer gave you (the assistant prints this command with placeholders until you have them):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\diagnostic-starter\03-prometheus-evidence-collection.ps1 `
@@ -76,6 +76,7 @@ app.py                        entry point (python app.py)
 escalation/
   conversation.py             staged dialogue (the escalation engineer)
   extract.py, reasoning.py    understanding the engineer's text; ranking causes
+  customer_requests.py        what to request from the customer (IDs, screenshots, configuration)
   analyzer.py                 reads the diagnostic starter's technical report
   report.py, mdhtml.py        technical report (Markdown and HTML)
   wiki.py, knowledge.py       wiki sync/search and playbook access

@@ -6,7 +6,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
-from . import analyzer, wiki
+from . import analyzer, customer_requests, wiki
 from .extract import classify, extract
 from .knowledge import known_issue, playbook, wiki_entry
 from .reasoning import FLAG_LABELS, Ranked, rank
@@ -15,6 +15,10 @@ YES = re.compile(r"^\s*(yes|yep|yeah|correct|right|exactly|that'?s (it|right|cor
 DONE = re.compile(r"^\s*(that'?s all|that is all|nothing else|no more|done|skip|continue|go ahead|proceed|next)\b", re.I)
 REPORT = re.compile(r"\b(generate|create|build|give me|make|write)\b.*\breport\b|^\s*report\s*$", re.I)
 RESTART = re.compile(r"\b(new case|start over|restart|reset)\b", re.I)
+AKS_WORD = re.compile(r"\baks\b|azure kubernetes", re.I)
+NONE_WORDS = re.compile(r"\b(no|none|nothing|not at all|missing too|also missing|all missing|everything is missing)\b", re.I)
+OK_WORDS = re.compile(r"\b(yes|yep|fine|working|ok|okay|healthy|flowing|visible|collected|arriv\w+)\b", re.I)
+SOME_WORDS = re.compile(r"\b(some|partial|partly|only)\b", re.I)
 
 
 def msg(text: str, replies: list[tuple[str, str]] | None = None) -> dict:
@@ -29,7 +33,7 @@ class Case:
     issue_texts: list[str] = field(default_factory=list)
     suggested: str | None = None
     scenario: str | None = None
-    facts: dict = field(default_factory=lambda: {"aks_id": None, "amw_id": None, "dcr_id": None, "metrics": [], "jobs": [], "notes": []})
+    facts: dict = field(default_factory=lambda: {"aks_id": None, "amw_id": None, "dcr_id": None, "platform": None, "default_status": None, "metrics": [], "jobs": [], "notes": []})
     flags: set[str] = field(default_factory=set)
     skipped: set[str] = field(default_factory=set)
     optional_asked: bool = False
@@ -51,6 +55,12 @@ class Case:
 
     def all_text(self) -> str:
         return "\n".join(self.issue_texts + self.facts["notes"])
+
+    def ranking_flags(self) -> set[str]:
+        """Signals used for ranking; custom-job signals do not count when no metrics at all are collected (the pipeline comes first)."""
+        if self.facts.get("default_status") == "none":
+            return self.flags - {"custom_cfg", "podmonitor", "servicemonitor", "config_error", "scrape_failed", "basic_auth", "error_404"}
+        return self.flags
 
 
 class Engine:
@@ -80,18 +90,28 @@ class Engine:
                 notes.append(f"{label} name(s) {', '.join(f'`{v}`' for v in fresh)}")
         new_flags = found.flags - case.flags
         case.flags |= found.flags
+        if not case.facts.get("platform"):
+            if "arc" in found.flags:
+                case.facts["platform"] = "arc"
+                notes.append("platform (Arc-enabled Kubernetes)")
+            elif AKS_WORD.search(text):
+                case.facts["platform"] = "aks"
+                notes.append("platform (AKS)")
+        if "default_ok" in found.flags and not case.facts.get("default_status"):
+            case.facts["default_status"] = "ok"
         if new_flags:
             case.facts["notes"].append(text.strip())
         return notes
 
     def _ranking(self, case: Case) -> list[Ranked]:
-        return rank(case.scenario or "all_default", case.flags, case.evidence)
+        return rank(case.scenario or "all_default", case.ranking_flags(), case.evidence)
 
     # ------------------------------------------------------------------ entry points
     def start(self, case: Case) -> list[dict]:
         out = [
-            msg("Hi, I'm your escalation engineer for **Managed Prometheus on AKS** cases. Think of me as the colleague you pull into a call: "
-                "we'll work out what the customer is really asking, decide what to ask them and what to collect, and I'll write it all up as a technical report for you at the end."),
+            msg("Hi, I'm your escalation engineer for **Managed Prometheus on AKS and Azure Arc-enabled Kubernetes** cases. Think of me as the colleague you pull into a call: "
+                "we'll work out what the customer is really asking, decide what to ask them and what to request from them, and I'll write it all up as a technical report for you at the end. "
+                "We don't have access to the customer's resources, so I'll tell you what to ask the customer for instead of asking you for IDs."),
             msg("Let's start with the case. **What did the customer report?** Tell me in your own words what you understood: what is missing, where they see it, "
                 "and anything they've already tried. A few sentences is plenty."),
         ]
@@ -108,7 +128,8 @@ class Engine:
             return self.start(case)
         if action == "report" or (text and REPORT.search(text)):
             return self._record(case, self._report(case))
-        handler = {"understanding": self._understanding, "facts": self._facts, "analysis": self._analysis, "done": self._analysis}.get(case.stage, self._understanding)
+        handler = {"understanding": self._understanding, "default_check": self._default_check, "facts": self._facts, "analysis": self._analysis,
+                   "done": self._analysis}.get(case.stage, self._understanding)
         return self._record(case, handler(case, text, action))
 
     @staticmethod
@@ -124,14 +145,16 @@ class Engine:
             progress = 4
         elif case.stage == "analysis":
             progress = 3
-        elif case.stage == "facts":
+        elif case.stage in ("facts", "default_check"):
             progress = 2
         elif case.suggested:
             progress = 1
         else:
             progress = 0
         top = [{"title": r.title, "score": round(r.score, 1)} for r in self._ranking(case)[:3]] if case.scenario else []
-        return {"progress": progress, "scenario": self._scenario_label(case.scenario) if case.scenario else None,
+        platform = {"aks": "AKS", "arc": "Arc-enabled Kubernetes"}.get(case.facts.get("platform") or "")
+        default_status = {"ok": "Flowing", "none": "Not collected", "partial": "Partly collected", "unsure": "Unknown, ask the customer"}.get(case.facts.get("default_status") or "")
+        return {"progress": progress, "scenario": self._scenario_label(case.scenario) if case.scenario else None, "platform": platform, "defaultMetrics": default_status,
                 "aksId": case.facts["aks_id"], "amwId": case.facts["amw_id"], "metrics": case.facts["metrics"], "jobs": case.facts["jobs"],
                 "topCauses": top, "findings": len(case.findings), "reported": case.reported}
 
@@ -171,32 +194,60 @@ class Engine:
         if case.facts["jobs"]:
             picked.append("jobs " + ", ".join(f"`{j}`" for j in case.facts["jobs"][:4]))
         signals = [FLAG_LABELS[f] for f in sorted(case.flags) if f in FLAG_LABELS][:5]
-        parts = [f"Let me play that back so we're aligned. As I understand it, the customer expects Prometheus metrics from their AKS cluster in an Azure Monitor workspace, and: {scenario['summary']}"]
+        platform = {"aks": "AKS cluster", "arc": "Azure Arc-enabled Kubernetes cluster"}.get(case.facts.get("platform") or "", "AKS or Azure Arc-enabled Kubernetes cluster")
+        parts = [f"Let me play that back so we're aligned. As I understand it, the customer expects Prometheus metrics from their {platform} in an Azure Monitor workspace, and: {scenario['summary']}"]
         if picked:
             parts.append("I noticed " + " and ".join(picked) + ".")
         if signals:
             parts.append("Things you mentioned that matter to me: " + ", ".join(signals) + ".")
-        if case.facts["aks_id"] or case.facts["amw_id"]:
-            parts.append("You also gave me resource IDs, which I've saved.")
         return " ".join(parts)
 
     def _confirm_scenario(self, case: Case, key: str) -> list[dict]:
         if key not in playbook()["scenarios"]:
             return [msg("I don't know that scenario. Pick one of the options above.")]
         case.scenario = key
-        case.stage = "facts"
         scenario = playbook()["scenarios"][key]
         out = [msg(f"Good, so this one is a **{scenario['label']}** case. {scenario['decision_hint']}")]
+        if key == "custom" and not case.facts.get("default_status"):
+            case.stage = "default_check"
+            out.append(msg(playbook()["default_metrics_check"]["ask"],
+                           [("Yes, default metrics are collected", "default:ok"), ("Only some are collected", "default:partial"),
+                            ("No, nothing is collected", "default:none"), ("I don't know yet", "default:unsure")]))
+            return out
+        case.stage = "facts"
         out.extend(self._next_fact_or_context(case, intro=True))
         return out
+
+    # ------------------------------------------------------------------ stage 1b: custom metrics need the default metrics status
+    def _default_check(self, case: Case, text: str, action: str) -> list[dict]:
+        answer = action.split(":", 1)[1] if action.startswith("default:") else ""
+        if not answer:
+            if not text:
+                return [msg("Are the default metrics (`up`, `node_*`, `container_*`, `kube_*`) being collected? Pick an option or tell me what you know.")]
+            case.issue_texts.append(text)
+            self._merge(case, text)
+            if case.facts.get("default_status") == "ok":
+                answer = "ok"
+            elif NONE_WORDS.search(text):
+                answer = "none"
+            elif SOME_WORDS.search(text):
+                answer = "partial"
+            elif OK_WORDS.search(text):
+                answer = "ok"
+            else:
+                answer = "unsure"
+        check = playbook()["default_metrics_check"]
+        case.facts["default_status"] = answer
+        if answer == "none":
+            case.scenario = "all_default"
+        case.stage = "facts"
+        return [msg(check[answer])] + self._next_fact_or_context(case, intro=True)
 
     # ------------------------------------------------------------------ stage 2: facts
     def _captured(self, case: Case) -> str:
         have = []
-        if case.facts["aks_id"]:
-            have.append("AKS resource ID")
-        if case.facts["amw_id"]:
-            have.append("Azure Monitor workspace ID")
+        if case.facts.get("platform"):
+            have.append("platform")
         if case.facts["metrics"]:
             have.append("metric names")
         if case.facts["jobs"]:
@@ -204,20 +255,18 @@ class Engine:
         return ", ".join(have)
 
     def _next_fact_or_context(self, case: Case, intro: bool = False) -> list[dict]:
-        facts = {f["key"]: f for f in playbook()["facts"]}
         out: list[dict] = []
         if intro:
             captured = self._captured(case)
-            out.append(msg("Now, what information do you have in hand?" + (f" From what you've told me so far I already have: **{captured}**." if captured else " I don't have any identifiers yet.")))
-        for key, label in (("aks_id", "AKS"), ("amw_id", "workspace")):
-            if not case.facts[key] and key not in case.skipped:
-                fact = facts[key]
-                out.append(msg(f"Could you paste {fact['ask']}? It looks like `{fact['format']}`.",
-                               [("I don't have it yet", f"skip:{key}"), ("That's all I have", "done_facts")]))
-                return out
+            out.append(msg("Now, what do you already know from the customer? Don't worry about resource IDs: we don't have access to their resources, so I'll give you the list to request from them."
+                           + (f" From what you've told me so far I already have: **{captured}**." if captured else "")))
+        if not case.facts.get("platform") and "platform" not in case.skipped:
+            out.append(msg("Is the customer's cluster an **AKS** cluster or an **Azure Arc-enabled Kubernetes** cluster? It changes the commands I'll give you for the customer.",
+                           [("AKS", "platform:aks"), ("Azure Arc-enabled Kubernetes", "platform:arc"), ("I don't know yet", "skip:platform")]))
+            return out
         if not case.optional_asked:
             case.optional_asked = True
-            out.append(msg("Anything else you know helps me narrow it down. Answer whatever you can, in any form:\n"
+            out.append(msg("Anything else you already know helps me narrow it down. Answer whatever you can, in any form:\n"
                            "- the **exact metric or job name** that is missing, and where the customer looks at it\n"
                            "- **when it started** and what changed just before (enable, upgrade, scale, ConfigMap, network)\n"
                            "- **network**: private cluster, firewall or proxy, AMPLS / Private Link\n"
@@ -227,21 +276,17 @@ class Engine:
         return out + self._deliver_plan(case)
 
     def _facts(self, case: Case, text: str, action: str) -> list[dict]:
-        facts = {f["key"]: f for f in playbook()["facts"]}
+        if action.startswith("platform:"):
+            case.facts["platform"] = action.split(":", 1)[1]
+            return self._next_fact_or_context(case)
         if action.startswith("skip:"):
-            key = action.split(":", 1)[1]
-            case.skipped.add(key)
-            fact = facts.get(key)
-            how = f"No problem. To get {fact['label']}: {fact['how_to_get']}\n\nI'll use a placeholder in the commands so you can fill it in later." if fact else "No problem."
-            return [msg(how)] + self._next_fact_or_context(case)
+            case.skipped.add(action.split(":", 1)[1])
+            return [msg("No problem. I'll show the commands for both AKS and Arc-enabled Kubernetes.")] + self._next_fact_or_context(case)
         if action == "done_facts" or (text and DONE.match(text) and len(text) < 40):
             case.optional_asked = True
-            for key in ("aks_id", "amw_id"):
-                if not case.facts[key]:
-                    case.skipped.add(key)
             return self._deliver_plan(case)
         if not text:
-            return [msg("Paste whatever you have, or tell me you don't have it yet.")]
+            return [msg("Tell me what you know, or say that's all you have.")]
         case.issue_texts.append(text)
         added = self._merge(case, text)
         ack = [f"Got it, I picked up: {', '.join(added)}." if added else "Thanks, noted."]
@@ -257,6 +302,8 @@ class Engine:
             out.append(msg("Before you spend time on a TSG, check whether this matches an **active known issue**:\n" + "\n".join(
                 f"- [{k['title']}]({k['url']})" + (f"\n  _{self._first_sentence(k['text'])}_" if k["text"] else "") for k in known)))
         out.append(msg(self._customer_questions(case)))
+        out.append(msg("**What to request from the customer.** Send them this list: resource IDs, screenshots, and the configuration of the cluster and the Azure resources. "
+                       "Each item says how they can get it, and the references point to the public docs and the wiki.\n\n" + customer_requests.render(case)))
         out.append(msg(self._collection_plan(case)))
         out.append(msg(self._how_to_analyze(case),
                        [("Generate the technical report", "report"), ("I have results to share", "have_results")]))
@@ -275,7 +322,7 @@ class Engine:
             signal = f" You pointed at {', '.join(item.signals[:3])}, which fits." if item.signals else " It is a common cause for this kind of case."
             wiki_links = ", ".join(f"[{wiki_entry(k)['title']}]({wiki_entry(k)['url']})" for k in item.data.get("wiki", [])[:2])
             lines.append(f"\n**{index}. {item.title}**\n{why}{signal}" + (f"\n   Internal wiki: {wiki_links}" if wiki_links else ""))
-        lines.append("\nThe wiki's own rule applies here: run the two pre-checks first (pod health, then what the workspace actually receives) because everything else depends on them.")
+        lines.append("\nThe wiki's own rule applies here: get the results of the two pre-checks from the customer first (pod health, then what the workspace actually receives) because everything else depends on them.")
         return "\n".join(lines)
 
     def _known_issues(self, case: Case, ranking: list[Ranked]) -> list[dict]:
@@ -296,42 +343,41 @@ class Engine:
 
     def _customer_questions(self, case: Case) -> str:
         questions = []
-        for index, item in enumerate(playbook()["customer_questions"]):
-            if index == 0 and case.facts["metrics"]:
+        for item in playbook()["customer_questions"]:
+            qid = item["id"]
+            if qid == "which_metrics" and case.facts["metrics"]:
                 continue
-            if index == 3 and {"private_network", "ampls", "firewall_proxy"} & case.flags:
+            if qid == "network" and {"private_network", "ampls", "firewall_proxy"} & case.flags:
                 continue
-            if index == 4 and case.scenario != "custom":
+            if qid == "default_metrics" and case.facts.get("default_status") in ("ok", "none"):
+                continue
+            if item.get("scope") == "custom" and not customer_requests._wants_custom(case):
                 continue
             questions.append(f"- **{item['q']}**\n  _Why: {item['why']}_")
-        return "**What I'd ask the customer** (so you're not guessing):\n" + "\n".join(questions)
+        return "**What to ask the customer** (so you're not guessing):\n" + "\n".join(questions)
 
     def _collection_plan(self, case: Case) -> str:
         starter = playbook()["starter_project"]
         aks = case.facts["aks_id"] or "<AKS_RESOURCE_ID>"
         amw = case.facts["amw_id"] or "<AZURE_MONITOR_WORKSPACE_RESOURCE_ID>"
         metric = f' `\n  -ExpectedMetricName "{case.facts["metrics"][0]}"' if case.facts["metrics"] else ""
-        command = (f'# from the root of this repository\n'
+        command = (f'# from the root of this repository, with the IDs the customer gave you\n'
                    f'powershell -ExecutionPolicy Bypass -File .\\{starter["script"]} `\n  -AksResourceId "{aks}" `\n  -MonitorWorkspaceResourceId "{amw}"' + (f'{metric}' if metric else ""))
-        top = self._ranking(case)[:3]
         manual = []
-        for item in top:
+        for item in self._ranking(case)[:3]:
             for step in item.data.get("confirm", [])[:2]:
                 manual.append(f"- {step}  _(for: {item.title.split('(')[0].strip()})_")
-        prerequisites = "\n".join(f"- {p}" for p in starter["prerequisites"])
-        outputs = "\n".join(f"- `{name}`: {what}" for name, what in starter["outputs"])
-        return (
-            "**What to collect, and how.** I'd use the diagnostic collector bundled with this project "
-                        f"([`{starter['folder']}`]({starter['repo']})). It collects, in one pass, what the wiki asks you to check by hand: DCR/DCE/AMPLS, pod status, "
-            "`kubectl logs` of prometheus-collector, an in-container error search, ConfigMaps and monitors, the workspace ingestion limits, and then writes a technical report.\n\n"
-            f"**1. Prerequisites** (on the machine that runs it, usually the customer's, or yours on a screen share):\n{prerequisites}\n\n"
-            f"**2. Run it**\n```powershell\n{command}\n```\n"
-            "It asks you to confirm the Azure sign-in and the AKS credentials step. Heads-up: it **overwrites the local kubeconfig entry** for that cluster. "
-            f"There is also a local web UI (`python {starter['ui']}`) if the customer prefers a form.\n\n"
-            f"**3. What you get**\n{outputs}\n\n"
-            "**4. If the customer can't run scripts**, these are the manual checks for my top suspects:\n" + ("\n".join(manual) or "- Follow the wiki pre-checks.") + "\n\n"
-            "**5. Share it with me.** Review and redact sensitive names first (ConfigMaps and logs can contain credentials), then paste or upload `technical-report.txt` here."
-        )
+        text = ("**Focus the customer's checks on my top suspects:**\n" + ("\n".join(manual) or "- Follow the wiki pre-checks.") + "\n\n")
+        if case.facts.get("platform") == "arc":
+            text += ("**One-pass collector:** the diagnostic collector in this project (`" + starter["folder"] + "`) supports **AKS only**. For an Arc-enabled cluster use the commands in the list above.\n\n")
+        else:
+            text += (f"**Optional one-pass collector (AKS).** If the customer prefers a single script, the collector in this project (`{starter['folder']}`) gathers the same evidence "
+                     "(DCR/DCE/AMPLS, pod status, logs, ConfigMaps, monitors, ingestion limits) and writes a technical report. It must run **on the customer's side** with their access. "
+                     f"Prerequisites:\n{chr(10).join('- ' + p for p in starter['prerequisites'])}\n\n```powershell\n{command}\n```\n"
+                     "It asks for confirmation of the Azure sign-in and the AKS credentials step and **overwrites the local kubeconfig entry** for that cluster, so run it with the customer on a screen share. "
+                     f"A local web UI is also available (`python {starter['ui']}`).\n\n")
+        return text + ("**Then share it with me.** The customer should review and redact sensitive names first (ConfigMaps and logs can contain credentials). "
+                       "Paste or upload what they send (for example `technical-report.txt`) here and I'll interpret it.")
 
     def _how_to_analyze(self, case: Case) -> str:
         return (
@@ -430,8 +476,8 @@ class Engine:
         paths = self.report_builder(case)
         case.reported = True
         links = " | ".join(f"[{label}](/api/report?case={case.id}&format={fmt})" for label, fmt in (("Open technical report (HTML)", "html"), ("Download Markdown", "md")))
-        missing = [label for key, label in (("aks_id", "AKS resource ID"), ("amw_id", "workspace ID")) if not case.facts[key]]
-        note = f" Note: it still has placeholders for {', '.join(missing)}, so fill those in when you have them." if missing else ""
-        return [msg("Your technical report is ready. It has the case summary, probable causes, what to ask the customer, the collection steps, how to analyze the results, "
+        missing = [label for key, label in (("aks_id", "cluster resource ID"), ("amw_id", "workspace ID")) if not case.facts[key]]
+        note = f" Note: it uses placeholders for the {', '.join(missing)} until the customer sends them." if missing else ""
+        return [msg("Your technical report is ready. It has the case summary, probable causes, what to ask and request from the customer, how to analyze the results, "
                     f"matching known issues, internal wiki and public documentation, and escalation guidance.{note}\n\n{links}",
                     [("Start a new case", "restart")])]

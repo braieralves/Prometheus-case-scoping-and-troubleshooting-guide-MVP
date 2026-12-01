@@ -40,6 +40,11 @@ class PlaybookTests(unittest.TestCase):
             if rule["hypothesis"]:
                 self.assertIn(rule["hypothesis"], {h["id"] for h in book["hypotheses"]})
             re.compile(rule["match"])
+        for group in book["customer_requests"]:
+            for key in group.get("wiki", []):
+                self.assertIn(key, book["wiki"], f"{group['id']} -> wiki {key}")
+            for key in group.get("docs", []):
+                self.assertIn(key, book["public_docs"], f"{group['id']} -> doc {key}")
 
     def test_three_scenarios_are_defined(self):
         self.assertEqual(set(playbook()["scenarios"]), {"all_default", "partial_default", "custom"})
@@ -130,27 +135,27 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(self.case.suggested, "partial_default")
         out = self.engine.reply(self.case, action="confirm:partial_default")
         self.assertEqual(self.case.scenario, "partial_default")
-        self.assertIn("AKS cluster resource ID", texts(out))
-        out = self.engine.reply(self.case, AKS)
-        self.assertEqual(self.case.facts["aks_id"], AKS)
-        self.assertIn("workspace resource ID", texts(out))
-        out = self.engine.reply(self.case, AMW)
-        self.assertIn("exact metric or job name", texts(out))
+        self.assertEqual(self.case.facts["platform"], "aks")
+        text = texts(out)
+        self.assertNotIn("resource ID?", text)
+        self.assertIn("exact metric or job name", text)
         out = self.engine.reply(self.case, "metric node_cpu_seconds_total, private cluster with a firewall, started after the upgrade")
         text = texts(out)
         self.assertEqual(self.case.stage, "analysis")
         self.assertIn("hypotheses to test", text)
         self.assertIn("1. ", text)
-        self.assertIn(f'-AksResourceId "{AKS}"', text)
-        self.assertIn(f'-MonitorWorkspaceResourceId "{AMW}"', text)
-        self.assertIn('-ExpectedMetricName "node_cpu_seconds_total"', text)
+        self.assertIn("What to ask the customer", text)
+        self.assertIn("What to request from the customer", text)
+        self.assertIn("az aks show", text)
+        self.assertNotIn("az k8s-extension show", text)
         self.assertIn(r"tools\diagnostic-starter\03-prometheus-evidence-collection.ps1", text)
-        self.assertIn("What I'd ask the customer", text)
+        self.assertIn('-ExpectedMetricName "node_cpu_seconds_total"', text)
+        self.assertIn("<AKS_RESOURCE_ID>", text)
         self.assertIn("node job", text.lower())
         out = self.engine.reply(self.case, action="report")
         self.assertIn("/api/report?case=", texts(out))
         markdown = (self.tmp / self.case.id / "technical-report.md").read_text(encoding="utf-8")
-        for section in ("## 1. Case summary", "## 3. Probable causes", "## 5. What to collect", "## 6. What to ask the customer",
+        for section in ("## 1. Case summary", "## 3. Probable causes", "## 5. What to request from the customer", "## 6. What to ask the customer",
                         "## 7. How to analyze", "## 8. Known issues", "## 9. Escalation guidance", "## 10. Internal wiki references", "## 11. Public documentation"):
             self.assertIn(section, markdown)
         self.assertIn("Missing Prometheus Metrics for Only Node Scrape Job", markdown)
@@ -158,19 +163,75 @@ class ConversationTests(unittest.TestCase):
         html = (self.tmp / self.case.id / "technical-report.html").read_text(encoding="utf-8")
         self.assertIn("<h2>1. Case summary</h2>", html)
 
-    def test_missing_ids_use_placeholders_and_explain_how_to_get_them(self):
+    def test_resource_ids_are_requested_from_the_customer_not_the_engineer(self):
         self.engine.start(self.case)
         self.engine.reply(self.case, "We enabled Managed Prometheus but there is no data in the workspace at all")
-        self.engine.reply(self.case, action="confirm:all_default")
-        out = self.engine.reply(self.case, action="skip:aks_id")
-        self.assertIn("az aks show", texts(out))
-        out = self.engine.reply(self.case, action="skip:amw_id")
+        out = self.engine.reply(self.case, action="confirm:all_default")
+        self.assertNotIn("Could you paste", texts(out))
+        self.assertIn("Azure Arc-enabled Kubernetes", texts(out))
+        out = self.engine.reply(self.case, action="platform:arc")
         out = self.engine.reply(self.case, action="done_facts")
-        self.assertIn("<AKS_RESOURCE_ID>", texts(out))
+        text = texts(out)
+        for expected in ("Resource identifiers", "Screenshots", "Cluster state and configuration", "Azure resource configuration",
+                         "az connectedk8s show", "az k8s-extension show", "az monitor data-collection rule association list", "DCR and DCE resource IDs"):
+            self.assertIn(expected, text)
+        self.assertNotIn("az aks show", text)
+        self.assertNotIn("Custom metrics: scrape configuration", text)
+        self.assertIn("supports **AKS only**", text)
+
+    def test_unknown_platform_lists_both_variants(self):
+        self.engine.start(self.case)
+        self.engine.reply(self.case, "No prometheus data at all in the workspace")
+        self.engine.reply(self.case, action="confirm:all_default")
+        out = self.engine.reply(self.case, action="skip:platform")
+        out = self.engine.reply(self.case, action="done_facts")
+        self.assertIn("az aks show", texts(out))
+        self.assertIn("az k8s-extension show", texts(out))
+
+    def test_arc_is_detected_from_the_issue_text(self):
+        self.engine.start(self.case)
+        self.engine.reply(self.case, "Arc-enabled Kubernetes customer, no prometheus data at all")
+        self.assertEqual(self.case.facts["platform"], "arc")
+
+    def test_custom_metrics_ask_whether_default_metrics_are_collected(self):
+        self.engine.start(self.case)
+        self.engine.reply(self.case, "Our custom redis exporter metrics are missing on AKS, scraped through a PodMonitor")
+        out = self.engine.reply(self.case, action="confirm:custom")
+        self.assertEqual(self.case.stage, "default_check")
+        self.assertIn("default metrics", texts(out))
+        self.assertTrue(out[-1]["quickReplies"])
+        out = self.engine.reply(self.case, "No, nothing is collected at all")
+        self.assertEqual(self.case.scenario, "all_default")
+        self.assertEqual(self.case.facts["default_status"], "none")
+        self.assertIn("complete default metrics missing", texts(out))
+        self.assertEqual(self.case.stage, "facts")
+        out = self.engine.reply(self.case, action="done_facts")
+        text = texts(out)
+        self.assertIn("Custom metrics: scrape configuration", text)
+        self.assertIn("PodMonitor and ServiceMonitor definitions", text)
+        self.assertNotIn(rank(self.case.scenario, self.case.ranking_flags())[0].id, ("custom_cfg", "custom_target"))
+        self.assertEqual(rank(self.case.scenario, self.case.flags)[0].id, "custom_cfg")
+
+    def test_custom_metrics_with_unknown_default_status_asks_the_customer(self):
+        self.engine.start(self.case)
+        self.engine.reply(self.case, "Our custom redis exporter metrics are missing on AKS")
+        self.engine.reply(self.case, action="confirm:custom")
+        out = self.engine.reply(self.case, action="default:unsure")
+        self.assertEqual(self.case.scenario, "custom")
+        self.assertIn("sum(up) by (cluster, job)", texts(out))
+        out = self.engine.reply(self.case, action="done_facts")
+        self.assertIn("Are the default metrics", texts(out))
+
+    def test_custom_metrics_skip_the_check_when_default_metrics_are_known_to_work(self):
+        self.engine.start(self.case)
+        self.engine.reply(self.case, "Custom redis_up metric is missing on AKS but node_cpu_seconds_total looks fine")
+        self.engine.reply(self.case, action="confirm:custom")
+        self.assertEqual(self.case.stage, "facts")
+        self.assertEqual(self.case.facts["default_status"], "ok")
 
     def test_custom_case_and_report_analysis(self):
         self.engine.start(self.case)
-        self.engine.reply(self.case, f"Our custom redis exporter metrics are missing, scraped through a ConfigMap job. {AKS} {AMW}")
+        self.engine.reply(self.case, f"Our custom redis exporter metrics are missing on AKS, scraped through a ConfigMap job, default metrics are fine. {AKS} {AMW}")
         self.engine.reply(self.case, action="confirm:custom")
         self.engine.reply(self.case, action="done_facts")
         self.assertEqual(self.case.stage, "analysis")
