@@ -1,1 +1,1 @@
-"""Support escalation assistant for missing Prometheus metrics from AKS."""
+"""Case scoping and troubleshooting guide for missing Prometheus metrics (AKS and Arc-enabled Kubernetes)."""

@@ -126,11 +126,11 @@
   ],
 
   "default_metrics_check": {
-    "ask": "Since the customer's problem is with **custom metrics**, one thing before we go on: **are the default metrics (for example `up`, `node_*`, `container_*`, `kube_*`) and any other metrics from this cluster being collected?** A custom-metrics complaint is sometimes really a general 'no metrics collected' problem, and that changes where we start.",
-    "ok": "Good, default metrics are flowing, so the collection pipeline (pods, DCR/DCE, network, authentication) is working and the problem is most likely limited to the custom scrape job or its target.",
-    "none": "That changes the picture: if **no metrics at all** are collected, the custom scrape job is probably not the cause. I'll treat this as a **complete default metrics missing** case and work the pipeline first (pods, DCR/DCE, authentication, network, throttling). The custom configuration comes second.",
-    "partial": "Understood. Some metrics flow and others do not, so I'll keep the custom job as the main suspect but still check the pipeline.",
-    "unsure": "No problem, but we can't rule out a general collection problem yet. **Ask the customer to run `sum(up) by (cluster, job)` for this cluster** (Grafana, workbook or the workspace Prometheus explorer). If the default jobs (kubelet, cadvisor, node, kube-state-metrics) are missing too, this is not a custom-metrics case. I added this to the customer request list."
+    "ask": "Since the customer's problem is with **custom metrics**, confirm one thing first: **are the default metrics (for example `up`, `node_*`, `container_*`, `kube_*`) and any other metrics from this cluster being collected?** A custom-metrics complaint is sometimes really a general 'no metrics collected' problem, and that changes where to start.",
+    "ok": "Default metrics are flowing, so the collection pipeline (pods, DCR/DCE, network, authentication) is working and the problem is most likely limited to the custom scrape job or its target.",
+    "none": "If **no metrics at all** are collected, the custom scrape job is probably not the cause. This case is now scoped as **complete default metrics missing**: work the pipeline first (pods, DCR/DCE, authentication, network, throttling). The custom configuration comes second.",
+    "partial": "Some metrics flow and others do not, so the custom job stays the main suspect, but the pipeline still needs to be checked.",
+    "unsure": "A general collection problem can't be ruled out yet. **Ask the customer to run `sum(up) by (cluster, job)` for this cluster** (Grafana, workbook or the workspace Prometheus explorer). If the default jobs (kubelet, cadvisor, node, kube-state-metrics) are missing too, this is not a custom-metrics case. This check was added to the customer request list."
   },
 
   "customer_questions": [

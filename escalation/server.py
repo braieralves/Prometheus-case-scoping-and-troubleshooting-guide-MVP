@@ -41,7 +41,7 @@ class AppState:
 
 def make_handler(state: AppState):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "EscalationAssistant/1.0"
+        server_version = "PrometheusCaseGuide/1.0"
 
         def _json(self, status: int, payload: dict) -> None:
             body = json.dumps(payload).encode("utf-8")

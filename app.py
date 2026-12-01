@@ -1,4 +1,4 @@
-"""Start the support escalation assistant: python app.py [--port 8765] [--sync-wiki]"""
+"""Start the Prometheus case scoping and troubleshooting guide: python app.py [--port 8765] [--sync-wiki]"""
 from __future__ import annotations
 
 import argparse
@@ -8,7 +8,7 @@ from escalation import server, wiki
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Support escalation assistant for missing Prometheus metrics from AKS")
+    parser = argparse.ArgumentParser(description="Case scoping and troubleshooting guide for missing Prometheus metrics (AKS and Arc-enabled Kubernetes)")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--sync-wiki", action="store_true", help="refresh the local cache of the internal wiki before starting (needs az login)")
     parser.add_argument("--no-browser", action="store_true")
@@ -21,7 +21,7 @@ def main() -> None:
         print("Note: the internal wiki cache is empty. Run with --sync-wiki (az login required) to include wiki excerpts and known issues.")
     httpd = server.serve(port=args.port)
     url = f"http://127.0.0.1:{args.port}/"
-    print(f"Escalation assistant running at {url}  (Ctrl+C to stop)")
+    print(f"Prometheus Case Scoping and Troubleshooting Guide running at {url}  (Ctrl+C to stop)")
     if not args.no_browser:
         webbrowser.open(url)
     try:

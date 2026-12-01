@@ -131,7 +131,7 @@ class ConversationTests(unittest.TestCase):
         out = self.engine.start(self.case)
         self.assertIn("What did the customer report", texts(out))
         out = self.engine.reply(self.case, "The customer says only the node metrics are missing in Grafana since the AKS upgrade. Other jobs are fine.")
-        self.assertIn("play that back", texts(out))
+        self.assertIn("Case summary so far", texts(out))
         self.assertEqual(self.case.suggested, "partial_default")
         out = self.engine.reply(self.case, action="confirm:partial_default")
         self.assertEqual(self.case.scenario, "partial_default")
@@ -142,7 +142,7 @@ class ConversationTests(unittest.TestCase):
         out = self.engine.reply(self.case, "metric node_cpu_seconds_total, private cluster with a firewall, started after the upgrade")
         text = texts(out)
         self.assertEqual(self.case.stage, "analysis")
-        self.assertIn("hypotheses to test", text)
+        self.assertIn("hypotheses, not conclusions", text)
         self.assertIn("1. ", text)
         self.assertIn("What to ask the customer", text)
         self.assertIn("What to request from the customer", text)
@@ -240,7 +240,7 @@ class ConversationTests(unittest.TestCase):
         self.assertIn("1 critical, 2 warning, 3 informational", text)
         self.assertIn("connection refused", text)
         self.assertIn("Scrape targets are failing", text)
-        self.assertIn("my updated order of causes", text)
+        self.assertIn("updated order of causes", text)
         ranking = rank("custom", self.case.flags, self.case.evidence)
         self.assertEqual(ranking[0].id, "custom_target")
         self.engine.reply(self.case, action="report")
@@ -302,7 +302,7 @@ class ServerTests(unittest.TestCase):
             with urlopen(f"http://127.0.0.1:{port}/api/report?case={case_id}&format=html", timeout=20) as response:
                 self.assertIn("Technical report", response.read().decode())
             with urlopen(f"http://127.0.0.1:{port}/", timeout=20) as response:
-                self.assertIn("Escalation", response.read().decode())
+                self.assertIn("Case Scoping", response.read().decode())
             from urllib.error import HTTPError
             with self.assertRaises(HTTPError) as error:
                 urlopen(f"http://127.0.0.1:{port}/api/report?case=../../etc&format=html", timeout=20)

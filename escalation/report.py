@@ -40,7 +40,7 @@ def build_markdown(case: Case) -> str:
     add = lines.append
 
     add("# Technical report: missing Prometheus metrics from AKS or Arc-enabled Kubernetes")
-    add(f"_Prepared for the support engineer by the escalation assistant. Case {case.id}, {_now()}._")
+    add(f"_Prepared for the support engineer by the Prometheus Case Scoping and Troubleshooting Guide. Case {case.id}, {_now()}._")
     add("")
     add("## 1. Case summary")
     add("| Item | Detail |")

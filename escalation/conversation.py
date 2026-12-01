@@ -109,11 +109,10 @@ class Engine:
     # ------------------------------------------------------------------ entry points
     def start(self, case: Case) -> list[dict]:
         out = [
-            msg("Hi, I'm your escalation engineer for **Managed Prometheus on AKS and Azure Arc-enabled Kubernetes** cases. Think of me as the colleague you pull into a call: "
-                "we'll work out what the customer is really asking, decide what to ask them and what to request from them, and I'll write it all up as a technical report for you at the end. "
-                "We don't have access to the customer's resources, so I'll tell you what to ask the customer for instead of asking you for IDs."),
-            msg("Let's start with the case. **What did the customer report?** Tell me in your own words what you understood: what is missing, where they see it, "
-                "and anything they've already tried. A few sentences is plenty."),
+            msg("This guide helps you **scope a Managed Prometheus missing-metrics case (AKS or Azure Arc-enabled Kubernetes)** and lists what to ask the customer, what to collect, and the troubleshooting steps to follow. "
+                "At the end it produces a technical report you can use in the case. "
+                "Support engineers don't have access to the customer's resources, so it lists what to request from the customer (resource IDs, screenshots, configuration) instead of asking you for it."),
+            msg("**Start with the case.** What did the customer report? Describe what is missing, where they see it, and anything they've already tried. A few sentences is enough."),
         ]
         case.stage = "understanding"
         return self._record(case, out)
@@ -163,11 +162,11 @@ class Engine:
         if action.startswith(("confirm:", "scenario:")):
             return self._confirm_scenario(case, action.split(":", 1)[1])
         if action == "rephrase":
-            return [msg("Sure, go ahead and tell me again, or add what I missed. I'll re-read everything together.")]
+            return [msg("Enter the case description again, or add what was missed. Everything entered so far is evaluated together.")]
         if case.suggested and YES.match(text):
             return self._confirm_scenario(case, case.suggested)
         if not text:
-            return [msg("I didn't catch anything there. What did the customer report?")]
+            return [msg("Nothing was entered. What did the customer report?")]
         case.issue_texts.append(text)
         self._merge(case, text)
         result = classify(case.issue_text)
@@ -178,10 +177,10 @@ class Engine:
         replies += [(self._scenario_label(k), f"scenario:{k}") for k in order[1:]]
         replies.append(("Let me rephrase", "rephrase"))
         if result.ambiguous:
-            out.append(msg(f"Honestly, I can't tell for sure whether this is **{self._scenario_label(order[0])}** or **{self._scenario_label(order[1])}** from that alone. "
+            out.append(msg(f"The description doesn't clearly separate **{self._scenario_label(order[0])}** from **{self._scenario_label(order[1])}**. "
                            "Which one matches what the customer described?", replies))
         else:
-            out.append(msg(f"That reads to me as **{self._scenario_label(order[0])}**. Is that how you see it?", replies))
+            out.append(msg(f"This looks like **{self._scenario_label(order[0])}**. Confirm the scenario, or pick another one.", replies))
         return out
 
     def _playback(self, case: Case, result) -> str:
@@ -195,19 +194,19 @@ class Engine:
             picked.append("jobs " + ", ".join(f"`{j}`" for j in case.facts["jobs"][:4]))
         signals = [FLAG_LABELS[f] for f in sorted(case.flags) if f in FLAG_LABELS][:5]
         platform = {"aks": "AKS cluster", "arc": "Azure Arc-enabled Kubernetes cluster"}.get(case.facts.get("platform") or "", "AKS or Azure Arc-enabled Kubernetes cluster")
-        parts = [f"Let me play that back so we're aligned. As I understand it, the customer expects Prometheus metrics from their {platform} in an Azure Monitor workspace, and: {scenario['summary']}"]
+        parts = [f"**Case summary so far.** The customer expects Prometheus metrics from their {platform} in an Azure Monitor workspace, and: {scenario['summary']}"]
         if picked:
-            parts.append("I noticed " + " and ".join(picked) + ".")
+            parts.append("Detected: " + " and ".join(picked) + ".")
         if signals:
-            parts.append("Things you mentioned that matter to me: " + ", ".join(signals) + ".")
+            parts.append("Signals in the description: " + ", ".join(signals) + ".")
         return " ".join(parts)
 
     def _confirm_scenario(self, case: Case, key: str) -> list[dict]:
         if key not in playbook()["scenarios"]:
-            return [msg("I don't know that scenario. Pick one of the options above.")]
+            return [msg("Unknown scenario. Pick one of the options above.")]
         case.scenario = key
         scenario = playbook()["scenarios"][key]
-        out = [msg(f"Good, so this one is a **{scenario['label']}** case. {scenario['decision_hint']}")]
+        out = [msg(f"Scenario: **{scenario['label']}**. {scenario['decision_hint']}")]
         if key == "custom" and not case.facts.get("default_status"):
             case.stage = "default_check"
             out.append(msg(playbook()["default_metrics_check"]["ask"],
@@ -223,7 +222,7 @@ class Engine:
         answer = action.split(":", 1)[1] if action.startswith("default:") else ""
         if not answer:
             if not text:
-                return [msg("Are the default metrics (`up`, `node_*`, `container_*`, `kube_*`) being collected? Pick an option or tell me what you know.")]
+                return [msg("Are the default metrics (`up`, `node_*`, `container_*`, `kube_*`) being collected? Pick an option or describe what is known.")]
             case.issue_texts.append(text)
             self._merge(case, text)
             if case.facts.get("default_status") == "ok":
@@ -258,15 +257,15 @@ class Engine:
         out: list[dict] = []
         if intro:
             captured = self._captured(case)
-            out.append(msg("Now, what do you already know from the customer? Don't worry about resource IDs: we don't have access to their resources, so I'll give you the list to request from them."
-                           + (f" From what you've told me so far I already have: **{captured}**." if captured else "")))
+            out.append(msg("**What is already known from the customer?** There is no need for resource IDs: support engineers don't have access to the customer's resources, so the guide lists what to request from the customer."
+                           + (f" Detected so far: **{captured}**." if captured else "")))
         if not case.facts.get("platform") and "platform" not in case.skipped:
-            out.append(msg("Is the customer's cluster an **AKS** cluster or an **Azure Arc-enabled Kubernetes** cluster? It changes the commands I'll give you for the customer.",
+            out.append(msg("Is the customer's cluster an **AKS** cluster or an **Azure Arc-enabled Kubernetes** cluster? The commands to request from the customer differ.",
                            [("AKS", "platform:aks"), ("Azure Arc-enabled Kubernetes", "platform:arc"), ("I don't know yet", "skip:platform")]))
             return out
         if not case.optional_asked:
             case.optional_asked = True
-            out.append(msg("Anything else you already know helps me narrow it down. Answer whatever you can, in any form:\n"
+            out.append(msg("Add anything else that is already known to narrow the scope, in any form:\n"
                            "- the **exact metric or job name** that is missing, and where the customer looks at it\n"
                            "- **when it started** and what changed just before (enable, upgrade, scale, ConfigMap, network)\n"
                            "- **network**: private cluster, firewall or proxy, AMPLS / Private Link\n"
@@ -281,15 +280,15 @@ class Engine:
             return self._next_fact_or_context(case)
         if action.startswith("skip:"):
             case.skipped.add(action.split(":", 1)[1])
-            return [msg("No problem. I'll show the commands for both AKS and Arc-enabled Kubernetes.")] + self._next_fact_or_context(case)
+            return [msg("The commands for both AKS and Arc-enabled Kubernetes will be listed.")] + self._next_fact_or_context(case)
         if action == "done_facts" or (text and DONE.match(text) and len(text) < 40):
             case.optional_asked = True
             return self._deliver_plan(case)
         if not text:
-            return [msg("Tell me what you know, or say that's all you have.")]
+            return [msg("Enter what is known, or choose \"That's all I have\".")]
         case.issue_texts.append(text)
         added = self._merge(case, text)
-        ack = [f"Got it, I picked up: {', '.join(added)}." if added else "Thanks, noted."]
+        ack = [f"Noted: {', '.join(added)}." if added else "Noted."]
         return [msg(ack[0])] + self._next_fact_or_context(case)
 
     # ------------------------------------------------------------------ stage 3: context, questions, collection
@@ -316,13 +315,13 @@ class Engine:
 
     def _context_message(self, case: Case, ranking: list[Ranked]) -> str:
         scenario = self._scenario_label(case.scenario or "all_default")
-        lines = [f"Okay, here's my read of the **{scenario}** case. These are hypotheses to test, in the order I'd test them, not conclusions yet:"]
+        lines = [f"**Scope: {scenario}.** These are the probable causes to test, in the suggested order. They are hypotheses, not conclusions:"]
         for index, item in enumerate(ranking[:4], 1):
             why = self._first_sentence(item.data["why"], 300)
-            signal = f" You pointed at {', '.join(item.signals[:3])}, which fits." if item.signals else " It is a common cause for this kind of case."
+            signal = f" Fits the case: {', '.join(item.signals[:3])}." if item.signals else " Common cause for this kind of case."
             wiki_links = ", ".join(f"[{wiki_entry(k)['title']}]({wiki_entry(k)['url']})" for k in item.data.get("wiki", [])[:2])
             lines.append(f"\n**{index}. {item.title}**\n{why}{signal}" + (f"\n   Internal wiki: {wiki_links}" if wiki_links else ""))
-        lines.append("\nThe wiki's own rule applies here: get the results of the two pre-checks from the customer first (pod health, then what the workspace actually receives) because everything else depends on them.")
+        lines.append("\nThe wiki's own rule applies: get the results of the two pre-checks from the customer first (pod health, then what the workspace actually receives) because everything else depends on them.")
         return "\n".join(lines)
 
     def _known_issues(self, case: Case, ranking: list[Ranked]) -> list[dict]:
@@ -367,7 +366,7 @@ class Engine:
         for item in self._ranking(case)[:3]:
             for step in item.data.get("confirm", [])[:2]:
                 manual.append(f"- {step}  _(for: {item.title.split('(')[0].strip()})_")
-        text = ("**Focus the customer's checks on my top suspects:**\n" + ("\n".join(manual) or "- Follow the wiki pre-checks.") + "\n\n")
+        text = ("**Troubleshooting steps for the top causes, in order:**\n" + ("\n".join(manual) or "- Follow the wiki pre-checks.") + "\n\n")
         if case.facts.get("platform") == "arc":
             text += ("**One-pass collector:** the diagnostic collector in this project (`" + starter["folder"] + "`) supports **AKS only**. For an Arc-enabled cluster use the commands in the list above.\n\n")
         else:
@@ -376,26 +375,26 @@ class Engine:
                      f"Prerequisites:\n{chr(10).join('- ' + p for p in starter['prerequisites'])}\n\n```powershell\n{command}\n```\n"
                      "It asks for confirmation of the Azure sign-in and the AKS credentials step and **overwrites the local kubeconfig entry** for that cluster, so run it with the customer on a screen share. "
                      f"A local web UI is also available (`python {starter['ui']}`).\n\n")
-        return text + ("**Then share it with me.** The customer should review and redact sensitive names first (ConfigMaps and logs can contain credentials). "
-                       "Paste or upload what they send (for example `technical-report.txt`) here and I'll interpret it.")
+        return text + ("**Then review what the customer sends.** They should redact sensitive names first (ConfigMaps and logs can contain credentials). "
+                       "Paste or upload it here (for example `technical-report.txt`) and the guide will interpret it.")
 
     def _how_to_analyze(self, case: Case) -> str:
         return (
-            "**How I'd read the results once you have them**\n"
+            "**How to read the results once the customer sends them**\n"
             "1. Start with the executive summary and the **Critical** findings; fix those before anything else.\n"
             "2. Look at the **ingestion charts**: utilization at or above 100% means the workspace drops data (that is an ICM for a limit increase per the limits TSG).\n"
             "3. Check the **pods table**: 2/2 containers Ready and restarts that match the number of ConfigMap changes; OOMKilled means volume is too high.\n"
             "4. Read **scrape failures** per job: connection refused means nothing listens, 404 means wrong path, 400 on node usually means TLS.\n"
             "5. Treat IMDS, proxy and startup lines as noise unless they appear next to authentication, throttling or network errors.\n\n"
-            "When you have the report, paste it here and I'll go through it with you. Or I can generate your **technical report** now with everything so far."
+            "Paste the results here to have them interpreted, or generate the **technical report** now with everything so far."
         )
 
     # ------------------------------------------------------------------ stage 4: analysis
     def _analysis(self, case: Case, text: str, action: str) -> list[dict]:
         if action == "have_results":
-            return [msg("Great. Paste the content of `technical-report.txt` (or the key findings and any log lines) in the box, or use **Upload evidence**. I'll read it with you.")]
+            return [msg("Paste the content of `technical-report.txt` (or the key findings and any log lines) in the box, or use **Upload evidence**.")]
         if not text:
-            return [msg("Paste the technical report or the findings you want me to look at, or tell me what you found.")]
+            return [msg("Paste the technical report or the findings to interpret, or describe what the customer found.")]
         if analyzer.looks_like_report(text):
             return self._analyze_report(case, text)
         before = self._ranking(case)[:1]
@@ -404,14 +403,14 @@ class Engine:
         after = self._ranking(case)
         out = []
         if before and after and before[0].id != after[0].id:
-            out.append(msg(f"That changes my thinking. **{after[0].title}** now comes first, because of what you just told me. Here's my updated order:\n" + self._ranking_lines(after[:4])))
+            out.append(msg(f"The new information changes the order. **{after[0].title}** now comes first. Updated order:\n" + self._ranking_lines(after[:4])))
         elif added:
-            out.append(msg(f"Thanks, I added that. I picked up: {', '.join(added)}. My top suspect is still **{after[0].title}**."))
+            out.append(msg(f"Noted: {', '.join(added)}. The top cause is still **{after[0].title}**."))
         hits = self._search(text)
         if hits:
-            out.append(msg("Here's what the wiki and docs say about that:\n" + hits))
+            out.append(msg("Related wiki and documentation:\n" + hits))
         if not out:
-            out.append(msg("Understood. If you have the diagnostic output, paste `technical-report.txt` and I'll interpret it, or I can generate the technical report now."))
+            out.append(msg("Noted. Paste `technical-report.txt` or the customer's command outputs to have them interpreted, or generate the technical report now."))
         out[-1]["quickReplies"] = [{"label": "Generate the technical report", "value": "report"}]
         return out
 
@@ -429,9 +428,9 @@ class Engine:
         case.evidence = analyzer.evidence_by_hypothesis(parsed)
         counts = {s: sum(1 for f in parsed.findings if f.severity == s) for s in ("CRITICAL", "WARNING", "INFO")}
         if not parsed.findings:
-            return [msg("I can read that, but I didn't find structured findings (`[CRITICAL]`, `[WARNING]`, `[INFO]`). "
-                        "Paste `technical-report.txt` from the diagnostic run, or tell me what you see and I'll reason from it.")]
-        out = [msg(f"Thanks, I went through it. {len(parsed.findings)} findings: **{counts['CRITICAL']} critical, {counts['WARNING']} warning, {counts['INFO']} informational**"
+            return [msg("No structured findings were found (`[CRITICAL]`, `[WARNING]`, `[INFO]`). "
+                        "Paste `technical-report.txt` from the diagnostic run, or describe what the customer sees.")]
+        out = [msg(f"{len(parsed.findings)} findings: **{counts['CRITICAL']} critical, {counts['WARNING']} warning, {counts['INFO']} informational**"
                    + (f" (collection {parsed.status.lower()})." if parsed.status else ".")
                    + (" Remember an **Incomplete** collection means some evidence is Unknown, not healthy." if parsed.status == "Incomplete" else ""))]
         important = [f for f in parsed.findings if f.severity in ("CRITICAL", "WARNING")]
@@ -447,13 +446,13 @@ class Engine:
             out.append(msg(f"**[{finding.severity}] {finding.title}**\n"
                            + (f"What the evidence says:\n{evidence}\n" if evidence else "")
                            + (f"What it means: {finding.meaning}\n" if finding.meaning else "")
-                           + (f"What I'd do next:\n{steps}" if steps else "") + link))
+                           + (f"Next steps:\n{steps}" if steps else "") + link))
         infos = [f for f in parsed.findings if f.severity == "INFO" and f.hypothesis]
         if infos:
             out.append(msg("Informational context worth keeping in mind: " + "; ".join(f.title for f in infos[:4]) + "."))
         ranking = self._ranking(case)
-        out.append(msg("With that evidence, my updated order of causes:\n" + self._ranking_lines(ranking[:4])
-                       + f"\n\nIf I had to pick where to push first: **{ranking[0].title}**.", [("Generate the technical report", "report")]))
+        out.append(msg("With that evidence, the updated order of causes:\n" + self._ranking_lines(ranking[:4])
+                       + f"\n\nStart with: **{ranking[0].title}**.", [("Generate the technical report", "report")]))
         return out
 
     def _search(self, text: str) -> str:
