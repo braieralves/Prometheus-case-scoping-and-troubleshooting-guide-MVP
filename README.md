@@ -1,4 +1,8 @@
-# Prometheus Support Escalation Assistant
+# Prometheus Support Escalation Assistant (MVP)
+
+> **Status: MVP.** This repository is the single MVP for accelerating troubleshooting of missing Prometheus metrics in Azure Monitor. It combines the guided escalation assistant and the evidence collector in one project.
+>
+> **MVP scope:** AKS clusters with Azure Managed Prometheus where metrics are missing (complete default, partial default, or custom metrics). The assistant is deterministic and rule based, collection is read-only, and the output is a technical report with ranked hypotheses to test.
 
 A local web assistant that works a **missing Prometheus metrics (AKS)** support case *with* the support engineer, like a support escalation engineer on a call. It talks the case through, tells the engineer what to ask the customer and what to collect, uses the internal Azure Monitor wiki (TSGs, how-tos, labs, known issues), and writes a **technical report** for the engineer.
 
