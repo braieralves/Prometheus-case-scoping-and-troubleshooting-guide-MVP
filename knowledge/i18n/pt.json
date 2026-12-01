@@ -1,7 +1,6 @@
 {
  "ui": {
   "{total} findings: **{critical} critical, {warning} warning, {info} informational**": "{total} achados: **{critical} críticos, {warning} avisos, {info} informativos**",
-  "Read case {number} from SupportIQ: **{title}**. {count} notes and emails were included.": "Caso {number} lido do SupportIQ: **{title}**. {count} notas e e-mails foram incluídos.",
   "When did it start, and what changed just before?": "Quando começou e o que mudou logo antes?",
   "AKS or Azure Arc-enabled Kubernetes cluster": "cluster AKS ou cluster do Kubernetes habilitado para Azure Arc",
   "**Case summary so far.** The customer expects Prometheus metrics from their {platform} in an Azure Monitor workspace, and: {summary}": "**Resumo do caso até agora.** O cliente espera métricas do Prometheus do seu {platform} em um workspace do Azure Monitor, e o relato é: {summary}",
@@ -34,7 +33,6 @@
   "No failure was reported. Check the collected logs next (`mdsd.err`, the `prometheus-collector` log) and the scrape configuration.": "Nenhuma falha foi reportada. Verifique em seguida os logs coletados (`mdsd.err`, o log do `prometheus-collector`) e a configuração de scrape.",
   "Note: it uses placeholders for the {items} until the customer sends them.": "Observação: são usados marcadores de posição para {items} até que o cliente envie as informações.",
   "platform (Arc-enabled Kubernetes)": "plataforma (Kubernetes habilitado para Arc)",
-  "If you have the support case number, enter it and the guide reads the title, description and notes from SupportIQ.": "Se houver o número do caso de suporte, informe-o e o guia lê o título, a descrição e as notas do SupportIQ.",
   "Flowing": "Fluindo",
   "Not collected": "Não coletadas",
   "Partly collected": "Coletadas parcialmente",
@@ -59,8 +57,6 @@
   "The report builder is not available in this session.": "O gerador de relatório não está disponível nesta sessão.",
   "Your technical report is ready. It has the case summary, probable causes, what to ask and request from the customer, how to analyze the results, matching known issues, internal wiki and public documentation, and escalation guidance.": "O relatório técnico está pronto. Ele traz o resumo do caso, as causas prováveis, o que perguntar e solicitar ao cliente, como analisar os resultados, os problemas conhecidos correspondentes, a wiki interna e a documentação pública, além de orientações de escalonamento.",
   "platform (AKS)": "plataforma (AKS)",
-  "Case {number} was found in SupportIQ but has no title, description or notes. Describe the issue in your own words to continue.": "O caso {number} foi encontrado no SupportIQ, mas não tem título, descrição nem notas. Descreva o problema com suas próprias palavras para continuar.",
-  "(no title)": "(sem título)",
   "What does `sum(up) by (cluster, job)` return for this cluster? No jobs at all means complete default metrics missing, some default jobs missing means partial, and only the customer's own jobs missing means custom metrics.": "O que `sum(up) by (cluster, job)` retorna para este cluster? Nenhum job significa ausência total das métricas padrão, alguns jobs padrão ausentes significa ausência parcial, e somente os jobs do próprio cliente ausentes significa métricas customizadas.",
   "Are the default metrics (`up`, `node_*`, `container_*`, `kube_*`) being collected? Pick an option or describe what is known.": "As métricas padrão (`up`, `node_*`, `container_*`, `kube_*`) estão sendo coletadas? Escolha uma opção ou descreva o que se sabe.",
   "**What is already known from the customer?** There is no need for resource IDs: support engineers don't have access to the customer's resources, so the guide lists what to request from the customer.": "**O que já se sabe a partir do cliente?** Não são necessários IDs de recursos: engenheiros de suporte não têm acesso aos recursos do cliente; por isso, o guia lista o que solicitar a ele.",
@@ -86,10 +82,8 @@
   "Related wiki and documentation:": "Wiki e documentação relacionadas:",
   "Open technical report (HTML)": "Abrir relatório técnico (HTML)",
   "Download Markdown": "Baixar Markdown",
-  "Describe the issue in your own words to continue.": "Descreva o problema com suas próprias palavras para continuar.",
   " and ": " e ",
   "With that evidence, the updated order of causes:": "Com essas evidências, a ordem atualizada das causas:",
-  "The case could not be read from SupportIQ: {reason}": "Não foi possível ler o caso do SupportIQ: {reason}",
   "Which metrics or jobs are missing, and which ones still arrive?": "Quais métricas ou jobs estão ausentes e quais ainda chegam?",
   "**Request from the customer**": "**Solicitar ao cliente**",
   "No problem. To tell the scenarios apart, find out from the customer:": "Sem problema. Para distinguir os cenários, descubra com o cliente:",
@@ -126,10 +120,7 @@
   "Issue as understood": "Problema conforme entendido",
   "Evidence reviewed": "Evidências analisadas",
   "Known issues to rule out": "Problemas conhecidos a descartar",
-  "Case number": "Número do caso",
   "Default and other metrics": "Métricas padrão e outras",
-  "Cluster resource ID": "ID de recurso do cluster",
-  "Azure Monitor workspace": "Workspace do Azure Monitor",
   "Metrics / jobs named": "Métricas / jobs citados",
   "Signals mentioned": "Sinais mencionados",
   "Item": "Item",
@@ -207,8 +198,7 @@
   "label_metrics": "Métricas",
   "label_jobs": "Jobs",
   "label_findings": "Achados analisados",
-  "characters_sent": "... ({n} caracteres enviados)",
-  "label_case": "Número do caso"
+  "characters_sent": "... ({n} caracteres enviados)"
  },
  "playbook": {
   "Complete default metrics missing": "Ausência total das métricas padrão",

@@ -36,8 +36,6 @@ def build_markdown(case: Case) -> str:
     add("| " + _("Item") + " | " + _("Detail") + " |")
     add("|---|---|")
     add("| " + _("Scenario") + f" | **{scenario['label']}** |")
-    if case.facts.get("case_number"):
-        add("| " + _("Case number") + f" | {case.facts['case_number']} |")
     platform = {"aks": "AKS", "arc": "Azure Arc-enabled Kubernetes"}.get(case.facts.get("platform") or "", _("Not confirmed (AKS or Arc-enabled Kubernetes)"))
     add("| " + _("Platform") + f" | {platform} |")
     default_status = {"ok": _("Default metrics are being collected"), "none": _("No metrics are being collected at all (treated as a complete missing-metrics case)"),
@@ -48,10 +46,6 @@ def build_markdown(case: Case) -> str:
     issue = DCR_ID.sub("[DCR ID]", AMW_ID.sub("[workspace ID]", AKS_ID.sub("[AKS ID]", " ".join(case.issue_texts))))
     understood = issue[:400].replace("|", "/").replace("\n", " ") or _("Not provided")
     add("| " + _("Issue as understood") + f" | {understood} |")
-    if case.facts["aks_id"]:
-        add("| " + _("Cluster resource ID") + f" | `{case.facts['aks_id']}` |")
-    if case.facts["amw_id"]:
-        add("| " + _("Azure Monitor workspace") + f" | `{case.facts['amw_id']}` |")
     named = ", ".join(f"`{m}`" for m in case.facts["metrics"] + case.facts["jobs"])
     if named:
         add("| " + _("Metrics / jobs named") + f" | {named} |")

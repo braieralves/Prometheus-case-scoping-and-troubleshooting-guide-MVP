@@ -59,19 +59,6 @@ The translations were written without review by native speakers, so treat the wo
 - Each language file has `ui` (messages), `chrome` (page labels), `playbook` (causes, questions, requests, steps) and `patterns` (regexes that let the extractor and scenario classifier understand text typed in that language).
 - After changing English texts or the playbook, run `python -m escalation.i18n --todo <code>` to list the texts that still need a translation (`knowledge/i18n/_work/todo_<code>.json`), fill the values into `_work/done_<code>.json`, then `--apply <code>` to merge them (stale texts are dropped) and `--check <code>`, which verifies that every text is translated and that placeholders, commands, flags and regexes are intact. `--template` writes the full skeleton. The tests run the same check.
 
-## Reading the case from SupportIQ
-
-Enter the support **case number** (15 or 16 digits, for example `case 2412010040001234`) in the first message and the guide reads the case title, description and notes/emails from the **SupportIQ MCP server**, evaluates them like a typed description (scenario, platform, metrics, resource IDs mentioned in the notes) and shows the case number in the sidebar and in the report. Only the title, description and notes are read, and the server handles its own authentication.
-
-Setup, once: copy `config/supportiq.example.json` to `config/supportiq.json` (git-ignored) and set how to start or reach the server: `stdio` (`command` and `args`), `http` (streamable HTTP) or `sse` (`url`, optional `headers` with `${ENV_VAR}` placeholders for tokens). The guide picks the case tool automatically (a tool with "case" in its name and a case-number argument); set `tool`, `caseArgument`, `arguments` or `fields` if the server uses other names. Check it from the repository root:
-
-```powershell
-python -m escalation.supportiq --list-tools      # tools offered by the server
-python -m escalation.supportiq --case 2412010040001234   # what the guide would read
-```
-
-If SupportIQ is not configured, the guide does not mention it. If the case cannot be read, it says why and asks the engineer to describe the issue instead. The case text is kept only in the local, git-ignored `cases/` folder.
-
 ## Internal wiki
 
 The wiki is the Azure Monitor support wiki on Azure DevOps (Insights, Workbooks and Managed Products > Managed Prometheus, including the Known Issues query). It is read **read-only with your own identity**: `escalation/wiki.py` gets an Azure DevOps token from your Azure CLI session (default identity first, then the Microsoft corporate tenant) and calls the wiki and work item REST APIs. Anonymous access is redirected to sign-in, so `az login` with an account that can open the wiki is required.
@@ -112,12 +99,10 @@ escalation/
   extract.py, reasoning.py    understanding the engineer's text; ranking causes
   customer_requests.py        what to request from the customer (IDs, screenshots, configuration)
   i18n.py                     language detection, translations lookup, translation checks
-  supportiq.py                reads a case (title, description, notes) from the SupportIQ MCP server
   analyzer.py                 reads the diagnostic starter's technical report
   report.py, mdhtml.py        technical report (Markdown and HTML)
   wiki.py, knowledge.py       wiki sync/search and playbook access
   server.py                   local HTTP server and JSON API
-config/supportiq.example.json SupportIQ connection settings template (copy to config/supportiq.json)
 knowledge/playbook.json       scenarios, hypotheses, references (committed)
 knowledge/i18n/               translations (pt, es, fr, de, it, ar) and the English UI labels
 tools/diagnostic-starter/     evidence collector (PowerShell), web GUIs, prompt, checklist, its own tests

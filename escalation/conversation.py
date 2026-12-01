@@ -6,7 +6,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
-from . import analyzer, customer_requests, i18n, supportiq, wiki
+from . import analyzer, customer_requests, i18n, wiki
 from .extract import classify, extract
 from .i18n import _
 from .knowledge import _english_playbook, known_issue, playbook, wiki_entry
@@ -46,7 +46,7 @@ class Case:
     issue_texts: list[str] = field(default_factory=list)
     suggested: str | None = None
     scenario: str | None = None
-    facts: dict = field(default_factory=lambda: {"aks_id": None, "amw_id": None, "dcr_id": None, "platform": None, "default_status": None, "case_number": None, "metrics": [], "jobs": [], "notes": []})
+    facts: dict = field(default_factory=lambda: {"aks_id": None, "amw_id": None, "dcr_id": None, "platform": None, "default_status": None, "metrics": [], "jobs": [], "notes": []})
     flags: set[str] = field(default_factory=set)
     skipped: set[str] = field(default_factory=set)
     optional_asked: bool = False
@@ -133,8 +133,6 @@ class Engine:
                   "Support engineers don't have access to the customer's resources, so it lists what to request from the customer (resource IDs, screenshots, configuration) instead of asking you for it.")),
             msg(_("**Start with the case.** What did the customer report? Describe what is missing, where they see it, and anything they've already tried. A few sentences is enough.")),
         ]
-        if supportiq.is_configured():
-            out.append(msg(_("If you have the support case number, enter it and the guide reads the title, description and notes from SupportIQ.")))
         case.stage = "understanding"
         return self._record(case, out)
 
@@ -226,7 +224,6 @@ class Engine:
         platform = {"aks": "AKS", "arc": "Arc-enabled Kubernetes"}.get(case.facts.get("platform") or "")
         default_status = {"ok": _("Flowing"), "none": _("Not collected"), "partial": _("Partly collected"), "unsure": _("Unknown, ask the customer")}.get(case.facts.get("default_status") or "")
         return {"progress": progress, "scenario": self._scenario_label(case.scenario) if case.scenario else None, "platform": platform, "defaultMetrics": default_status,
-                "caseNumber": case.facts.get("case_number"),
                 "aksId": case.facts["aks_id"], "amwId": case.facts["amw_id"], "metrics": case.facts["metrics"], "jobs": case.facts["jobs"],
                 "topCauses": top, "findings": len(case.findings), "reported": case.reported,
                 "language": case.language, "rtl": case.language in i18n.RTL, "chrome": i18n.chrome(case.language)}
@@ -243,18 +240,11 @@ class Engine:
             return self._confirm_scenario(case, case.suggested)
         if not text:
             return [msg(_("Nothing was entered. What did the customer report?"))]
-        intro: list[dict] = []
-        number = supportiq.find_case_number(text)
-        if number:
-            pulled, intro = self._read_case(case, number, text)
-            if pulled is None:
-                return intro
-            text = pulled
         case.issue_texts.append(text)
         self._merge(case, text)
         result = classify(case.issue_text)
         case.suggested = result.scenario
-        out = intro + [msg(self._playback(case, result))]
+        out = [msg(self._playback(case, result))]
         order = sorted(result.scores, key=result.scores.get, reverse=True)
         replies = [(_("Yes: {scenario}", scenario=self._scenario_label(order[0])), f"confirm:{order[0]}")]
         replies += [(self._scenario_label(k), f"scenario:{k}") for k in order[1:]]
@@ -266,21 +256,6 @@ class Engine:
         else:
             out.append(msg(_("This looks like **{scenario}**. Confirm the scenario, or pick another one.", scenario=self._scenario_label(order[0])), replies))
         return out
-
-    def _read_case(self, case: Case, number: str, text: str) -> tuple[str | None, list[dict]]:
-        """Reads the case from SupportIQ. Returns the text to evaluate (None when it could not be read) and the messages to show."""
-        try:
-            info = supportiq.fetch_case(number)
-        except supportiq.SupportIQError as error:
-            return None, [msg(_("The case could not be read from SupportIQ: {reason}", reason=str(error)) + " " + _("Describe the issue in your own words to continue."))]
-        pulled = info.text()
-        if not pulled:
-            return None, [msg(_("Case {number} was found in SupportIQ but has no title, description or notes. Describe the issue in your own words to continue.", number=number))]
-        case.facts["case_number"] = number
-        typed = text.replace(number, " ").strip(" ,.:;-#")
-        typed = typed if len(re.findall(r"[^\W\d_]", typed)) > 12 else ""
-        notice = msg(_("Read case {number} from SupportIQ: **{title}**. {count} notes and emails were included.", number=number, title=info.title or _("(no title)"), count=len(info.notes)))
-        return "\n".join(part for part in (typed, pulled) if part), [notice]
 
     def _dont_know(self, case: Case) -> list[dict]:
         """The engineer cannot tell the scenario yet: say what to find out, and offer to continue with the best guess."""

@@ -26,7 +26,6 @@
   "top_suspects": "Top suspects",
   "not_enough": "Not enough information yet.",
   "label_scenario": "Scenario",
-  "label_case": "Case number",
   "label_platform": "Platform",
   "label_default_metrics": "Default metrics",
   "label_cluster_id": "Cluster ID",

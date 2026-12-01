@@ -4,8 +4,6 @@ knowledge/wiki_cache/
 cases/
 # Evidence collected by the diagnostic tool (may contain customer data)
 output/
-# SupportIQ connection settings (may contain endpoints or tokens)
-config/supportiq.json
 # Generated skeleton for translators and scratch work
 knowledge/i18n/_template.json
 knowledge/i18n/_work/
