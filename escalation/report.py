@@ -112,7 +112,7 @@ def build_markdown(case: Case) -> str:
         add("")
 
     add("## 5. What to collect and how")
-    add(f"Use the [Prometheus diagnostic starter project]({starter['repo']}). It gathers in one pass what the wiki checks by hand and writes its own technical report.")
+    add(f"Use the diagnostic collector bundled with this project ([`{starter['folder']}`]({starter['repo']})). It gathers in one pass what the wiki checks by hand and writes its own technical report.")
     add("")
     add("**Prerequisites**")
     for p in starter["prerequisites"]:
@@ -120,8 +120,7 @@ def build_markdown(case: Case) -> str:
     add("")
     add("**Run**")
     add("```powershell")
-    add(starter["clone"])
-    add("cd DevAcademy_Project_mvp-prometheus-diagnostic-starter")
+    add("# from the root of this repository")
     metric = f' `\n  -ExpectedMetricName "{case.facts["metrics"][0]}"' if case.facts["metrics"] else ""
     add(f'powershell -ExecutionPolicy Bypass -File .\\{starter["script"]} `\n  -AksResourceId "{aks}" `\n  -MonitorWorkspaceResourceId "{amw}"{metric}')
     add("```")

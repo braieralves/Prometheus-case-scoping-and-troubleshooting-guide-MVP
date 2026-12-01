@@ -2,7 +2,7 @@
 
 A local web assistant that works a **missing Prometheus metrics (AKS)** support case *with* the support engineer, like a support escalation engineer on a call. It talks the case through, tells the engineer what to ask the customer and what to collect, uses the internal Azure Monitor wiki (TSGs, how-tos, labs, known issues), and writes a **technical report** for the engineer.
 
-It is built to work with the [Prometheus diagnostic starter](https://github.com/braieralves/DevAcademy_Project_mvp-prometheus-diagnostic-starter): it gives the engineer the exact collection command with the case's resource IDs filled in, and it can read the technical report that script produces and interpret it.
+It includes the diagnostic collector (originally the standalone [Prometheus diagnostic starter](https://github.com/braieralves/DevAcademy_Project_mvp-prometheus-diagnostic-starter), now bundled in [`tools/diagnostic-starter`](tools/diagnostic-starter)), so this is the only project you need: the assistant gives the engineer the exact collection command with the case's resource IDs filled in, and it can read the technical report that script produces and interpret it.
 
 ## Quick start
 
@@ -25,7 +25,7 @@ The assistant leads and the engineer answers; the sidebar shows the case at a gl
 | 2. Scenario | Proposes one of three scenarios and asks the engineer to confirm: **complete default metrics missing**, **partial default metrics missing**, **custom metrics missing**. |
 | 3. Information | Asks for the AKS and Azure Monitor workspace resource IDs (explains how to get them if the engineer does not have them), then for metric/job names, onset and changes, network posture and custom config. |
 | 4. Causes | Gives a short, ranked context of probable causes with the reasons they fit this case, the wiki article for each, and matching **known issues**. |
-| 5. Collect | Lists what to ask the customer and how to collect evidence with the diagnostic starter project (clone, run command with the IDs, prerequisites, what it produces), plus manual checks if the customer cannot run scripts. |
+| 5. Collect | Lists what to ask the customer and how to collect evidence with the diagnostic collector (run command with the IDs, prerequisites, what it produces), plus manual checks if the customer cannot run scripts. |
 | 6. Analyze | The engineer pastes or uploads `technical-report.txt`; the assistant explains each Critical/Warning finding, links the wiki article, and re-ranks the causes. New information typed in chat also re-ranks them. |
 | 7. Report | Generates the **technical report** (HTML and Markdown) at any time. |
 
@@ -48,6 +48,23 @@ The wiki is the Azure Monitor support wiki on Azure DevOps (Insights, Workbooks 
 
 The pages are cached under `knowledge/wiki_cache/`, which is **git-ignored** because the content is internal. The committed playbook contains only article titles and links plus short paraphrased guidance. Generated cases (`cases/`) are git-ignored too.
 
+## Collecting evidence with the diagnostic collector
+
+The collector lives in [`tools/diagnostic-starter`](tools/diagnostic-starter) (full documentation in its [README](tools/diagnostic-starter/README.md)). It is read-only: it gathers DCR/DCE/AMPLS associations, ama-metrics pod health and logs, scrape ConfigMaps and monitors, and the workspace ingestion limits, then writes a technical report.
+
+Prerequisites: PowerShell 5.1+ or 7+, Azure CLI (`az`), `kubectl` (and `kubelogin` for Entra-enabled clusters), and read access to the AKS cluster, the Azure Monitor workspace and the linked DCR/DCE resources.
+
+Run from the repository root (the assistant prints this command with the case's IDs filled in):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\diagnostic-starter\03-prometheus-evidence-collection.ps1 `
+  -AksResourceId "/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.ContainerService/managedClusters/<aks>" `
+  -MonitorWorkspaceResourceId "/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Monitor/accounts/<workspace>" `
+  -ExpectedMetricName "<optional-metric-name>"
+```
+
+It asks you to confirm the Azure sign-in and the AKS credentials step (it overwrites the local kubeconfig entry for the cluster). Results go to `output\prom-missing-metrics-<timestamp>\` (git-ignored). Upload or paste `technical-report.txt` from that folder into the assistant (step 6). A form-based alternative is `python tools/diagnostic-starter/mvp_UI/v2_runbook_web_gui.py` (opens on `http://127.0.0.1:8750`; run it from `tools/diagnostic-starter`).
+
 ## Project layout
 
 ```
@@ -60,6 +77,7 @@ escalation/
   wiki.py, knowledge.py       wiki sync/search and playbook access
   server.py                   local HTTP server and JSON API
 knowledge/playbook.json       scenarios, hypotheses, references (committed)
+tools/diagnostic-starter/     evidence collector (PowerShell), web GUIs, prompt, checklist, its own tests
 web/                          chat UI
 tests/                        unit tests and a sample diagnostic report
 ```

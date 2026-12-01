@@ -311,7 +311,7 @@ class Engine:
         aks = case.facts["aks_id"] or "<AKS_RESOURCE_ID>"
         amw = case.facts["amw_id"] or "<AZURE_MONITOR_WORKSPACE_RESOURCE_ID>"
         metric = f' `\n  -ExpectedMetricName "{case.facts["metrics"][0]}"' if case.facts["metrics"] else ""
-        command = (f'{starter["clone"]}\ncd DevAcademy_Project_mvp-prometheus-diagnostic-starter\n'
+        command = (f'# from the root of this repository\n'
                    f'powershell -ExecutionPolicy Bypass -File .\\{starter["script"]} `\n  -AksResourceId "{aks}" `\n  -MonitorWorkspaceResourceId "{amw}"' + (f'{metric}' if metric else ""))
         top = self._ranking(case)[:3]
         manual = []
@@ -321,13 +321,13 @@ class Engine:
         prerequisites = "\n".join(f"- {p}" for p in starter["prerequisites"])
         outputs = "\n".join(f"- `{name}`: {what}" for name, what in starter["outputs"])
         return (
-            "**What to collect, and how.** I'd use the [Prometheus diagnostic starter project]"
-            f"({starter['repo']}). It collects, in one pass, what the wiki asks you to check by hand: DCR/DCE/AMPLS, pod status, "
+            "**What to collect, and how.** I'd use the diagnostic collector bundled with this project "
+                        f"([`{starter['folder']}`]({starter['repo']})). It collects, in one pass, what the wiki asks you to check by hand: DCR/DCE/AMPLS, pod status, "
             "`kubectl logs` of prometheus-collector, an in-container error search, ConfigMaps and monitors, the workspace ingestion limits, and then writes a technical report.\n\n"
             f"**1. Prerequisites** (on the machine that runs it, usually the customer's, or yours on a screen share):\n{prerequisites}\n\n"
             f"**2. Run it**\n```powershell\n{command}\n```\n"
             "It asks you to confirm the Azure sign-in and the AKS credentials step. Heads-up: it **overwrites the local kubeconfig entry** for that cluster. "
-            "There is also a local web UI in the repo (`python mvp_UI/v2_runbook_web_gui.py`) if the customer prefers a form.\n\n"
+            f"There is also a local web UI (`python {starter['ui']}`) if the customer prefers a form.\n\n"
             f"**3. What you get**\n{outputs}\n\n"
             "**4. If the customer can't run scripts**, these are the manual checks for my top suspects:\n" + ("\n".join(manual) or "- Follow the wiki pre-checks.") + "\n\n"
             "**5. Share it with me.** Review and redact sensitive names first (ConfigMaps and logs can contain credentials), then paste or upload `technical-report.txt` here."

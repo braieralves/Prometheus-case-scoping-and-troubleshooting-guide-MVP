@@ -1,9 +1,10 @@
 {
   "starter_project": {
-    "name": "Prometheus diagnostic starter",
-    "repo": "https://github.com/braieralves/DevAcademy_Project_mvp-prometheus-diagnostic-starter",
-    "clone": "git clone https://github.com/braieralves/DevAcademy_Project_mvp-prometheus-diagnostic-starter.git",
-    "script": "03-prometheus-evidence-collection.ps1",
+    "name": "Prometheus diagnostic collector",
+    "repo": "https://github.com/balexandre_microsoft/prometheus-support-escalation-assistant/tree/main/tools/diagnostic-starter",
+    "folder": "tools/diagnostic-starter",
+    "script": "tools\\diagnostic-starter\\03-prometheus-evidence-collection.ps1",
+    "ui": "tools/diagnostic-starter/mvp_UI/v2_runbook_web_gui.py",
     "prerequisites": [
       "Azure CLI (az) signed in with an account that can read the AKS cluster, the Azure Monitor workspace, and the DCR/DCE/AMPLS resources",
       "kubectl on PATH (and kubelogin if the cluster uses Microsoft Entra authentication; az aks install-cli installs both)",

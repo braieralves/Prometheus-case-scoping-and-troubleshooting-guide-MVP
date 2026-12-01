@@ -144,7 +144,7 @@ class ConversationTests(unittest.TestCase):
         self.assertIn(f'-AksResourceId "{AKS}"', text)
         self.assertIn(f'-MonitorWorkspaceResourceId "{AMW}"', text)
         self.assertIn('-ExpectedMetricName "node_cpu_seconds_total"', text)
-        self.assertIn("DevAcademy_Project_mvp-prometheus-diagnostic-starter", text)
+        self.assertIn(r"tools\diagnostic-starter\03-prometheus-evidence-collection.ps1", text)
         self.assertIn("What I'd ask the customer", text)
         self.assertIn("node job", text.lower())
         out = self.engine.reply(self.case, action="report")

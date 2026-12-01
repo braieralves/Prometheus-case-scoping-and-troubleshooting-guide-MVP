@@ -2,6 +2,8 @@
 knowledge/wiki_cache/
 # Generated cases and reports
 cases/
+# Evidence collected by the diagnostic tool (may contain customer data)
+output/
 __pycache__/
 *.pyc
 .venv/
