@@ -1,9 +1,9 @@
 """What the engineer asks the customer to send: identifiers, screenshots, cluster and Azure configuration, custom scrape evidence."""
 from __future__ import annotations
 
+from .i18n import _
 from .knowledge import playbook, public_doc, wiki_entry
 
-PLATFORM_LABEL = {"aks": "AKS", "arc": "Arc-enabled Kubernetes"}
 CUSTOM_FLAGS = {"custom_cfg", "podmonitor", "servicemonitor"}
 
 
@@ -27,7 +27,7 @@ def groups_for(case) -> list[dict]:
                 continue
             label = item["what"]
             if platforms and not platform and len(platforms) < 2:
-                label = f"{label} ({PLATFORM_LABEL[platforms[0]]} cluster)"
+                label = _("{item} ({platform} cluster)", item=label, platform="AKS" if platforms[0] == "aks" else "Arc-enabled Kubernetes")
             items.append({"what": label, "how": item["how"]})
         if items:
             groups.append({**group, "items": items})
@@ -39,9 +39,9 @@ def references(group: dict) -> str:
     docs = [f"[{public_doc(k)['title']}]({public_doc(k)['url']})" for k in group.get("docs", [])]
     parts = []
     if wiki:
-        parts.append("Internal wiki: " + "; ".join(wiki))
+        parts.append(_("Internal wiki:") + " " + "; ".join(wiki))
     if docs:
-        parts.append("Public docs: " + "; ".join(docs))
+        parts.append(_("Public docs:") + " " + "; ".join(docs))
     return "  \n".join(parts)
 
 
@@ -53,7 +53,7 @@ def render(case, heading_level: int = 0) -> str:
         out.append(title)
         out.append(group["intro"])
         for item in group["items"]:
-            out.append(f"- [ ] {item['what']}\n  - How: {item['how']}")
+            out.append(f"- [ ] {item['what']}\n  - {_('How:')} {item['how']}")
         refs = references(group)
         if refs:
             out.append(refs)

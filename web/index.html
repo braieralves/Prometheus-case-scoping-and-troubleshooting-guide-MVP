@@ -9,13 +9,13 @@
 <body>
   <header class="top">
     <div>
-      <h1>Prometheus Case Scoping and Troubleshooting Guide</h1>
-      <p class="sub">Missing Prometheus metrics on AKS and Arc-enabled Kubernetes: scope the case, see what to collect from the customer, and follow the troubleshooting steps.</p>
+      <h1 data-i18n="page_title">Prometheus Case Scoping and Troubleshooting Guide</h1>
+      <p class="sub" data-i18n="subtitle">Missing Prometheus metrics on AKS and Arc-enabled Kubernetes: scope the case, see what to collect from the customer, and follow the troubleshooting steps.</p>
     </div>
     <div class="top-actions">
       <span id="wikiStatus" class="badge" title="Internal wiki cache">wiki: checking...</span>
-      <button id="syncBtn" class="ghost" title="Refresh the local wiki cache using your Azure CLI identity (read-only)">Sync wiki</button>
-      <button id="newBtn" class="ghost">New case</button>
+      <button id="syncBtn" class="ghost" data-i18n="sync_wiki" title="Refresh the local wiki cache using your Azure CLI identity (read-only)">Sync wiki</button>
+      <button id="newBtn" class="ghost" data-i18n="new_case">New case</button>
     </div>
   </header>
 
@@ -25,24 +25,24 @@
       <div id="typing" class="typing" hidden><span></span><span></span><span></span></div>
       <div id="quick" class="quick"></div>
       <form id="composer" class="composer">
-        <textarea id="input" rows="3" placeholder="Type here. Enter to send, Shift+Enter for a new line." autofocus></textarea>
+        <textarea id="input" rows="3" data-i18n-placeholder="input_placeholder" placeholder="Type here. Enter to send, Shift+Enter for a new line." autofocus></textarea>
         <div class="composer-actions">
-          <label class="ghost upload" title="Load technical-report.txt or evidence-report.txt from the diagnostic run">
-            Upload evidence<input id="file" type="file" accept=".txt,.md,.log" hidden>
+          <label class="ghost upload" data-i18n-title="upload_title" title="Load technical-report.txt or evidence-report.txt from the diagnostic run">
+            <span data-i18n="upload_evidence">Upload evidence</span><input id="file" type="file" accept=".txt,.md,.log" hidden>
           </label>
-          <button id="send" type="submit">Send</button>
+          <button id="send" type="submit" data-i18n="send">Send</button>
         </div>
       </form>
     </section>
 
     <aside class="side" aria-label="Case at a glance">
-      <h2>Case at a glance</h2>
+      <h2 data-i18n="glance">Case at a glance</h2>
       <ol id="steps" class="steps">
-        <li>Issue</li><li>Scenario</li><li>Information</li><li>Causes and customer requests</li><li>Analyze results</li><li>Technical report</li>
+        <li data-i18n="step_issue">Issue</li><li data-i18n="step_scenario">Scenario</li><li data-i18n="step_information">Information</li><li data-i18n="step_causes">Causes and customer requests</li><li data-i18n="step_analyze">Analyze results</li><li data-i18n="step_report">Technical report</li>
       </ol>
       <dl id="facts" class="facts"></dl>
-      <h3>Top suspects</h3>
-      <ol id="causes" class="causes"><li class="muted">Not enough information yet.</li></ol>
+      <h3 data-i18n="top_suspects">Top suspects</h3>
+      <ol id="causes" class="causes"><li class="muted" data-i18n="not_enough">Not enough information yet.</li></ol>
     </aside>
   </main>
 

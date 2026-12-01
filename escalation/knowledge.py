@@ -6,15 +6,25 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from . import wiki
+from . import i18n, wiki
 
 PLAYBOOK_FILE = Path(__file__).resolve().parent.parent / "knowledge" / "playbook.json"
 WIKI_BASE = "https://dev.azure.com/supportability/AzureMonitor/_wiki/wikis/AzureMonitor.wiki"
 
 
 @lru_cache(maxsize=1)
-def playbook() -> dict:
+def _english_playbook() -> dict:
     return json.loads(PLAYBOOK_FILE.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=None)
+def _localized(code: str) -> dict:
+    return i18n.localize_playbook(_english_playbook(), code)
+
+
+def playbook() -> dict:
+    """The playbook in the current language; untranslated fields fall back to English."""
+    return _localized(i18n.get_language())
 
 
 def _normalize(text: str) -> str:

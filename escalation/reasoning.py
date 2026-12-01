@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .i18n import _
 from .knowledge import playbook
 
 FLAG_LABELS = {
@@ -30,6 +31,10 @@ class Ranked:
     data: dict = field(default_factory=dict)
 
 
+def flag_label(flag: str) -> str:
+    return _(FLAG_LABELS[flag]) if flag in FLAG_LABELS else flag
+
+
 def rank(scenario: str, flags: set[str], evidence: dict[str, list[str]] | None = None, limit: int | None = None) -> list[Ranked]:
     evidence = evidence or {}
     results: list[Ranked] = []
@@ -39,7 +44,7 @@ def rank(scenario: str, flags: set[str], evidence: dict[str, list[str]] | None =
         for flag, weight in hypothesis.get("boost", {}).items():
             if flag in flags:
                 score += weight
-                signals.append(FLAG_LABELS.get(flag, flag))
+                signals.append(flag_label(flag))
         notes = evidence.get(hypothesis["id"], [])
         score += 3.0 * len(notes)
         if score > 0:

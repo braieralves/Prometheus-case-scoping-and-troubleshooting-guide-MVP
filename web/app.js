@@ -3,6 +3,19 @@ const $ = (id) => document.getElementById(id);
 const messagesEl = $("messages"), typingEl = $("typing"), quickEl = $("quick"), inputEl = $("input"), sendBtn = $("send");
 let caseId = localStorage.getItem("escalationCaseId") || null;
 let busy = false;
+let ui = {};
+const t = (key, fallback) => (ui[key] !== undefined ? ui[key] : fallback);
+
+function applyChrome(summary) {
+  if (!summary || !summary.chrome) return;
+  ui = summary.chrome;
+  document.documentElement.lang = summary.language || "en";
+  document.documentElement.dir = summary.rtl ? "rtl" : "ltr";
+  document.title = ui.page_title || document.title;
+  document.querySelectorAll("[data-i18n]").forEach((el) => { if (ui[el.dataset.i18n]) el.textContent = ui[el.dataset.i18n]; });
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => { if (ui[el.dataset.i18nTitle]) el.title = ui[el.dataset.i18nTitle]; });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => { if (ui[el.dataset.i18nPlaceholder]) el.placeholder = ui[el.dataset.i18nPlaceholder]; });
+}
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -28,7 +41,7 @@ function markdown(text) {
       const code = [];
       i++;
       while (i < lines.length && !lines[i].startsWith("```")) { code.push(lines[i]); i++; }
-      out.push('<div class="codewrap"><button type="button" class="copy">Copy</button><pre><code>' + esc(code.join("\n")) + "</code></pre></div>");
+      out.push('<div class="codewrap"><button type="button" class="copy">' + esc(t("copy", "Copy")) + '</button><pre><code>' + esc(code.join("\n")) + "</code></pre></div>");
       continue;
     }
     const bullet = line.match(/^\s*[-*]\s+(.*)$/), number = line.match(/^\s*\d+\.\s+(.*)$/);
@@ -54,7 +67,7 @@ function addMessage(role, text) {
   div.className = "msg " + role;
   if (role === "user") div.textContent = text; else div.innerHTML = markdown(text);
   div.querySelectorAll(".copy").forEach((b) => b.addEventListener("click", () => {
-    navigator.clipboard.writeText(b.nextElementSibling.innerText).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1500); });
+    navigator.clipboard.writeText(b.nextElementSibling.innerText).then(() => { b.textContent = t("copied", "Copied"); setTimeout(() => (b.textContent = t("copy", "Copy")), 1500); });
   }));
   messagesEl.appendChild(div);
   messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -83,15 +96,17 @@ async function playMessages(messages) {
 }
 
 function renderSummary(s) {
+  applyChrome(s);
   document.querySelectorAll("#steps li").forEach((li, i) => {
     li.className = i < s.progress ? "done" : i === s.progress ? "now" : "";
   });
-  const rows = [["Scenario", s.scenario], ["Platform", s.platform], ["Default metrics", s.defaultMetrics], ["Cluster ID", s.aksId], ["Workspace", s.amwId],
-    ["Metrics", (s.metrics || []).join(", ")], ["Jobs", (s.jobs || []).join(", ")], ["Findings analyzed", s.findings ? String(s.findings) : ""]];
-  $("facts").innerHTML = rows.filter((r) => r[1]).map((r) => "<dt>" + r[0] + "</dt><dd>" + esc(r[1]) + "</dd>").join("");
+  const rows = [[t("label_scenario", "Scenario"), s.scenario], [t("label_platform", "Platform"), s.platform], [t("label_default_metrics", "Default metrics"), s.defaultMetrics],
+    [t("label_cluster_id", "Cluster ID"), s.aksId], [t("label_workspace", "Workspace"), s.amwId],
+    [t("label_metrics", "Metrics"), (s.metrics || []).join(", ")], [t("label_jobs", "Jobs"), (s.jobs || []).join(", ")], [t("label_findings", "Findings analyzed"), s.findings ? String(s.findings) : ""]];
+  $("facts").innerHTML = rows.filter((r) => r[1]).map((r) => "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>").join("");
   $("causes").innerHTML = (s.topCauses || []).length
     ? s.topCauses.map((c) => "<li>" + esc(c.title) + "</li>").join("")
-    : '<li class="muted">Not enough information yet.</li>';
+    : '<li class="muted">' + esc(t("not_enough", "Not enough information yet.")) + "</li>";
 }
 
 async function api(payload) {
@@ -106,7 +121,7 @@ async function send(text, action, label) {
   busy = true; sendBtn.disabled = true;
   try {
     const shown = text || label;
-    if (shown) addMessage("user", shown.length > 1500 ? shown.slice(0, 1500) + "\n... (" + shown.length + " characters sent)" : shown);
+    if (shown) addMessage("user", shown.length > 1500 ? shown.slice(0, 1500) + "\n" + t("characters_sent", "... ({n} characters sent)").replace("{n}", shown.length) : shown);
     quickEl.innerHTML = "";
     const data = await api({ caseId, message: text || "", action: action || "" });
     caseId = data.caseId; localStorage.setItem("escalationCaseId", caseId);
@@ -114,7 +129,7 @@ async function send(text, action, label) {
     await playMessages(data.messages);
   } catch (error) {
     typingEl.hidden = true;
-    addMessage("assistant", "Something went wrong: " + error.message);
+    addMessage("assistant", t("error_prefix", "Something went wrong: ") + error.message);
   } finally {
     busy = false; sendBtn.disabled = false; inputEl.focus();
   }
@@ -147,17 +162,17 @@ async function wikiStatus() {
   try {
     const s = await (await fetch("/api/wiki/status")).json();
     const el = $("wikiStatus");
-    el.textContent = s.pages ? "wiki cache: " + s.pages + " pages, " + s.knownIssues + " known issues" : "wiki cache empty";
+    el.textContent = s.pages ? t("wiki_cache", "wiki cache: {pages} pages, {issues} known issues").replace("{pages}", s.pages).replace("{issues}", s.knownIssues) : t("wiki_empty", "wiki cache empty");
     el.className = "badge " + (s.pages ? "ok" : "warn");
-  } catch (e) { $("wikiStatus").textContent = "wiki: unavailable"; }
+  } catch (e) { $("wikiStatus").textContent = t("wiki_unavailable", "wiki: unavailable"); }
 }
 $("syncBtn").addEventListener("click", async () => {
-  const btn = $("syncBtn"); btn.disabled = true; btn.textContent = "Syncing...";
+  const btn = $("syncBtn"); btn.disabled = true; btn.textContent = t("syncing", "Syncing...");
   try {
     const res = await fetch("/api/wiki/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     const data = await res.json();
-    addMessage("assistant", res.ok ? "Wiki cache refreshed: " + data.pages + " pages and " + data.knownIssues + " known issues." : data.error);
-  } finally { btn.disabled = false; btn.textContent = "Sync wiki"; wikiStatus(); }
+    addMessage("assistant", res.ok ? t("wiki_refreshed", "Wiki cache refreshed: {pages} pages and {issues} known issues.").replace("{pages}", data.pages).replace("{issues}", data.knownIssues) : data.error);
+  } finally { btn.disabled = false; btn.textContent = t("sync_wiki", "Sync wiki"); wikiStatus(); }
 });
 
 (async function init() {
@@ -167,6 +182,7 @@ $("syncBtn").addEventListener("click", async () => {
       const res = await fetch("/api/case?case=" + caseId);
       if (res.ok) {
         const data = await res.json();
+        if (data.summary) renderSummary(data.summary);
         data.transcript.forEach((m) => addMessage(m.role, m.text));
         quickEl.innerHTML = "";
         return;

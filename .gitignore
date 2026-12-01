@@ -4,6 +4,9 @@ knowledge/wiki_cache/
 cases/
 # Evidence collected by the diagnostic tool (may contain customer data)
 output/
+# Generated skeleton for translators and scratch work
+knowledge/i18n/_template.json
+knowledge/i18n/_work/
 __pycache__/
 *.pyc
 .venv/

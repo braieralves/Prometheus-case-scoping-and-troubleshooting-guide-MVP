@@ -46,6 +46,18 @@ The guide is deterministic and rule based (no LLM, no external calls during the 
 
 Treat the output as hypotheses to test, not conclusions.
 
+## Languages
+
+The guide recognizes the language the engineer writes in. When the text is in another supported language than the one in use, it asks (in that language) whether to continue in it: **Portuguese, Spanish, French, German, Italian and Arabic** (Arabic is shown right-to-left, including the HTML report), plus English. The question is asked once per language per case, and the choice is kept when starting a new case.
+
+Language is detected with stop-word scoring (standard library only), ignoring code, resource IDs and metric names, so short or purely technical messages never trigger it. Everything the guide says is translated: its messages and buttons, the probable causes, the questions and evidence requests for the customer, the troubleshooting steps and the technical report. Commands, resource names, wiki and documentation titles, and the text of known issues stay as in the source.
+
+The translations were written without review by native speakers, so treat the wording as a first version and report errors. How it works:
+
+- Source text is English. `escalation/i18n.py` wraps texts in `_()` and looks them up in `knowledge/i18n/<code>.json`, falling back to English; the playbook is overlaid the same way.
+- Each language file has `ui` (messages), `chrome` (page labels), `playbook` (causes, questions, requests, steps) and `patterns` (regexes that let the extractor and scenario classifier understand text typed in that language).
+- `python -m escalation.i18n --template` writes `knowledge/i18n/_template.json` from the current English source. After changing English texts or the playbook, update the language files and run `python -m escalation.i18n --check <code>`, which verifies keys, placeholders, commands and flags, list lengths and regexes. The tests run the same check.
+
 ## Internal wiki
 
 The wiki is the Azure Monitor support wiki on Azure DevOps (Insights, Workbooks and Managed Products > Managed Prometheus, including the Known Issues query). It is read **read-only with your own identity**: `escalation/wiki.py` gets an Azure DevOps token from your Azure CLI session (default identity first, then the Microsoft corporate tenant) and calls the wiki and work item REST APIs. Anonymous access is redirected to sign-in, so `az login` with an account that can open the wiki is required.
@@ -77,11 +89,13 @@ escalation/
   conversation.py             staged flow (scope, customer requests, troubleshooting steps)
   extract.py, reasoning.py    understanding the engineer's text; ranking causes
   customer_requests.py        what to request from the customer (IDs, screenshots, configuration)
+  i18n.py                     language detection, translations lookup, translation checks
   analyzer.py                 reads the diagnostic starter's technical report
   report.py, mdhtml.py        technical report (Markdown and HTML)
   wiki.py, knowledge.py       wiki sync/search and playbook access
   server.py                   local HTTP server and JSON API
 knowledge/playbook.json       scenarios, hypotheses, references (committed)
+knowledge/i18n/               translations (pt, es, fr, de, it, ar) and the English UI labels
 tools/diagnostic-starter/     evidence collector (PowerShell), web GUIs, prompt, checklist, its own tests
 web/                          chat UI
 tests/                        unit tests and a sample diagnostic report

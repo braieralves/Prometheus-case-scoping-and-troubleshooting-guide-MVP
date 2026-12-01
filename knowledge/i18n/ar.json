@@ -1,0 +1,1056 @@
+{
+ "ui": {
+  "**How to read the results once the customer sends them**\n1. Start with the executive summary and the **Critical** findings; fix those before anything else.\n2. Look at the **ingestion charts**: utilization at or above 100% means the workspace drops data (that is an ICM for a limit increase per the limits TSG).\n3. Check the **pods table**: 2/2 containers Ready and restarts that match the number of ConfigMap changes; OOMKilled means volume is too high.\n4. Read **scrape failures** per job: connection refused means nothing listens, 404 means wrong path, 400 on node usually means TLS.\n5. Treat IMDS, proxy and startup lines as noise unless they appear next to authentication, throttling or network errors.\n\nPaste the results here to have them interpreted, or generate the **technical report** now with everything so far.": "**كيفية قراءة النتائج بعد أن يرسلها العميل**\n1. ابدأ بالملخص التنفيذي ونتائج **Critical**؛ عالجها قبل أي شيء آخر.\n2. راجع **مخططات الاستيعاب (ingestion)**: وصول الاستخدام إلى 100% أو تجاوزه يعني أن workspace يُسقط البيانات (وهذه حالة ICM لطلب رفع الحد وفق TSG الخاص بالحدود).\n3. افحص **جدول pods**: يجب أن تكون containers بحالة 2/2 Ready وأن يطابق عدد مرات إعادة التشغيل عدد تغييرات ConfigMap؛ أما OOMKilled فيعني أن حجم البيانات مرتفع جدًا.\n4. اقرأ **إخفاقات scrape** لكل job: connection refused تعني أنه لا يوجد من يستمع، و404 تعني مسارًا خاطئًا، و400 على node تعني عادةً مشكلة في TLS.\n5. تعامل مع أسطر IMDS وproxy والبدء على أنها ضوضاء ما لم تظهر بجوار أخطاء المصادقة أو التقييد (throttling) أو الشبكة.\n\nالصق النتائج هنا لتفسيرها، أو أنشئ **التقرير التقني** الآن بكل ما تجمّع حتى الآن.",
+  "{total} findings: **{critical} critical, {warning} warning, {info} informational**": "{total} نتيجة: **{critical} حرجة، {warning} تحذيرية، {info} معلوماتية**",
+  "AKS or Azure Arc-enabled Kubernetes cluster": "cluster من نوع AKS أو Azure Arc-enabled Kubernetes",
+  "**Case summary so far.** The customer expects Prometheus metrics from their {platform} in an Azure Monitor workspace, and: {summary}": "**ملخص الحالة حتى الآن.** يتوقع العميل وصول مقاييس Prometheus من {platform} إلى Azure Monitor workspace، والوضع كما يلي: {summary}",
+  "**Scope: {scenario}.** These are the probable causes to test, in the suggested order. They are hypotheses, not conclusions:": "**النطاق: {scenario}.** هذه هي الأسباب المحتملة المطلوب اختبارها بالترتيب المقترح. وهي فرضيات وليست استنتاجات:",
+  "**Then review what the customer sends.** They should redact sensitive names first (ConfigMaps and logs can contain credentials). Paste or upload it here (for example `technical-report.txt`) and the guide will interpret it.": "**بعد ذلك، راجع ما يرسله العميل.** ينبغي أن يحجب العميل الأسماء الحساسة أولًا (قد تحتوي ConfigMaps والسجلات على بيانات اعتماد). الصق المحتوى هنا أو ارفعه (مثل `technical-report.txt`) وسيقوم الدليل بتفسيره.",
+  "cluster resource ID": "معرّف مورد cluster",
+  "Azure Monitor workspace ID": "معرّف Azure Monitor workspace",
+  "DCR ID": "معرّف DCR",
+  "This guide helps you **scope a Managed Prometheus missing-metrics case (AKS or Azure Arc-enabled Kubernetes)** and lists what to ask the customer, what to collect, and the troubleshooting steps to follow. At the end it produces a technical report you can use in the case. Support engineers don't have access to the customer's resources, so it lists what to request from the customer (resource IDs, screenshots, configuration) instead of asking you for it.": "يساعدك هذا الدليل على **تحديد نطاق حالة فقدان مقاييس Managed Prometheus (على AKS أو Azure Arc-enabled Kubernetes)**، ويعرض ما ينبغي سؤال العميل عنه وما يجب جمعه وخطوات استكشاف الأخطاء وإصلاحها. وفي النهاية يُنشئ تقريرًا تقنيًا يمكن استخدامه في الحالة. لا يملك مهندسو الدعم صلاحية الوصول إلى موارد العميل، لذلك يعرض الدليل ما يجب طلبه من العميل (معرّفات الموارد ولقطات الشاشة والإعدادات) بدلًا من طلبه منك.",
+  "**Start with the case.** What did the customer report? Describe what is missing, where they see it, and anything they've already tried. A few sentences is enough.": "**ابدأ بوصف الحالة.** ما الذي أبلغ عنه العميل؟ صف ما هو مفقود ومكان رؤيته وما جرّبه العميل بالفعل. تكفي بضع جمل.",
+  "Continuing in {language}.": "المتابعة بلغة {language}.",
+  "Yes: {scenario}": "نعم: {scenario}",
+  "Let me rephrase": "إعادة الصياغة",
+  "missing metric names {names}": "أسماء المقاييس المفقودة {names}",
+  "working metrics {names} (so the collection pipeline itself seems to work)": "المقاييس العاملة {names} (أي أن مسار الجمع نفسه يبدو سليمًا)",
+  "jobs {names}": "jobs {names}",
+  "Detected: {items}.": "تم رصد: {items}.",
+  "Signals in the description: {items}.": "إشارات في الوصف: {items}.",
+  "Scenario: **{label}**. {hint}": "السيناريو: **{label}**. {hint}",
+  "platform": "المنصة",
+  "metric names": "أسماء المقاييس",
+  "job names": "أسماء jobs",
+  "Noted: {items}.": "تم تسجيل: {items}.",
+  "Noted.": "تم التسجيل.",
+  "The wiki's own rule applies: get the results of the two pre-checks from the customer first (pod health, then what the workspace actually receives) because everything else depends on them.": "تنطبق قاعدة wiki نفسها: احصل أولًا من العميل على نتائج الفحصين المسبقين (سلامة pods، ثم ما يتلقاه workspace فعليًا)، لأن كل ما عداهما يعتمد عليهما.",
+  "**What to ask the customer** (so you're not guessing):": "**ما يجب سؤال العميل عنه** (لتجنب التخمين):",
+  "**One-pass collector:** the diagnostic collector in this project (`{folder}`) supports **AKS only**. For an Arc-enabled cluster use the commands in the list above.": "**أداة الجمع في تمريرة واحدة:** تدعم أداة الجمع التشخيصية في هذا المشروع (`{folder}`) **AKS فقط**. في cluster من نوع Arc-enabled استخدم الأوامر الواردة في القائمة أعلاه.",
+  "Generate the technical report": "إنشاء التقرير التقني",
+  "(collection {status}).": "(حالة الجمع: {status}).",
+  "Remember an **Incomplete** collection means some evidence is Unknown, not healthy.": "تذكّر أن الجمع **Incomplete** يعني أن بعض الأدلة بحالة Unknown، وهذا لا يعني أنها سليمة.",
+  "Note: it uses placeholders for the {items} until the customer sends them.": "ملاحظة: تُستخدم عناصر نائبة بدلًا من {items} إلى أن يرسلها العميل.",
+  "platform (Arc-enabled Kubernetes)": "المنصة (Arc-enabled Kubernetes)",
+  "Flowing": "تتدفق",
+  "Not collected": "غير مجمّعة",
+  "Partly collected": "مجمّعة جزئيًا",
+  "Unknown, ask the customer": "غير معروفة، اسأل العميل",
+  "Enter the case description again, or add what was missed. Everything entered so far is evaluated together.": "أدخل وصف الحالة مرة أخرى، أو أضف ما فاتك. يتم تقييم كل ما أُدخل حتى الآن معًا.",
+  "Nothing was entered. What did the customer report?": "لم يتم إدخال أي شيء. ما الذي أبلغ عنه العميل؟",
+  "The description doesn't clearly separate **{first}** from **{second}**. Which one matches what the customer described?": "لا يفصل الوصف بوضوح بين **{first}** و**{second}**. أيهما يطابق ما وصفه العميل؟",
+  "This looks like **{scenario}**. Confirm the scenario, or pick another one.": "يبدو أن هذا **{scenario}**. أكّد السيناريو أو اختر سيناريو آخر.",
+  "AKS cluster": "cluster من نوع AKS",
+  "Azure Arc-enabled Kubernetes cluster": "cluster من نوع Azure Arc-enabled Kubernetes",
+  "Unknown scenario. Pick one of the options above.": "سيناريو غير معروف. اختر أحد الخيارات أعلاه.",
+  "Is the customer's cluster an **AKS** cluster or an **Azure Arc-enabled Kubernetes** cluster? The commands to request from the customer differ.": "هل cluster الخاص بالعميل هو **AKS** أم **Azure Arc-enabled Kubernetes**؟ تختلف الأوامر المطلوب طلبها من العميل.",
+  "Add anything else that is already known to narrow the scope, in any form:\n- the **exact metric or job name** that is missing, and where the customer looks at it\n- **when it started** and what changed just before (enable, upgrade, scale, ConfigMap, network)\n- **network**: private cluster, firewall or proxy, AMPLS / Private Link\n- **custom config**: ama-metrics-prometheus-config, PodMonitor or ServiceMonitor, and the target": "أضف أي معلومات أخرى معروفة بالفعل لتضييق النطاق، بأي صيغة:\n- **الاسم الدقيق للمقياس أو job** المفقود، ومكان اطلاع العميل عليه\n- **وقت بدء المشكلة** وما الذي تغيّر قبلها مباشرة (تفعيل، ترقية، تغيير حجم، ConfigMap، شبكة)\n- **الشبكة**: cluster خاص، أو firewall أو proxy، أو AMPLS / Private Link\n- **الإعداد المخصص**: ama-metrics-prometheus-config أو PodMonitor أو ServiceMonitor، والهدف (target)",
+  "Enter what is known, or choose \"That's all I have\".": "أدخل ما هو معروف، أو اختر «هذا كل ما لديّ».",
+  "Fits the case: {items}.": "يلائم الحالة: {items}.",
+  "Common cause for this kind of case.": "سبب شائع في هذا النوع من الحالات.",
+  "from the root of this repository, with the IDs the customer gave you": "من جذر هذا المستودع، مع المعرّفات التي زوّدك بها العميل",
+  "**Troubleshooting steps for the top causes, in order:**": "**خطوات استكشاف الأخطاء وإصلاحها للأسباب الأعلى ترتيبًا، بالترتيب:**",
+  "- Follow the wiki pre-checks.": "- اتبع الفحوصات المسبقة في wiki.",
+  "It asks for confirmation of the Azure sign-in and the AKS credentials step and **overwrites the local kubeconfig entry** for that cluster, so run it with the customer on a screen share. A local web UI is also available (`python {ui}`).": "يطلب تأكيد تسجيل الدخول إلى Azure وخطوة الحصول على بيانات اعتماد AKS، و**يستبدل إدخال kubeconfig المحلي** الخاص بذلك cluster، لذا شغّله مع العميل عبر مشاركة الشاشة. تتوفر أيضًا واجهة ويب محلية (`python {ui}`).",
+  "Paste the content of `technical-report.txt` (or the key findings and any log lines) in the box, or use **Upload evidence**.": "الصق محتوى `technical-report.txt` (أو أهم النتائج وأي أسطر سجل) في المربع، أو استخدم **رفع الأدلة**.",
+  "Paste the technical report or the findings to interpret, or describe what the customer found.": "الصق التقرير التقني أو النتائج لتفسيرها، أو صف ما توصّل إليه العميل.",
+  "Noted. Paste `technical-report.txt` or the customer's command outputs to have them interpreted, or generate the technical report now.": "تم التسجيل. الصق `technical-report.txt` أو مخرجات أوامر العميل لتفسيرها، أو أنشئ التقرير التقني الآن.",
+  "No structured findings were found (`[CRITICAL]`, `[WARNING]`, `[INFO]`). Paste `technical-report.txt` from the diagnostic run, or describe what the customer sees.": "لم يتم العثور على نتائج منظَّمة (`[CRITICAL]`، `[WARNING]`، `[INFO]`). الصق `technical-report.txt` من التشغيل التشخيصي، أو صف ما يراه العميل.",
+  "Informational context worth keeping in mind: {items}.": "سياق معلوماتي جدير بالانتباه: {items}.",
+  "Start with: **{cause}**.": "ابدأ بـ: **{cause}**.",
+  "The report builder is not available in this session.": "أداة إنشاء التقارير غير متاحة في هذه الجلسة.",
+  "Your technical report is ready. It has the case summary, probable causes, what to ask and request from the customer, how to analyze the results, matching known issues, internal wiki and public documentation, and escalation guidance.": "التقرير التقني جاهز. يتضمن ملخص الحالة، والأسباب المحتملة، وما يجب سؤال العميل عنه وطلبه منه، وكيفية تحليل النتائج، والمشكلات المعروفة المطابقة، وwiki الداخلي والوثائق العامة، وإرشادات التصعيد.",
+  "platform (AKS)": "المنصة (AKS)",
+  "Are the default metrics (`up`, `node_*`, `container_*`, `kube_*`) being collected? Pick an option or describe what is known.": "هل يتم جمع المقاييس الافتراضية (`up` و`node_*` و`container_*` و`kube_*`)؟ اختر خيارًا أو صف ما هو معروف.",
+  "**What is already known from the customer?** There is no need for resource IDs: support engineers don't have access to the customer's resources, so the guide lists what to request from the customer.": "**ما المعلومات المعروفة بالفعل من العميل؟** لا حاجة إلى معرّفات الموارد: لا يملك مهندسو الدعم صلاحية الوصول إلى موارد العميل، لذلك يعرض الدليل ما يجب طلبه من العميل.",
+  "The commands for both AKS and Arc-enabled Kubernetes will be listed.": "سيتم عرض الأوامر الخاصة بكل من AKS وArc-enabled Kubernetes.",
+  "**What to request from the customer.** Send them this list: resource IDs, screenshots, and the configuration of the cluster and the Azure resources. Each item says how they can get it, and the references point to the public docs and the wiki.": "**ما يجب طلبه من العميل.** أرسل إليه هذه القائمة: معرّفات الموارد ولقطات الشاشة وإعدادات cluster وموارد Azure. يوضح كل عنصر كيفية الحصول عليه، وتشير المراجع إلى الوثائق العامة وwiki.",
+  "I have results to share": "لديّ نتائج لمشاركتها",
+  "Why:": "السبب:",
+  "**Optional one-pass collector (AKS).** If the customer prefers a single script, the collector in this project (`{folder}`) gathers the same evidence (DCR/DCE/AMPLS, pod status, logs, ConfigMaps, monitors, ingestion limits) and writes a technical report. It must run **on the customer's side** with their access. Prerequisites:": "**أداة الجمع الاختيارية في تمريرة واحدة (AKS).** إذا فضّل العميل استخدام نص برمجي واحد، فإن أداة الجمع في هذا المشروع (`{folder}`) تجمع الأدلة نفسها (DCR/DCE/AMPLS وحالة pods والسجلات وConfigMaps وmonitors وحدود الاستيعاب) وتكتب تقريرًا تقنيًا. يجب تشغيلها **من جهة العميل** بصلاحياته. المتطلبات المسبقة:",
+  "Noted: {items}. The top cause is still **{cause}**.": "تم التسجيل: {items}. لا يزال السبب الأعلى ترتيبًا هو **{cause}**.",
+  "workspace ID": "معرّف workspace",
+  "Start a new case": "بدء حالة جديدة",
+  "metric name(s) {names}": "أسماء المقاييس {names}",
+  "job name(s) {names}": "أسماء jobs {names}",
+  "working metric name(s) {names}": "أسماء المقاييس العاملة {names}",
+  "Yes, default metrics are collected": "نعم، يتم جمع المقاييس الافتراضية",
+  "Only some are collected": "يتم جمع بعضها فقط",
+  "No, nothing is collected": "لا، لا يتم جمع أي شيء",
+  "I don't know yet": "لا أعرف بعد",
+  " Detected so far: **{items}**.": " تم الرصد حتى الآن: **{items}**.",
+  "Azure Arc-enabled Kubernetes": "Azure Arc-enabled Kubernetes",
+  "That's all I have": "هذا كل ما لديّ",
+  "Before you spend time on a TSG, check whether this matches an **active known issue**:": "قبل قضاء الوقت في TSG، تحقق مما إذا كانت الحالة تطابق **مشكلة معروفة نشطة**:",
+  "for:": "بخصوص:",
+  "The new information changes the order. **{cause}** now comes first. Updated order:": "تغيّر المعلومات الجديدة الترتيب. أصبح **{cause}** الآن في المقدمة. الترتيب المحدَّث:",
+  "Related wiki and documentation:": "wiki والوثائق ذات الصلة:",
+  "Open technical report (HTML)": "فتح التقرير التقني (HTML)",
+  "Download Markdown": "تنزيل Markdown",
+  " and ": " و ",
+  "Internal wiki:": "wiki الداخلي:",
+  "With that evidence, the updated order of causes:": "مع هذه الأدلة، يصبح الترتيب المحدَّث للأسباب:",
+  "Next steps:": "الخطوات التالية:",
+  "What it means:": "ما يعنيه ذلك:",
+  "What the evidence says:": "ما تقوله الأدلة:",
+  "{item} ({platform} cluster)": "{item} (cluster {platform})",
+  "Public docs:": "الوثائق العامة:",
+  "How:": "الطريقة:",
+  "to be requested from the customer": "يُطلب من العميل",
+  "Hello, thank you for the details. To find why the Prometheus metrics are missing, we are checking the collection pipeline from the cluster to the Azure Monitor workspace. Could you confirm the exact metric or job names that are missing, when it started and what changed before it": "مرحبًا، شكرًا على التفاصيل. للوصول إلى سبب فقدان مقاييس Prometheus، نتحقق من مسار الجمع بدءًا من cluster وحتى Azure Monitor workspace. هل يمكنكم تأكيد أسماء المقاييس أو jobs المفقودة بالضبط، ووقت بدء المشكلة، وما الذي تغيّر قبلها",
+  ", and whether the cluster uses a private network, firewall, proxy or Private Link? Please also send the cluster and Azure Monitor workspace resource IDs, the DCR and DCE configuration, screenshots of the missing metric and of the workspace utilization metrics, the ama-metrics pod status and logs, the ama-metrics ConfigMaps": "، وهل يستخدم cluster شبكة خاصة أو firewall أو proxy أو Private Link؟ يُرجى أيضًا إرسال معرّفات موارد cluster وAzure Monitor workspace، وإعدادات DCR وDCE، ولقطات شاشة للمقياس المفقود ولمقاييس استخدام workspace، وحالة pods ama-metrics وسجلاتها، وConfigMaps الخاصة بـ ama-metrics",
+  ". Please review the files for sensitive names or credentials before sending them.": ". يُرجى مراجعة الملفات للتأكد من خلوها من الأسماء الحساسة أو بيانات الاعتماد قبل إرسالها.",
+  "Technical report: missing Prometheus metrics (AKS / Arc-enabled Kubernetes)": "التقرير التقني: فقدان مقاييس Prometheus (AKS / Arc-enabled Kubernetes)",
+  "Not confirmed (AKS or Arc-enabled Kubernetes)": "غير مؤكد (AKS أو Arc-enabled Kubernetes)",
+  "Not provided": "غير متوفر",
+  "1. Ask the customer for the two wiki pre-check results: pod health (`kubectl get pods -n kube-system | grep ama-metrics`) and what the workspace receives (`sum(up) by (cluster, job)`).": "1. اطلب من العميل نتيجتي الفحصين المسبقين في wiki: سلامة pods (`kubectl get pods -n kube-system | grep ama-metrics`) وما يتلقاه workspace (`sum(up) by (cluster, job)`).",
+  "2. Check the known issues list below before opening a TSG.": "2. راجع قائمة المشكلات المعروفة أدناه قبل فتح TSG.",
+  "3. Send the customer the request list in section 5 (resource IDs, screenshots, configuration) and read what they return in the order given in section 7.": "3. أرسل إلى العميل قائمة الطلبات في القسم 5 (معرّفات الموارد ولقطات الشاشة والإعدادات)، واقرأ ما يعيده بالترتيب الوارد في القسم 7.",
+  "4. Work the probable causes in order (section 3); fix Critical findings first, then ask the customer to re-check.": "4. عالج الأسباب المحتملة بالترتيب (القسم 3)؛ أصلح نتائج Critical أولًا، ثم اطلب من العميل إعادة التحقق.",
+  "5. Escalate through the ICM path in section 9 only when the criteria are met.": "5. صعّد عبر مسار ICM في القسم 9 فقط عند استيفاء المعايير.",
+  "These are hypotheses based on the scenario and the signals provided; each one says how to confirm it.": "هذه فرضيات مبنية على السيناريو والإشارات المقدَّمة؛ ويوضح كل منها كيفية تأكيده.",
+  "We have no access to the customer's resources, so everything below comes from the customer. Send them this list.": "لا تتوفر صلاحية الوصول إلى موارد العميل، لذا فإن كل ما يلي يأتي من العميل. أرسل إليه هذه القائمة.",
+  "Read in this order: executive summary and Critical findings, ingestion charts, pods table, scrape failures per job, then in-container search and logs. Treat IMDS, proxy and startup messages as noise unless they sit next to authentication, throttling or network errors.": "اقرأ بهذا الترتيب: الملخص التنفيذي ونتائج Critical، ثم مخططات الاستيعاب، ثم جدول pods، ثم إخفاقات scrape لكل job، ثم البحث داخل container والسجلات. تعامل مع رسائل IMDS وproxy والبدء على أنها ضوضاء ما لم تظهر بجوار أخطاء المصادقة أو التقييد (throttling) أو الشبكة.",
+  "Useful workspace checks: `sum(up) by (cluster, job)` (which jobs report; node should be 1 or more per node), and the metrics Active Time Series % Utilization and Events Per Minute Ingested % Utilization, which must stay below 100%.": "فحوصات مفيدة في workspace: `sum(up) by (cluster, job)` (تُظهر أي jobs تُبلغ؛ ينبغي أن تكون قيمة node واحدة أو أكثر لكل node)، والمقياسان Active Time Series % Utilization وEvents Per Minute Ingested % Utilization، اللذان يجب أن يظلا دون 100%.",
+  "- **Throttling:** if Active Time Series % Utilization or Events Per Minute Ingested % Utilization is above 100%, create an ICM to request a limit increase using the limits TSG template. Request based on the observed value plus headroom, and use separate ICMs for ingestion and query limits.": "- **التقييد (Throttling):** إذا تجاوز Active Time Series % Utilization أو Events Per Minute Ingested % Utilization نسبة 100%، فأنشئ ICM لطلب رفع الحد باستخدام قالب TSG الخاص بالحدود. اطلب الرفع بناءً على القيمة المرصودة مضافًا إليها هامش، واستخدم ICMs منفصلة لحدود الاستيعاب وحدود الاستعلام.",
+  "- **Ingestion limit guidance (wiki):** requests up to 2M are normally approved; between 2M and 50M, approval is based on roughly 50% utilization of the current usage; above 50M the metrics platform team reviews. Default limits are 1,000,000 active time series and 1,000,000 events per minute.": "- **إرشادات حد الاستيعاب (wiki):** تُعتمد الطلبات حتى 2M عادةً؛ وبين 2M و50M تستند الموافقة إلى نحو 50% من استخدام الحد الحالي؛ وفوق 50M يراجع فريق منصة المقاييس الطلب. الحدود الافتراضية هي 1,000,000 سلسلة زمنية نشطة و1,000,000 حدث في الدقيقة.",
+  "- **Support boundaries:** Managed Prometheus configuration and collection belongs to Monitor; control-plane metrics not emitted although Prometheus is correct, node scheduling and taints belong to AKS; Grafana configuration and access belongs to Azure Managed Grafana. If AKS needs Monitor, they send a collab task with the Managed Prometheus support topic; do not transfer ICMs directly to the Monitor product group.": "- **حدود الدعم:** يتبع تكوين Managed Prometheus وجمعه فريق Monitor؛ وتتبع AKS مقاييس control plane التي لا تُصدَر رغم صحة Prometheus، وجدولة node وtaints؛ ويتبع Azure Managed Grafana تكوين Grafana والوصول إليه. إذا احتاجت AKS إلى Monitor فإنها ترسل collab task بموضوع الدعم Managed Prometheus؛ ولا تُنقل ICMs مباشرةً إلى مجموعة منتج Monitor.",
+  "- **PG escalation:** use the Managed Prometheus ICM templates through ASC (landing page below). Attach cluster and workspace IDs, the UTC time window, the diagnostic evidence and what you already ruled out.": "- **التصعيد إلى PG:** استخدم قوالب ICM الخاصة بـ Managed Prometheus عبر ASC (صفحة الوجهة أدناه). أرفق معرّفات cluster وworkspace، ونافذة الوقت بتوقيت UTC، والأدلة التشخيصية، وما استبعدته بالفعل.",
+  "Pre-checks and TSGs are listed first. Open the page to follow the full steps.": "تُعرض الفحوصات المسبقة وTSGs أولًا. افتح الصفحة لاتباع الخطوات الكاملة.",
+  ", and whether the default metrics (for example `up`, `node_*`, `kube_*`) from this cluster are being collected": "، وهل يتم جمع المقاييس الافتراضية (مثل `up` و`node_*` و`kube_*`) من هذا cluster",
+  ", and the custom scrape configuration (ConfigMap, PodMonitor or ServiceMonitor) with the target's `/metrics` output": "، وإعدادات scrape المخصصة (ConfigMap أو PodMonitor أو ServiceMonitor) مع مخرجات `/metrics` الخاصة بالهدف",
+  "Not classified yet": "لم يُصنَّف بعد",
+  "Technical report: missing Prometheus metrics from AKS or Arc-enabled Kubernetes": "التقرير التقني: فقدان مقاييس Prometheus من AKS أو Arc-enabled Kubernetes",
+  "1. Case summary": "1. ملخص الحالة",
+  "2. Where to start": "2. من أين تبدأ",
+  "3. Probable causes, in the order to test them": "3. الأسباب المحتملة بترتيب اختبارها",
+  "Collection status: **{status}**. Unknown is not healthy.": "حالة الجمع: **{status}**. الحالة Unknown لا تعني أنها سليمة.",
+  "No diagnostic evidence has been provided yet. Request the items in section 5 from the customer and paste `technical-report.txt` or the command outputs into the guide.": "لم تُقدَّم أي أدلة تشخيصية بعد. اطلب العناصر الواردة في القسم 5 من العميل، ثم الصق `technical-report.txt` أو مخرجات الأوامر في الدليل.",
+  "5. What to request from the customer": "5. ما يجب طلبه من العميل",
+  "Focus on the top suspects": "ركّز على أبرز الأسباب المشتبه بها",
+  "Optional one-pass collector": "أداة الجمع الاختيارية في تمريرة واحدة",
+  "The collector in this project (`{folder}`) supports AKS only. For an Arc-enabled cluster use the commands in the list above.": "تدعم أداة الجمع في هذا المشروع (`{folder}`) AKS فقط. في cluster من نوع Arc-enabled استخدم الأوامر الواردة في القائمة أعلاه.",
+  "For AKS, the customer can run the collector in this project (`{folder}`), which gathers the same evidence and writes its own technical report. It runs on the customer's side with their access.": "في AKS، يمكن للعميل تشغيل أداة الجمع في هذا المشروع (`{folder}`)، وهي تجمع الأدلة نفسها وتكتب تقريرها التقني الخاص. تعمل من جهة العميل بصلاحياته.",
+  "Prerequisites": "المتطلبات المسبقة",
+  "The script asks to confirm the Azure sign-in and the AKS credentials step, and it overwrites the local kubeconfig entry for that cluster. Run it with the customer on a screen share.": "يطلب النص البرمجي تأكيد تسجيل الدخول إلى Azure وخطوة الحصول على بيانات اعتماد AKS، ويستبدل إدخال kubeconfig المحلي الخاص بذلك cluster. شغّله مع العميل عبر مشاركة الشاشة.",
+  "Metrics not reaching the workspace": "مقاييس لا تصل إلى workspace",
+  "Scrape or export failures": "إخفاقات scrape أو التصدير",
+  "Throttling or send failures": "التقييد (throttling) أو إخفاقات الإرسال",
+  "Authentication (MSI)": "المصادقة (MSI)",
+  "Custom config parsing": "تحليل الإعداد المخصص",
+  "Target allocation / CRDs": "تخصيص الأهداف (Target allocation) / CRDs",
+  "6. What to ask the customer": "6. ما يجب سؤال العميل عنه",
+  "7. How to analyze what you collect": "7. كيفية تحليل ما يتم جمعه",
+  "8. Known issues to rule out": "8. المشكلات المعروفة المطلوب استبعادها",
+  "- None matched the signals so far; still check the wiki's full list.": "- لا توجد مشكلة مطابقة للإشارات حتى الآن؛ مع ذلك راجع القائمة الكاملة في wiki.",
+  "9. Escalation guidance": "9. إرشادات التصعيد",
+  "10. Internal wiki references": "10. مراجع wiki الداخلي",
+  "**{title}** covers: {items}": "**{title}** يغطي: {items}",
+  "11. Public documentation": "11. الوثائق العامة",
+  "12. Architecture reference": "12. مرجع البنية",
+  "13. Draft message to the customer": "13. مسودة رسالة إلى العميل",
+  "Prepared for the support engineer by the Prometheus Case Scoping and Troubleshooting Guide. Case {case}, {time}.": "أُعدّ هذا التقرير لمهندس الدعم بواسطة دليل تحديد نطاق الحالات واستكشاف الأخطاء وإصلاحها في Prometheus. الحالة {case}، {time}.",
+  "Detail": "التفاصيل",
+  "Scenario": "السيناريو",
+  "Platform": "المنصة",
+  "Default metrics are being collected": "يتم جمع المقاييس الافتراضية",
+  "No metrics are being collected at all (treated as a complete missing-metrics case)": "لا يتم جمع أي مقاييس إطلاقًا (تُعامل كحالة فقدان كامل للمقاييس)",
+  "Only some metrics are being collected": "يتم جمع بعض المقاييس فقط",
+  "Not known yet: ask the customer for `sum(up) by (cluster, job)`": "غير معروف بعد: اطلب من العميل نتيجة `sum(up) by (cluster, job)`",
+  "Issue as understood": "المشكلة كما فُهمت",
+  "Cluster resource ID": "معرّف مورد cluster",
+  "Azure Monitor workspace": "Azure Monitor workspace",
+  "Metrics / jobs named": "المقاييس / jobs المذكورة",
+  "Signals mentioned": "الإشارات المذكورة",
+  "4. Analysis of the diagnostic evidence you provided": "4. تحليل الأدلة التشخيصية التي قدّمتها",
+  "4. Analysis of the diagnostic evidence": "4. تحليل الأدلة التشخيصية",
+  "Log files inside the prometheus-collector container": "ملفات السجل داخل container prometheus-collector",
+  "Where to look": "أين تنظر",
+  "Next step": "الخطوة التالية",
+  "Why it matters here": "سبب الأهمية هنا",
+  "This report was generated from the case conversation, the playbook and, when available, the locally cached internal wiki. Treat hypotheses as things to test.": "أُنشئ هذا التقرير من محادثة الحالة والـ playbook، ومن wiki الداخلي المخزَّن محليًا عند توفره. تعامل مع الفرضيات على أنها أمور يجب اختبارها.",
+  "Default and other metrics": "المقاييس الافتراضية وغيرها",
+  "How to confirm:": "كيفية التأكيد:",
+  "Content": "المحتوى",
+  "Item": "العنصر",
+  "not provided": "غير متوفر",
+  "none yet": "لا شيء بعد",
+  "Why it fits this case:": "سبب ملاءمته لهذه الحالة:",
+  "Evidence from the diagnostic report:": "الأدلة من التقرير التشخيصي:",
+  "unknown": "غير معروف",
+  "Informational": "معلوماتي",
+  "Symptom": "العَرَض",
+  "It means": "يعني",
+  "Type": "النوع",
+  "Meaning": "المعنى",
+  "Output": "المخرجات",
+  "If you see": "عند ظهور",
+  "Article": "المقال",
+  "Finding": "النتيجة",
+  "Severity": "الخطورة",
+  "OOMKilled pods": "pods بحالة OOMKilled",
+  "CrashLoopBackOff pods": "pods بحالة CrashLoopBackOff",
+  "pod restarts": "إعادة تشغيل pods",
+  "a recent scale-up": "عملية scale-up حديثة",
+  "intermittent data": "بيانات متقطعة",
+  "throttling or quota": "التقييد أو الحصة (quota)",
+  "an increase in series or ingestion": "زيادة في السلاسل أو الاستيعاب",
+  "a private or locked-down network": "شبكة خاصة أو مقيّدة",
+  "Private Link / AMPLS": "Private Link / AMPLS",
+  "a firewall, NSG or proxy": "firewall أو NSG أو proxy",
+  "an HTTP(S) proxy": "HTTP(S) proxy",
+  "connection errors": "أخطاء الاتصال",
+  "403 / InvalidAccess errors": "أخطاء 403 / InvalidAccess",
+  "404 errors": "أخطاء 404",
+  "authentication or token errors": "أخطاء المصادقة أو token",
+  "'No configuration present for the AKS resource'": "'No configuration present for the AKS resource'",
+  "a change right before it started": "تغيير قبل بدء المشكلة مباشرةً",
+  "a fresh enablement": "تفعيل جديد",
+  "a workspace change": "تغيير workspace",
+  "settings ConfigMap or default-target changes": "تغييرات في settings ConfigMap أو الأهداف الافتراضية",
+  "the minimal ingestion profile or keep lists": "ملف minimal ingestion أو قوائم keep",
+  "the node job": "job الخاص بـ node",
+  "missing labels": "labels مفقودة",
+  "a specific metric": "مقياس محدد",
+  "custom scrape configuration": "إعدادات scrape مخصصة",
+  "PodMonitor": "PodMonitor",
+  "ServiceMonitor": "ServiceMonitor",
+  "configuration errors": "أخطاء في الإعداد",
+  "an endpoint with authentication": "endpoint يتطلب مصادقة",
+  "a target that is down": "target متوقف (down)",
+  "Arc-enabled Kubernetes": "Arc-enabled Kubernetes",
+  "Windows nodes": "nodes من نوع Windows",
+  "data that exists in the workspace but is not visible": "بيانات موجودة في workspace لكنها غير مرئية",
+  "browser extensions": "إضافات المتصفح",
+  "label case sensitivity": "حساسية حالة الأحرف في labels",
+  "default metrics that are flowing": "مقاييس افتراضية تتدفق"
+ },
+ "chrome": {
+  "page_title": "دليل تحديد نطاق الحالات واستكشاف الأخطاء وإصلاحها في Prometheus",
+  "subtitle": "فقدان مقاييس Prometheus على AKS وKubernetes المُفعَّل بـ Arc: حدّد نطاق الحالة، واطّلع على ما يجب جمعه من العميل، واتبع خطوات استكشاف الأخطاء وإصلاحها.",
+  "sync_wiki": "مزامنة wiki",
+  "syncing": "جارٍ المزامنة...",
+  "new_case": "حالة جديدة",
+  "wiki_checking": "wiki: جارٍ التحقق...",
+  "wiki_cache": "ذاكرة wiki المؤقتة: {pages} صفحة، {issues} مشكلة معروفة",
+  "wiki_empty": "ذاكرة wiki المؤقتة فارغة",
+  "wiki_unavailable": "wiki: غير متاح",
+  "wiki_refreshed": "تم تحديث ذاكرة wiki المؤقتة: {pages} صفحة و{issues} مشكلة معروفة.",
+  "input_placeholder": "اكتب هنا. اضغط Enter للإرسال وShift+Enter لسطر جديد.",
+  "upload_evidence": "رفع الأدلة",
+  "upload_title": "تحميل technical-report.txt أو evidence-report.txt من التشغيل التشخيصي",
+  "send": "إرسال",
+  "copy": "نسخ",
+  "copied": "تم النسخ",
+  "error_prefix": "حدث خطأ: ",
+  "glance": "نظرة سريعة على الحالة",
+  "step_issue": "المشكلة",
+  "step_scenario": "السيناريو",
+  "step_information": "المعلومات",
+  "step_causes": "الأسباب وطلبات العميل",
+  "step_analyze": "تحليل النتائج",
+  "step_report": "التقرير التقني",
+  "top_suspects": "أبرز الأسباب المشتبه بها",
+  "not_enough": "المعلومات غير كافية بعد.",
+  "label_scenario": "السيناريو",
+  "label_platform": "المنصة",
+  "label_default_metrics": "المقاييس الافتراضية",
+  "label_cluster_id": "معرّف cluster",
+  "label_workspace": "workspace",
+  "label_metrics": "المقاييس",
+  "label_jobs": "Jobs",
+  "label_findings": "النتائج التي تم تحليلها",
+  "characters_sent": "... (تم إرسال {n} حرفًا)"
+ },
+ "playbook": {
+  "scenarios": {
+   "all_default": {
+    "label": "غياب كامل للمقاييس الافتراضية",
+    "summary": "لا تصل أي بيانات Prometheus من cluster إلى Azure Monitor workspace (على سبيل المثال: تغيب كل jobs عن استعلام up، أو تكون لوحات Grafana المعتمدة على المقاييس الافتراضية فارغة).",
+    "examples": [
+     "لا توجد بيانات Prometheus في Grafana",
+     "Azure Monitor workspace فارغ",
+     "توقفت المقاييس عن التدفق بعد تغيير أو تحديث للـ cluster",
+     "تم تفعيل Managed Prometheus لكن لا يظهر أي شيء"
+    ],
+    "decision_hint": "ابدأ بتحديد النطاق عبر استعلام up أولًا: sum(up) by (cluster, job) في workspace. إذا لم يُبلغ أي job، فافحص المسار بالكامل من البداية إلى النهاية: pods وDCR/DCE والمصادقة والشبكة والتقييد (throttling)."
+   },
+   "partial_default": {
+    "label": "غياب جزئي للمقاييس الافتراضية",
+    "summary": "تصل بعض الأهداف أو المقاييس الافتراضية بينما لا تصل أخرى: job واحد (مثل node أو kube-state-metrics)، أو مقاييس محددة، أو labels محددة، أو انقطاعات متقطعة.",
+    "examples": [
+     "مقاييس node فقط هي المفقودة",
+     "اختفت labels الخاصة بـ kube_pod_labels / KSM",
+     "بعض jobs الخاصة بـ scrape مفقودة",
+     "تظهر المقاييس وتختفي"
+    ],
+    "decision_hint": "حدّد أي jobs تعمل (up) وأيها لا تعمل، ثم افحص ما يخص الـ job المتعطل تحديدًا (settings ConfigMap، وkeep list، وminimal ingestion، وقائمة السماح للـ labels، وTLS، وWindows)."
+   },
+   "custom": {
+    "label": "غياب المقاييس المخصصة",
+    "summary": "المقاييس القادمة من jobs الـ scrape الخاصة بالعميل (ConfigMap أو PodMonitor أو ServiceMonitor) أو من exporters التطبيقات غير موجودة في workspace، بينما قد تكون المقاييس الافتراضية سليمة.",
+    "examples": [
+     "مقاييس التطبيق لا تظهر",
+     "job الـ scrape المخصص لا يجمع البيانات",
+     "أهداف PodMonitor أو ServiceMonitor مفقودة",
+     "هدف exporter متوقف (down)"
+    ],
+    "decision_hint": "تأكد أولًا من تدفق المقاييس الافتراضية، ثم تحقق من تحميل job المخصص، ومن اكتشاف الهدف وسلامته (واجهة Prometheus على المنفذ 9090 في pod الخاص بـ collector)، ومن عدم وجود ما يصفّي السلاسل أو يقيّدها."
+   }
+  },
+  "hypotheses": [
+   {
+    "id": "pods",
+    "title": "pods ama-metrics غير سليمة (CrashLoopBackOff أو OOMKilled أو Pending أو مفقودة)",
+    "why": "إذا لم تكن pods الخاصة بـ collector في حالة 2/2 Running فإن الفحوصات اللاحقة تكون مضللة، ولذلك فهذا هو الفحص المسبق الإلزامي الأول. تعني OOMKilled عادةً أن حجم المقاييس أكبر من قدرة pod، ويجب ربطها بفحص التقييد (throttling).",
+    "confirm": [
+     "kubectl get pods -n kube-system -o wide | findstr ama-metrics (المتوقع: 2/2 Running؛ وعدد pods الخاصة بـ node يساوي عدد nodes من نوع Linux)",
+     "kubectl describe pod <pod> -n kube-system (انظر Last State، ورمز الخروج 137 = OOMKilled، وEvents)"
+    ]
+   },
+   {
+    "id": "dcr",
+    "title": "DCR أو ارتباط DCR أو DCE مفقود أو مهيأ بشكل خاطئ",
+    "why": "يعرف collector وجهة إرسال البيانات من DCR الخاص بالـ cluster (واسمه MSProm-<region>-<cluster>) ومن ارتباطه. يؤدي غياب الارتباط أو وجود workspace وجهة خاطئ أو غياب DCE إلى ظهور 'No configuration present for the AKS resource'، ويُسجَّل كل 5 دقائق مع إعادة تشغيل pod كل 15 دقيقة.",
+    "confirm": [
+     "Azure portal: Monitor > Data collection rules > MSProm-<region>-<cluster> > Resources يعرض cluster؛ وعرض JSON يُظهر stream بقيمة Microsoft-PrometheusMetrics وأن destination = workspace",
+     "az monitor data-collection rule association list --resource <aks-id>",
+     "مسار إعادة الضبط إذا كان DCR خاطئًا: احذف DCR، ثم عطّل Managed Prometheus وأعد تفعيله"
+    ]
+   },
+   {
+    "id": "throttling",
+    "title": "تقييد الاستيعاب أو تجاوز الحصة في Azure Monitor workspace",
+    "why": "عندما تصل Active Time Series أو Events Per Minute Ingested إلى 100% من الحد، تُسقَط البيانات أثناء الاستيعاب. الأعراض المعتادة: تظهر البيانات وتختفي، أو تغيب بعض السلاسل. تجاوز 100% يعني فتح ICM لطلب رفع الحد (يوفّر TSG الخاص بالحدود الإرشادات والقالب).",
+    "confirm": [
+     "Azure portal: Azure Monitor workspace > Metrics > Active Time Series % Utilization وEvents Per Minute Ingested % Utilization (يجب أن تكون كلتاهما دون 100%)",
+     "ASC: workspace > علامة التبويب Azure Monitor Metrics"
+    ]
+   },
+   {
+    "id": "network",
+    "title": "مسار الشبكة محظور (firewall أو NSG أو proxy أو egress الخاص بـ cluster خاص)",
+    "why": "يجب أن يصل collector إلى نقطة استيعاب DCE ونقاط Microsoft Entra / Azure Monitor. كثيرًا ما تحظرها قواعد firewall وNSG وproxy وقواعد egress في cluster الخاص، فتظهر 'connection error' أو 'connection refused' أو 'Unavailable' في mdsd.err.",
+    "confirm": [
+     "kubectl exec -it <ama-metrics pod> -n kube-system -c prometheus-collector -- /bin/bash، ثم cat /opt/microsoft/linuxmonagent/mdsd.err",
+     "قارن قواعد الصادر في AKS وقواعد firewall لدى العميل مع نقاط Azure Monitor المطلوبة"
+    ]
+   },
+   {
+    "id": "ampls",
+    "title": "إعداد خاطئ لـ Azure Monitor Private Link Scope (AMPLS) أو private endpoint",
+    "why": "عند استخدام Private Link يجب أن يكون DCE ضمن AMPLS وأن يُحلَّ إلى عنوان IP خاص من cluster؛ وإلا يعيد الاستيعاب الخطأ 403 InvalidAccess (يظهر في mdsd.err). تعطيل الوصول العام على workspace أو DCE دون مسار خاص يعمل يحظر الاستيعاب بالكامل.",
+    "confirm": [
+     "يحتوي mdsd.err على 'Response Code: 403' / 'InvalidAccess'",
+     "workspace > Networking (الوصول العام)، وDCE > Networking، والموارد المضمّنة في نطاق AMPLS وأوضاع الوصول؛ وحلّ اسم مضيف الاستيعاب الخاص بـ DCE من node/pod"
+    ]
+   },
+   {
+    "id": "auth",
+    "title": "فشل المصادقة (addon-token-adapter / managed identity)",
+    "why": "يحصل container addon-token-adapter على token من MSI ليتمكن collector من الاستيعاب في workspace. الأخطاء هنا توقف الاستيعاب بالكامل حتى لو بدت pods سليمة.",
+    "confirm": [
+     "kubectl logs <ama-metrics pod> -n kube-system -c addon-token-adapter (عدم وجود أخطاء = المصادقة سليمة)",
+     "kubectl get secret aad-msi-auth-token -n kube-system --template={{.data.token}} | base64 --decode (تحقق من expires_on)"
+    ]
+   },
+   {
+    "id": "settings",
+    "title": "هدف افتراضي معطَّل أو مُصفّى في ama-metrics-settings-configmap (keep list / minimal ingestion)",
+    "why": "يمكن إيقاف كل هدف افتراضي في settings ConfigMap (مثل nodeexporter = false)، ويحتفظ ملف minimal ingestion (المفعّل افتراضيًا) بقائمة مقاييس منتقاة فقط لكل هدف افتراضي، ولذلك قد يغيب مقياس افتراضي معين بحكم التصميم. لا تتأثر مقاييس jobs المخصصة بقوائم keep الافتراضية.",
+    "confirm": [
+     "kubectl get configmap ama-metrics-settings-configmap -n kube-system -o yaml (default-targets-scrape-enabled, default-targets-metrics-keep-list, minimal-ingestion-profile)",
+     "استعلم عن sum(up) by (cluster, job) لمعرفة أي jobs تُبلغ"
+    ]
+   },
+   {
+    "id": "node_tls",
+    "title": "فشل job الخاص بـ node لأن node-exporter يستخدم TLS (job الخاص بـ node وحده متوقف)",
+    "why": "لا يدعم job الافتراضي لـ scrape الخاص بـ node بروتوكول TLS. إذا كان node-exporter مهيأً لاستخدام TLS (NODE_EXPORTER_TLS_ENABLED=true)، يُبلغ job الخاص بـ node بالقيمة 0 (HTTP 400 في صفحة targets بواجهة Prometheus) بينما تبقى jobs الافتراضية الأخرى سليمة.",
+    "confirm": [
+     "sum(up) by (cluster, job): node = 0 بينما kubelet/cadvisor تعمل (up)",
+     "kubectl port-forward لـ pod ama-metrics-node على 9090، ثم Status > Targets: 'server returned HTTP status 400 Bad Request' لـ node"
+    ]
+   },
+   {
+    "id": "ksm_labels",
+    "title": "فقدان labels أو annotations في kube-state-metrics (قائمة السماح للـ labels)",
+    "why": "لا تُجمَع labels وannotations في مقاييس kube_*_labels / kube_*_annotations إلا إذا سُمح بها عبر metricLabelsAllowlist / metricAnnotationsAllowList في azureMonitorProfile الخاص بالـ cluster. إذا أُعيد ضبط قائمة السماح أو عُدّلت، تختفي labels.",
+    "confirm": [
+     "az aks show -g <rg> -n <cluster> --query azureMonitorProfile (تحقق من metricLabelsAllowlist)",
+     "يعرض سجل تغييرات المورد في ASC (آخر 14 يومًا) القيم السابقة"
+    ]
+   },
+   {
+    "id": "custom_target",
+    "title": "هدف scrape مخصص غير قابل للوصول، أو مسار/منفذ خاطئ، أو مُصفّى بواسطة relabeling",
+    "why": "يتم تحميل job مخصص، لكن هدفه يرد بـ 'connection refused' أو HTTP 404/400 أو يتطلب مصادقة، فتكون up=0 ولا تُنتَج مقاييس. كما يمكن لإعدادات relabel أن تستبعد الهدف، وقد تُفشل حدود labels/السلاسل عملية scrape بالكامل.",
+    "confirm": [
+     "kubectl port-forward <ama-metrics pod> -n kube-system 9090، ثم افتح /config و/service-discovery و/targets (الصحة، آخر خطأ)",
+     "kubectl get pods,svc,endpoints -n <target namespace>",
+     "تحقق من مسار المقاييس (الافتراضي /metrics) والمنفذ والمخطط (scheme) وأي مصادقة"
+    ]
+   },
+   {
+    "id": "custom_cfg",
+    "title": "الإعداد المخصص غير محمَّل (ConfigMap غير صالح أو اسم أو مفتاح خاطئ) أو لم يتم التقاط PodMonitor/ServiceMonitor",
+    "why": "يجب تسمية ConfigMap بالاسم ama-metrics-prometheus-config في kube-system مع وضع الإعداد تحت data.prometheus-config؛ ويرفض config-reader ملف YAML أو إعداد scrape غير الصالح. أما PodMonitor/ServiceMonitor فمجموعة API الخاصة بـ CRD هي azmonitoring.coreos.com ويجب أن تتطابق selectors؛ ويوزّع targetallocator الأهداف. هذه الموارد المخصصة غير مدعومة على Arc-enabled Kubernetes.",
+    "confirm": [
+     "kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader (أخطاء التحليل)",
+     "kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c targetallocator",
+     "kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A"
+    ]
+   },
+   {
+    "id": "label_limits",
+    "title": "حدود labels أو السلاسل أو حساسية حالة الأحرف تُسقط السلسلة أو تُفشل scrape",
+    "why": "تجاوز حدود طول اسم/قيمة label أو عدد labels قد يُفشل job الـ scrape بالكامل (up=0)؛ أما labels التي تختلف في حالة الأحرف فقط فتُعامل كمكرّرة وتُسقَط.",
+    "confirm": [
+     "نص الخطأ في صفحة /targets بواجهة Prometheus للـ job",
+     "افحص labels السلسلة المفقودة بحثًا عن مكرّرات تختلف في حالة الأحرف فقط"
+    ]
+   },
+   {
+    "id": "windows",
+    "title": "عدم جمع مقاييس nodes من نوع Windows (ama-metrics-win-node)",
+    "why": "تستخدم nodes من نوع Windows pods مخصصة هي ama-metrics-win-node وأهدافًا افتراضية خاصة بـ Windows؛ وتغطي مشكلات معروفة منفصلة تعطل pods الخاصة بـ win-node وغياب daemonsets على clusters المُفعَّلة بـ Arc.",
+    "confirm": [
+     "kubectl get pods -n kube-system | findstr ama-metrics-win",
+     "kubectl logs <win pod> -n kube-system -c prometheus-collector"
+    ]
+   },
+   {
+    "id": "query_side",
+    "title": "البيانات موجودة في workspace لكن لا يمكن رؤيتها (الاستعلام أو Grafana أو RBAC أو المتصفح)",
+    "why": "إذا أعاد استعلام up بيانات للـ cluster فهذا يعني أن الجمع يعمل وأن المشكلة في مسار الاستعلام: مصدر بيانات Grafana وصلاحية Monitoring Data Reader، أو إضافات المتصفح التي تحظر الإعلانات، أو نقطة دخول الاستعلام على مستوى المورد (resource-centric).",
+    "confirm": [
+     "شغّل sum(up) by (cluster, job) في Azure Monitor workspace (Prometheus explorer) أو ASC",
+     "تحقق من دور Monitoring Data Reader للمستخدم أو لهوية Grafana على workspace"
+    ]
+   }
+  ],
+  "customer_questions": [
+   {
+    "id": "which_metrics",
+    "q": "ما المقاييس أو jobs المفقودة بالضبط، وأين يطّلع العميل عليها (لوحة Grafana أو workbook أو PromQL أو تنبيه)؟",
+    "why": "تحوّل عبارة «المقاييس مفقودة» إلى فرضية قابلة للاختبار، وتبيّن ما إذا كانت المشكلة في الجمع أم في الاستعلام."
+   },
+   {
+    "id": "default_metrics",
+    "q": "هل المقاييس الافتراضية (`up` و`node_*` و`container_*` و`kube_*`) وغيرها من مقاييس هذا cluster ظاهرة في workspace؟ وهل يعيد `sum(up) by (cluster, job)` الـ jobs الافتراضية (kubelet وcadvisor وnode وkube-state-metrics)؟",
+    "why": "قد تكون شكوى المقاييس المخصصة في الحقيقة مشكلة عامة هي «لا يتم جمع أي مقاييس». إذا كانت المقاييس الافتراضية مفقودة أيضًا فابدأ بالمسار وليس بالـ job المخصص."
+   },
+   {
+    "id": "onset",
+    "q": "هل عملت هذه المقاييس من قبل؟ إذا كان الأمر كذلك، فمتى توقفت (بتوقيت UTC) وما الذي تغيّر قبل ذلك مباشرة (تفعيل، ترقية، تغيير حجم، ConfigMap، شبكة، سياسة)؟",
+    "why": "يرتبط وقت البدء الواضح بالتغييرات وبأحداث ICM أو المنصة."
+   },
+   {
+    "id": "scope",
+    "q": "هل تتأثر كل clusters أم هذا cluster فقط؟ وهل كل jobs مفقودة أم بعضها فقط؟",
+    "why": "يفصل مشكلات المسار على مستوى cluster عن مشكلة job واحد أو workload واحد."
+   },
+   {
+    "id": "network",
+    "q": "هل cluster خاص، أو خلف firewall/proxy، أم أن workspace وDCE يستخدمان Private Link (AMPLS)؟",
+    "why": "تُعد مسارات الشبكة من الأسباب الرئيسية للفقدان الكامل للبيانات (403 InvalidAccess وconnection refused)."
+   },
+   {
+    "id": "custom_cfg",
+    "q": "هل أُضيفت المقاييس عبر ConfigMap أو PodMonitor أو ServiceMonitor مخصص؟ وما namespace وservice والمنفذ الذي يستخدمه الهدف؟",
+    "why": "تفشل jobs المخصصة لأسباب تختلف عن الـ jobs الافتراضية (هدف متوقف، مسار/منفذ خاطئ، selectors)."
+   },
+   {
+    "id": "throttling",
+    "q": "هل يلاحظ العميل تقييدًا (throttling) أو استخدامًا مرتفعًا على Azure Monitor workspace (Active Time Series % Utilization وEvents Per Minute Ingested % Utilization)؟",
+    "why": "غالبًا ما تكون البيانات المتقطعة أو الجزئية ناتجة عن تقييد الحصة، وهو يتطلب ICM لرفع الحد عند تجاوز 100%."
+   },
+   {
+    "id": "access",
+    "q": "هل يستطيع العميل تشغيل أوامر على cluster وفي Azure portal أثناء مكالمة (مشاركة الشاشة) وإرسال المخرجات المدرجة أدناه؟",
+    "why": "لا تتوفر صلاحية الوصول إلى موارد العميل، لذا يأتي كل دليل من العميل."
+   }
+  ],
+  "customer_requests": [
+   {
+    "id": "identifiers",
+    "title": "معرّفات الموارد والنافذة الزمنية",
+    "intro": "لا يمكن الاطلاع على موارد العميل، لذا فإن هذه المعرّفات هي أول ما يجب طلبه. أما الباقي (DCR وDCE والارتباط وحدود workspace) فيُستخرج منها.",
+    "items": [
+     {
+      "what": "معرّف مورد cluster من نوع AKS",
+      "how": "Azure portal: cluster > Properties > Resource ID، أو `az aks show -g <rg> -n <cluster> --query id -o tsv`."
+     },
+     {
+      "what": "معرّف مورد cluster من نوع Arc-enabled Kubernetes",
+      "how": "Azure portal: connected cluster > Properties > Resource ID، أو `az connectedk8s show -g <rg> -n <cluster> --query id -o tsv`."
+     },
+     {
+      "what": "معرّف مورد Azure Monitor workspace الذي ينبغي أن يرسل إليه cluster",
+      "how": "Azure portal: Azure Monitor workspace > Properties > Resource ID. إذا لم يكن العميل يعرفه، فهو موجود في JSON الخاص بـ DCR ضمن `destinations.monitoringAccounts[].accountResourceId`."
+     },
+     {
+      "what": "معرّفا مورد DCR وDCE (عادةً باسم `MSProm-<region>-<cluster>`) وارتباط DCR على cluster",
+      "how": "Azure portal: Monitor > Data Collection Rules وData Collection Endpoints، أو الأوامر الواردة في قائمة إعدادات Azure أدناه."
+     },
+     {
+      "what": "معرّف مورد Azure Managed Grafana، إذا كانت البيانات مفقودة في Grafana",
+      "how": "Azure portal: مورد Managed Grafana > Properties، بالإضافة إلى اسم مصدر بيانات Azure Monitor واللوحة أو dashboard المعنية."
+     },
+     {
+      "what": "معرّف الاشتراك (Subscription ID) والمنطقة والنافذة الزمنية بتوقيت UTC التي يغيب فيها المقياس",
+      "how": "اطلب أول طابع زمني مفقود، وهل ما زال المقياس مفقودًا حتى الآن."
+     }
+    ]
+   },
+   {
+    "id": "screenshots",
+    "title": "لقطات الشاشة",
+    "intro": "تُظهر لقطات الشاشة ما يراه العميل وتثبت العَرَض. اطلب أن يكون النطاق الزمني والاستعلام ظاهرين.",
+    "items": [
+     {
+      "what": "اللوحة أو workbook أو استعلام Prometheus explorer الذي يغيب فيه المقياس، مع ظهور الاستعلام كاملًا والنطاق الزمني",
+      "how": "لوحة Grafana (Inspect > Query) أو workbook أو Azure Monitor workspace > Prometheus explorer."
+     },
+     {
+      "what": "نتيجة `sum(up) by (cluster, job)` لهذا cluster خلال نافذة المشكلة",
+      "how": "تُظهر أي jobs تُبلغ أصلًا (ينبغي أن تكون قيمة node واحدة أو أكثر لكل node). إذا كانت jobs الافتراضية مفقودة، فالمشكلة ليست مقتصرة على المقاييس المخصصة."
+     },
+     {
+      "what": "Azure Monitor workspace > Metrics: **Active Time Series % Utilization** و**Events Per Minute Ingested % Utilization** (والحدود المقابلة لهما)، لآخر 24 ساعة وآخر 7 أيام",
+      "how": "يعني الاستخدام عند 100% أو أعلى وجود تقييد (throttling) (راجع TSG الخاص بالحدود)."
+     },
+     {
+      "what": "حالة مراقبة cluster: cluster > Monitor settings > تفعيل Managed Prometheus وworkspace المحدد",
+      "how": "Azure portal: AKS cluster > Monitor > Monitor Settings (أو Insights > Configure monitoring)."
+     },
+     {
+      "what": "صفحة Cluster extensions التي تعرض الامتداد `azuremonitor-metrics` وحالة provisioning الخاصة به",
+      "how": "Azure portal: connected cluster > Extensions."
+     },
+     {
+      "what": "صفحة **Targets** في واجهة Prometheus الخاصة بـ pod الـ collector، وتعرض job المخصص وحالته وآخر خطأ",
+      "how": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090`، ثم افتح `http://localhost:9090/targets`."
+     }
+    ]
+   },
+   {
+    "id": "cluster_config",
+    "title": "حالة cluster وإعداداته (kubectl، مع حجب الأسرار أولًا)",
+    "intro": "هذه هي الفحوصات من جهة cluster الواردة في الفحوصات المسبقة بـ wiki ودليل استكشاف الأخطاء العام. اطلب من العميل حفظ المخرجات في ملفات نصية.",
+    "items": [
+     {
+      "what": "حالة pods وworkloads الخاصة بـ ama-metrics",
+      "how": "`kubectl get pods -n kube-system -o wide | grep ama-metrics` و`kubectl get ds,deploy -n kube-system | grep ama-metrics`. المتوقع: Running مع Ready لجميع containers."
+     },
+     {
+      "what": "ناتج `kubectl describe` لكل pod من pods ama-metrics غير الجاهزة أو التي أُعيد تشغيلها",
+      "how": "`kubectl describe pod <pod> -n kube-system` (ابحث عن OOMKilled وأسباب Pending وإخفاقات probe)."
+     },
+     {
+      "what": "سجلات collector، بما فيها container السابق إذا أُعيد تشغيله",
+      "how": "`kubectl logs <ama-metrics pod> -n kube-system -c prometheus-collector` (أضف `--previous` بعد إعادة التشغيل) و`-c addon-token-adapter` لأخطاء المصادقة."
+     },
+     {
+      "what": "settings ConfigMap (الأهداف الافتراضية وقوائم keep وminimal ingestion ووضع debug)",
+      "how": "`kubectl get configmap ama-metrics-settings-configmap -n kube-system -o yaml`، و`kubectl get configmap -n kube-system | grep ama-metrics` للقائمة الكاملة."
+     },
+     {
+      "what": "nodes وtaints ومجموعات Windows",
+      "how": "`kubectl get nodes -o wide` و`kubectl describe nodes | grep -i taint`. تتطلب مجموعات Windows وجود pods باسم `ama-metrics-win-node`."
+     },
+     {
+      "what": "إصدارات Kubernetes والـ add-on بالإضافة إلى أي تغيير حديث (ترقية، تغيير حجم، سياسة)",
+      "how": "`kubectl version` وسجل النشاط (activity log) الخاص بالـ cluster لآخر 14 يومًا."
+     }
+    ]
+   },
+   {
+    "id": "azure_config",
+    "title": "إعدادات موارد Azure (az CLI أو عرض JSON في البوابة)",
+    "intro": "إعدادات Azure التي تحدد ما يُجمع وإلى أين يُرسل. ويصلح أيضًا عرض JSON لكل مورد في البوابة.",
+    "items": [
+     {
+      "what": "ملف Managed Prometheus الخاص بالـ cluster",
+      "how": "`az aks show -g <rg> -n <cluster> --query azureMonitorProfile -o json` (تفعيل المقاييس، وقائمة السماح لـ labels في kube-state-metrics)."
+     },
+     {
+      "what": "امتداد Managed Prometheus الخاص بالـ cluster",
+      "how": "`az k8s-extension show --name azuremonitor-metrics --cluster-name <cluster> --resource-group <rg> --cluster-type connectedClusters -o json` (حالة provisioning وإعدادات التهيئة)."
+     },
+     {
+      "what": "ارتباطات DCR على cluster",
+      "how": "`az monitor data-collection rule association list --resource <cluster resource ID> -o json`."
+     },
+     {
+      "what": "DCR الخاص بـ Prometheus (الوجهات وتدفقات البيانات ومرجع DCE)",
+      "how": "`az monitor data-collection rule show --name <dcr> -g <rg> -o json`، أو Azure portal > DCR > JSON view. يجب أن تكون الوجهة هي workspace المتوقع."
+     },
+     {
+      "what": "DCE (الوصول عبر الشبكة وPrivate Link)",
+      "how": "`az monitor data-collection endpoint show --name <dce> -g <rg> -o json`."
+     },
+     {
+      "what": "وضع الشبكة: هل cluster خاص أم لا، ونوع الصادر (outbound type)، وقواعد firewall أو proxy، وAMPLS (أوضاع الوصول والموارد المضمّنة، بما فيها DCE وworkspace)",
+      "how": "Azure portal: cluster > Networking؛ workspace > Networking؛ Monitor > Private Link Scopes. اسأل هل نقاط Azure Monitor مسموح بها عبر firewall."
+     },
+     {
+      "what": "الوصول العام إلى workspace واتصالات private endpoint",
+      "how": "Azure portal: Azure Monitor workspace > Networking."
+     }
+    ]
+   },
+   {
+    "id": "custom",
+    "title": "المقاييس المخصصة: إعدادات scrape والأدلة",
+    "intro": "تتطلب المقاييس المخصصة الإعداد الدقيق ودليلًا على أن التطبيق يعرض المقياس.",
+    "items": [
+     {
+      "what": "ConfigMaps الخاصة بـ scrape المخصص",
+      "how": "`kubectl get configmap ama-metrics-prometheus-config -n kube-system -o yaml`، بالإضافة إلى `ama-metrics-prometheus-config-node` و`ama-metrics-prometheus-config-node-windows` إن وُجدتا. يجب أن يكون الإعداد تحت `data.prometheus-config`."
+     },
+     {
+      "what": "تعريفات PodMonitor وServiceMonitor (مجموعة API `azmonitoring.coreos.com`)",
+      "how": "`kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A -o yaml`. غير مدعومة على Arc-enabled Kubernetes وفق المشكلة المعروفة: تحقق قبل قضاء الوقت هنا."
+     },
+     {
+      "what": "workload الهدف: ملف YAML الخاص بـ Service/Pod مع labels وأسماء المنافذ وnamespace",
+      "how": "`kubectl get svc,pods -n <namespace> --show-labels` و`kubectl get svc <name> -n <namespace> -o yaml`. يجب أن تتطابق selectors الخاصة بـ PodMonitor/ServiceMonitor مع هذه labels."
+     },
+     {
+      "what": "دليل على أن endpoint يعرض المقياس",
+      "how": "من داخل cluster: `curl http://<pod ip>:<port>/metrics | grep <metric name>`. دوّن المسار والمخطط (http أو https) وأي مصادقة يتطلبها endpoint."
+     },
+     {
+      "what": "سجلات تحليل الإعداد واكتشاف الأهداف",
+      "how": "`kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader` و`-c targetallocator`؛ وسطر سجل collector الذي يؤكد تحميل الإعداد المخصص."
+     },
+     {
+      "what": "صفحتا `/config` و`/service-discovery` في واجهة Prometheus",
+      "how": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090` ثم `http://localhost:9090/config` و`/service-discovery`. تعمل jobs المخصصة في pod الـ replica، وjobs الخاصة بـ node في pods ama-metrics-node."
+     },
+     {
+      "what": "اسم المقياس وlabels المتوقعة واستعلام PromQL المستخدم، بالإضافة إلى أي relabeling أو keep list أو إعدادات minimal ingestion قد تُسقط السلسلة",
+      "how": "اطلب الاستعلام كما كُتب. افحص `metric_relabel_configs` في job الـ scrape وملف minimal ingestion في settings ConfigMap."
+     }
+    ]
+   }
+  ],
+  "default_metrics_check": {
+   "ask": "بما أن مشكلة العميل تخص **المقاييس المخصصة**، فتأكد من أمر واحد أولًا: **هل يتم جمع المقاييس الافتراضية (مثل `up` و`node_*` و`container_*` و`kube_*`) وأي مقاييس أخرى من هذا cluster؟** فقد تكون شكوى المقاييس المخصصة في الحقيقة مشكلة عامة هي «لا يتم جمع أي مقاييس»، وهذا يغيّر نقطة البداية.",
+   "ok": "المقاييس الافتراضية تتدفق، أي أن مسار الجمع (pods وDCR/DCE والشبكة والمصادقة) يعمل، ومن المرجح أن تنحصر المشكلة في job الـ scrape المخصص أو هدفه.",
+   "none": "إذا كانت **أي مقاييس لا تُجمع إطلاقًا** فمن المرجح ألا يكون job الـ scrape المخصص هو السبب. تم الآن تحديد نطاق هذه الحالة على أنها **غياب كامل للمقاييس الافتراضية**: عالج المسار أولًا (pods وDCR/DCE والمصادقة والشبكة والتقييد). ويأتي الإعداد المخصص في المرتبة الثانية.",
+   "partial": "تتدفق بعض المقاييس ولا تتدفق أخرى، لذا يبقى job المخصص هو المشتبه به الرئيسي، لكن لا يزال المسار بحاجة إلى فحص.",
+   "unsure": "لا يمكن استبعاد مشكلة جمع عامة بعد. **اطلب من العميل تشغيل `sum(up) by (cluster, job)` لهذا cluster** (في Grafana أو workbook أو Prometheus explorer الخاص بـ workspace). إذا كانت jobs الافتراضية (kubelet وcadvisor وnode وkube-state-metrics) مفقودة أيضًا، فهذه ليست حالة مقاييس مخصصة. أُضيف هذا الفحص إلى قائمة طلبات العميل."
+  },
+  "facts": [
+   {
+    "key": "platform",
+    "label": "المنصة",
+    "ask": "هل cluster الخاص بالعميل من نوع AKS أم Azure Arc-enabled Kubernetes",
+    "how_to_get": "اسأل العميل، أو افحص نوع المورد في حالة الدعم (Microsoft.ContainerService/managedClusters = AKS، وMicrosoft.Kubernetes/connectedClusters = Arc-enabled Kubernetes)."
+   },
+   {
+    "key": "metrics",
+    "label": "أسماء المقاييس أو jobs المتوقعة",
+    "ask": "أسماء المقاييس أو jobs المفقودة (مثل redis_up أو node_cpu_seconds_total أو اسم job)",
+    "how_to_get": "اطلب من العميل اسم مقياس واحد محدد، واللوحة أو الاستعلام أو التنبيه الذي يتوقع ظهوره فيه."
+   },
+   {
+    "key": "onset",
+    "label": "متى بدأت المشكلة وما الذي تغيّر",
+    "ask": "متى بدأت المشكلة وما الذي تغيّر قبلها مباشرة (تفعيل، ترقية، تغيير حجم، تغيير ConfigMap أو الشبكة)",
+    "how_to_get": "اطلب أول طابع زمني مفقود (UTC) والتغييرات الأخيرة. يعرض سجل تغييرات المورد في ASC (آخر 14 يومًا) تغييرات ملف cluster."
+   },
+   {
+    "key": "network",
+    "label": "وضع الشبكة",
+    "ask": "هل cluster خاص، أو يستخدم firewall/NSG/proxy، أو هل يستخدم workspace/DCE خاصية Private Link (AMPLS)",
+    "how_to_get": "AKS > Networking (cluster خاص، ونوع الصادر)، وworkspace > Networking (الوصول العام)، وارتباطات AMPLS الخاصة بـ DCE."
+   },
+   {
+    "key": "custom_cfg",
+    "label": "إعدادات scrape المخصصة",
+    "ask": "كيفية جمع المقاييس المخصصة (ConfigMap باسم ama-metrics-prometheus-config أو PodMonitor أو ServiceMonitor) والـ job أو الهدف",
+    "how_to_get": "kubectl get configmap -n kube-system | findstr ama-metrics; kubectl get podmonitors,servicemonitors -A (azmonitoring.coreos.com)."
+   }
+  ],
+  "analysis_map": [
+   {
+    "meaning": "نفدت ذاكرة collector، لذا تضيع البيانات حول كل إعادة تشغيل؛ ومن المرجح أن حجم المقاييس مرتفع جدًا بالنسبة إلى pod.",
+    "next": [
+     "شغّل فحص التقييد (الاستخدام فوق 100% يتطلب ICM لرفع الحد).",
+     "إذا لم يكن التقييد هو السبب، فاستعن بفريق AKS لمراجعة تخصيص موارد node (وفق دليل حالة pod)."
+    ]
+   },
+   {
+    "meaning": "لا تقوم containers غير الجاهزة أو التي أُعيد تشغيلها بعمليات scrape أو تصدير موثوقة. وإعادة التشغيل بعدد مساوٍ لعدد تغييرات settings ConfigMap أمر متوقع.",
+    "next": [
+     "kubectl describe pod <pod> -n kube-system للاطلاع على Last State ورمز الخروج (137 OOMKilled، 143 SIGTERM).",
+     "راجع سجلات container الذي أُعيد تشغيله باستخدام --previous."
+    ]
+   },
+   {
+    "meaning": "لا توجد pods للـ collector، أي أن add-on غير منشور (أو غير مجدول على أي node).",
+    "next": [
+     "تحقق من azureMonitorProfile.metrics.enabled على cluster وأعد تفعيل Managed Prometheus عند الحاجة.",
+     "تحقق من وجود taints أو ضغط على node أو سياسات admission تمنع النشر."
+    ]
+   },
+   {
+    "meaning": "من دون ارتباط DCR لا يملك collector وجهة workspace، فلا يُستوعَب أي شيء.",
+    "next": [
+     "تحقق من DCR باسم MSProm-<region>-<cluster> وعلامة التبويب Resources الخاصة به.",
+     "أعد الضبط بحذف DCR ثم تعطيل Managed Prometheus وإعادة تفعيله إذا كان DCR خاطئًا."
+    ]
+   },
+   {
+    "meaning": "الاستخدام عند 100% أو أعلى يعني أن workspace يُسقط البيانات؛ والاقتراب من الحد لا يترك أي هامش.",
+    "next": [
+     "إذا تجاوز 100%: أنشئ ICM باستخدام قالب TSG الخاص بالحدود (اطلب الرفع بناءً على القيمة المرصودة مضافًا إليها هامش).",
+     "قلّل حجم السلاسل عبر قوائم keep أو فترات scrape أثناء معالجة طلب رفع الحد."
+    ]
+   },
+   {
+    "meaning": "يعتمد الاستيعاب على مسار خاص يعمل. فمع تعطيل الوصول العام وعدم وجود رابط AMPLS، أو مع إعداد DNS خاص معطوب، لا يستطيع collector تسليم البيانات.",
+    "next": [
+     "تحقق من أن نطاق AMPLS يحتوي على workspace وDCE، ومن أوضاع الوصول.",
+     "حلّ اسم مضيف الاستيعاب الخاص بـ DCE من cluster؛ وابحث عن 403 InvalidAccess في mdsd.err."
+    ]
+   },
+   {
+    "meaning": "لا يستطيع collector المصادقة إلى workspace أو لا يملك إعدادًا للـ cluster.",
+    "next": [
+     "kubectl logs <pod> -c addon-token-adapter.",
+     "تأكد من وجود DCR وDCE وworkspace وارتباطها ببعضها؛ وراجع نتائج AMPLS وfirewall."
+    ]
+   },
+   {
+    "meaning": "لا يمكن الوصول إلى collector (أو إلى هدف scrape): مشكلات DNS أو firewall أو proxy أو TLS.",
+    "next": [
+     "حدّد ما إذا كان العنوان الفاشل هدف scrape أم نقطة نهاية Azure Monitor.",
+     "بالنسبة إلى نقاط Azure Monitor اتبع TSG الخاص بـ firewall وقارن نقاط النهاية المطلوبة بقواعد العميل."
+    ]
+   },
+   {
+    "meaning": "تُبلغ هذه jobs بالقيمة up=0، لذا فمقاييسها مفقودة. وتحدد الأدلة اسم job والهدف والخطأ (connection refused أو HTTP 404 وغيرها).",
+    "next": [
+     "افتح صفحة targets في واجهة Prometheus (port-forward على 9090) وأكّد الخطأ لكل هدف.",
+     "أصلح workload الذي يقف خلف الهدف: Service/endpoints والمنفذ ومسار المقاييس والمصادقة؛ ثم تأكد من أن up{job=...} = 1 في workspace."
+    ]
+   },
+   {
+    "meaning": "يتم رفض الإعداد المخصص، لذا لا تُحمَّل jobs الخاصة به أبدًا.",
+    "next": [
+     "kubectl logs <operator-targets pod> -c config-reader و -c targetallocator.",
+     "تحقق من اسم ConfigMap والمفتاح prometheus-config وملف YAML."
+    ]
+   },
+   {
+    "meaning": "ترسل الأهداف الافتراضية القائمة المنتقاة من المقاييس فقط؛ وقد يغيب مقياس افتراضي معين بحكم التصميم.",
+    "next": [
+     "قارن المقياس بقائمة minimal ingestion؛ وأضفه عبر default-targets-metrics-keep-list أو عطّل الملف (مع مراقبة الاستيعاب).",
+     "لا تتأثر مقاييس jobs المخصصة بهذا الملف."
+    ]
+   },
+   {
+    "meaning": "يُهيأ job مخصص على replica collector؛ ويجب التحقق من صحته هدفًا بهدف.",
+    "next": [
+     "نفّذ port-forward لـ pod الـ collector على المنفذ 9090 وراجع /config و/service-discovery و/targets.",
+     "تحقق من workload الهدف (Service وendpoints والمنفذ والمسار)."
+    ]
+   },
+   {
+    "meaning": "للعلم: مع إيقاف وضع debug لا يمكن فحص المقاييس التي جرى scrape لها فعليًا على المنفذ 9091.",
+    "next": [
+     "عند الحاجة فقط، فعّل وضع debug لفترة وجيزة (قد يؤثر في الأداء) وراجع 127.0.0.1:9091/metrics."
+    ]
+   },
+   {
+    "meaning": "قد تُفشل حدود طول/عدد labels job الـ scrape بالكامل.",
+    "next": [
+     "اقرأ الخطأ الدقيق في صفحة targets وقلّل حجم labels أو عددها في job المتأثر."
+    ]
+   },
+   {
+    "meaning": "ضوضاء معلوماتية تُشاهد عادةً في collectors السليمة. ولا تهم إلا إذا أظهرت السجلات نفسها أخطاء مصادقة أو تقييد أو شبكة.",
+    "next": [
+     "لا توقف التحقيق عند هذه الأسطر؛ وأعطِ الأولوية لنتائج Critical وWarning."
+    ]
+   }
+  ],
+  "wiki": {
+   "index": {
+    "why": "نقطة الدخول لكل حالة Managed Prometheus: صنّف الحالة، ثم نفّذ الفحصين المسبقين، ثم انتقل إلى TSG المناسب."
+   },
+   "landing": {
+    "why": "حدود الدعم وقوالب ICM المستخدمة في التصعيد إلى PG."
+   },
+   "tsgCollection": {
+    "why": "TSG الأساسي لفقدان المقاييس كليًا أو جزئيًا: فحص التقييد، والتحقق من البيانات في workspace، والتحقق من DCR، وحالة pods، والسجلات."
+   },
+   "tsgNode": {
+    "why": "حين يتعطل job الخاص بـ node فقط (node-exporter ومقاييس المضيف في kubelet/cAdvisor) بينما تعمل jobs الأخرى."
+   },
+   "tsgKsmLabels": {
+    "why": "فقدت مقاييس kube_*_labels / annotations الـ labels الخاصة بها: تحقق من metricLabelsAllowlist في azureMonitorProfile الخاص بالـ cluster."
+   },
+   "tsgLimits": {
+    "why": "كيفية طلب رفع حدود الاستيعاب والاستعلام والقواعد، وأي قالب ICM يُستخدم."
+   },
+   "tsgFirewall": {
+    "why": "أخطاء Connection refused / Unavailable: نقاط نهاية الـ agent محظورة بواسطة firewall أو NSG أو proxy."
+   },
+   "tsgAmpls": {
+    "why": "الخطأ 403 InvalidAccess في mdsd.err: تعذّر الوصول إلى DCE عبر Private Link أو إعداد خاطئ لوضع الوصول / نطاق AMPLS."
+   },
+   "tsgSelfManaged": {
+    "why": "خارج نطاق add-on الخاص بـ AKS: Prometheus المحلي أو المعتمد على VMs الذي يستخدم remote write."
+   },
+   "tsgResourceCentric": {
+    "why": "نقطة الدخول «view workspace metrics» في البوابة غير موجودة على blade المورد، أو أخطاء صلاحيات في سياق المورد."
+   },
+   "tsgAlerts": {
+    "why": "مشكلات تقييم القواعد؛ وهي ذات صلة عندما يكون «المقياس المفقود» ناتج قاعدة تسجيل (recording rule)."
+   },
+   "tsgQueryWorkbook": {
+    "why": "البيانات موجودة لكن لا يمكن الاستعلام عنها من workbook أو explorer أو Grafana."
+   },
+   "htPodStatus": {
+    "why": "الفحص المسبق 1: pods بحالة Running مع 2/2 containers، وأسباب إعادة التشغيل، وOOMKilled، وpods من نوع Pending أو المفقودة."
+   },
+   "htLogs": {
+    "why": "أي ملف سجل يجيب عن أي عَرَض (mdsd.err، collector-log.txt، MetricsExtensionConsoleDebugLog.log، addon-token-adapter، config-reader، targetallocator)."
+   },
+   "htQueryAmw": {
+    "why": "الفحص المسبق 2: تأكد مما يتلقاه workspace فعليًا (sum(up) by (cluster, job))."
+   },
+   "htEnableDisable": {
+    "why": "إلغاء التهيئة ثم إعادة التهيئة بشكل نظيف عندما يكون DCR أو الارتباط خاطئًا، أو للتبديل إلى workspace آخر."
+   },
+   "refArchitecture": {
+    "why": "المكونات ومسار البيانات: prometheus-collector وOTel collector وMetrics Extension وDCE وworkspace."
+   },
+   "refKubectl": {
+    "why": "مرجع سريع للأوامر."
+   },
+   "refQa": {
+    "why": "الأسئلة الشائعة من جلسة التعمق (private endpoints وAMPLS وArc)."
+   },
+   "labConfigMap": {
+    "why": "تطبيق عملي: كيف يعمل job scrape مخصص عبر ConfigMap وكيفية تحليله في ASC."
+   },
+   "labPodMonitor": {
+    "why": "تطبيق عملي: الـ scrape المخصص المعتمد على CRD، وموقع pod الـ operator-targets فيه."
+   },
+   "labWindows": {
+    "why": "جمع المقاييس من nodes من نوع Windows (ama-metrics-win-node)."
+   },
+   "labAmpls": {
+    "why": "تطبيق عملي لإعداد AMPLS؛ مفيد لإعادة إنتاج سلوك Private Link."
+   },
+   "labGeneral": {
+    "why": "مختبر تعلّم شامل للمنتج من البداية إلى النهاية."
+   }
+  },
+  "starter_project": {
+   "prerequisites": [
+    "Azure CLI (az) مسجَّل الدخول بحساب يمكنه قراءة AKS cluster وAzure Monitor workspace وموارد DCR/DCE/AMPLS",
+    "kubectl ضمن PATH (وkubelogin إذا كان cluster يستخدم مصادقة Microsoft Entra؛ إذ يثبّت الأمر az aks install-cli كليهما)",
+    "صلاحية الحصول على بيانات اعتماد مستخدم AKS، وسرد pods، وقراءة ConfigMaps وCRDs، وقراءة سجلات pods، وتنفيذ exec داخل container باسم prometheus-collector",
+    "Monitoring Reader (أو ما يعادله) على Azure Monitor workspace لقراءة مقاييس الاستيعاب"
+   ],
+   "outputs": [
+    [
+     "technical-report.html / technical-report.txt",
+     "البيئة، والنتائج المصنّفة Critical/Warning/Info، وخطوات استكشاف الأخطاء وإصلاحها، ومخططات الاستيعاب كصور، والوثائق الرسمية"
+    ],
+    [
+     "evidence-report.txt",
+     "كل الملفات المجمّعة في مستند نصي واحد (DCR/DCE/AMPLS وسجلات kubectl والبحث عن الأخطاء داخل container وConfigMaps وmonitors)"
+    ],
+    [
+     "ingestion-status.txt and ingestion-*.png",
+     "Events per minute وActive time series: الحد والاستخدام ونسبة الاستخدام والذروة والمخططات الخطية"
+    ],
+    [
+     "*-container-search.txt",
+     "بحث عن Error/warning/fail يُشغَّل داخل كل container من containers باسم prometheus-collector (kubectl exec -i ... -- /bin/bash)"
+    ],
+    [
+     "collection-issues.txt",
+     "ما تعذّر جمعه (الحالة Unknown لا تعني أنه سليم)"
+    ]
+   ]
+  }
+ },
+ "patterns": {
+  "flags": {
+   "oomkill": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ن[ً-ْـ]*ف[ً-ْـ]*(?:د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ذ[ً-ْـ]*)(?:ت[ً-ْـ]*)?\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ذ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ك[ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*م[ً-ْـ]*ت[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ذ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ك[ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ذ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ك[ً-ْـ]*ر[ً-ْـ]*[ةه][ً-ْـ]*\\s+غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s+ك[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*[يى][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ر[ً-ْـ]*م[ً-ْـ]*ز[ً-ْـ]*|ك[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?خ[ً-ْـ]*ر[ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*\\s+137|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ق[ً-ْـ]*ُت[ً-ْـ]*ل[ً-ْـ]*\\s+ب[ً-ْـ]*س[ً-ْـ]*ب[ً-ْـ]*ب[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ذ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ك[ً-ْـ]*ر[ً-ْـ]*",
+   "crashloop": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[يى][ً-ْـ]*ن[ً-ْـ]*[هة][ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ن[ً-ْـ]*[هة][ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*[هة][ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[يى][ً-ْـ]*|ت[ً-ْـ]*)ت[ً-ْـ]*ع[ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*\\s+(?:ب[ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*م[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*|م[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*|ب[ً-ْـ]*ش[ً-ْـ]*ك[ً-ْـ]*ل[ً-ْـ]*\\s+م[ً-ْـ]*ت[ً-ْـ]*ك[ً-ْـ]*ر[ً-ْـ]*ر[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ع[ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*\\s+(?:م[ً-ْـ]*ت[ً-ْـ]*ك[ً-ْـ]*ر[ً-ْـ]*ر[ً-ْـ]*|م[ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*م[ً-ْـ]*ر[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ح[ً-ْـ]*ل[ً-ْـ]*ق[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*[هة][ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*|ت[ً-ْـ]*ع[ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*)",
+   "restarts": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآ][ً-ْـ]*ع[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*ش[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|ب[ً-ْـ]*د[ً-ْـ]*ء[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآ][ً-ْـ]*ع[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ش[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[يى][ً-ْـ]*|ت[ً-ْـ]*)ع[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ش[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآ][ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*\\s+ت[ً-ْـ]*ش[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[يى][ً-ْـ]*|ت[ً-ْـ]*)ع[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*\\s+ت[ً-ْـ]*ش[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ر[ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*ت[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[يى][ً-ْـ]*|ت[ً-ْـ]*)ع[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*\\s+(?:ت[ً-ْـ]*ش[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|ب[ً-ْـ]*د[ً-ْـ]*ء[ً-ْـ]*)\\s+ن[ً-ْـ]*ف[ً-ْـ]*س[ً-ْـ]*",
+   "after_scale": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ح[ً-ْـ]*ج[ً-ْـ]*[يى][ً-ْـ]*م[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ح[ً-ْـ]*ج[ً-ْـ]*م[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ز[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ح[ً-ْـ]*ج[ً-ْـ]*م[ً-ْـ]*|ع[ً-ْـ]*د[ً-ْـ]*د[ً-ْـ]*|س[ً-ْـ]*ع[ً-ْـ]*[ةه][ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:nodes?|ع[ً-ْـ]*ق[ً-ْـ]*د[ً-ْـ]*|pods?|cluster)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*و[ً-ْـ]*س[ً-ْـ]*ع[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*و[ً-ْـ]*س[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ك[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ق[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ل[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*[يى][ً-ْـ]*",
+   "intermittent": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ت[ً-ْـ]*ق[ً-ْـ]*ط[ً-ْـ]*ع[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[يى][ً-ْـ]*|ت[ً-ْـ]*)ت[ً-ْـ]*ق[ً-ْـ]*ط[ً-ْـ]*ع[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ف[ً-ْـ]*ج[ً-ْـ]*و[ً-ْـ]*(?:[ةه][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*ق[ً-ْـ]*ط[ً-ْـ]*[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآ][ً-ْـ]*ح[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*|[يى][ً-ْـ]*)ظ[ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*\\s*(?:و[ً-ْـ]*|ث[ً-ْـ]*م[ً-ْـ]*\\s*)(?:ت[ً-ْـ]*|[يى][ً-ْـ]*)خ[ً-ْـ]*ت[ً-ْـ]*ف[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*|[يى][ً-ْـ]*)[اأإآ][ً-ْـ]*ت[ً-ْـ]*[يى][ً-ْـ]*\\s*و[ً-ْـ]*(?:ت[ً-ْـ]*|[يى][ً-ْـ]*)ذ[ً-ْـ]*[هة][ً-ْـ]*ب[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*|[يى][ً-ْـ]*)ت[ً-ْـ]*ذ[ً-ْـ]*ب[ً-ْـ]*ذ[ً-ْـ]*ب[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ت[ً-ْـ]*ذ[ً-ْـ]*ب[ً-ْـ]*ذ[ً-ْـ]*ب[ً-ْـ]*",
+   "throttle": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ح[ً-ْـ]*ص[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*س[ً-ْـ]*م[ً-ْـ]*و[ً-ْـ]*ح[ً-ْـ]*|ق[ً-ْـ]*ص[ً-ْـ]*و[ً-ْـ]*[ىي][ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ك[ً-ْـ]*و[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ج[ً-ْـ]*[اأإآٱ][ً-ْـ]*و[ً-ْـ]*ز[ً-ْـ]*(?:ت[ً-ْـ]*)?\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ح[ً-ْـ]*د[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ج[ً-ْـ]*[اأإآٱ][ً-ْـ]*و[ً-ْـ]*ز[ً-ْـ]*\\s+100|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?100\\s*(?:ب[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*م[ً-ْـ]*[ئيى][ً-ْـ]*[ةه][ً-ْـ]*|ب[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*م[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*[ةه][ً-ْـ]*|ف[ً-ْـ]*[يى][ً-ْـ]*\\s+[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*م[ً-ْـ]*[ئيى][ً-ْـ]*[ةه][ً-ْـ]*|ف[ً-ْـ]*[يى][ً-ْـ]*\\s+[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*م[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*[ةه][ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ب[ً-ْـ]*ل[ً-ْـ]*و[ً-ْـ]*غ[ً-ْـ]*|و[ً-ْـ]*ص[ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*|و[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*(?:ت[ً-ْـ]*)?|ت[ً-ْـ]*م[ً-ْـ]*\\s+[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*و[ً-ْـ]*ص[ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*)\\s+(?:[اأإآ][ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*\\s+|[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ح[ً-ْـ]*د[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ن[ً-ْـ]*س[ً-ْـ]*ب[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*خ[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*خ[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ر[ً-ْـ]*ت[ً-ْـ]*ف[ً-ْـ]*ع[ً-ْـ]*|ع[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*)",
+   "more_series": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ك[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ز[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:ف[ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:ع[ً-ْـ]*د[ً-ْـ]*د[ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?س[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?س[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*ل[ً-ْـ]*\\s+(?:ز[ً-ْـ]*م[ً-ْـ]*ن[ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*\\s+)?[اأإآ][ً-ْـ]*ك[ً-ْـ]*ث[ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ز[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*[ةه][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*ت[ً-ْـ]*ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*|ت[ً-ْـ]*ض[ً-ْـ]*خ[ً-ْـ]*م[ً-ْـ]*)\\s+(?:ف[ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*|م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ز[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ز[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*ت[ً-ْـ]*ف[ً-ْـ]*ع[ً-ْـ]*)",
+   "private_network": "(?:cluster|aks|ك[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*ر[ً-ْـ]*|ك[ً-ْـ]*ل[ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*ر[ً-ْـ]*|ع[ً-ْـ]*ن[ً-ْـ]*ق[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ص[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ن[ً-ْـ]*ق[ً-ْـ]*ط[ً-ْـ]*[ةه][ً-ْـ]*|ن[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*ط[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ن[ً-ْـ]*[هة][ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ص[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*ط[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*ت[ً-ْـ]*ب[ً-ْـ]*[اأإآٱ][ً-ْـ]*ط[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ص[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ش[ً-ْـ]*ب[ً-ْـ]*ك[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ص[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*ت[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*ض[ً-ْـ]*[يى][ً-ْـ]*|م[ً-ْـ]*ع[ً-ْـ]*ز[ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*|م[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|م[ً-ْـ]*غ[ً-ْـ]*ل[ً-ْـ]*ق[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ش[ً-ْـ]*ب[ً-ْـ]*ك[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ص[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ع[ً-ْـ]*ز[ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*ر[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|م[ً-ْـ]*ح[ً-ْـ]*ظ[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ح[ً-ْـ]*ر[ً-ْـ]*ك[ً-ْـ]*[ةه][ً-ْـ]*|م[ً-ْـ]*ر[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ر[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*ر[ً-ْـ]*[ةه][ً-ْـ]*?",
+   "ampls": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ن[ً-ْـ]*ط[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*ت[ً-ْـ]*ب[ً-ْـ]*[اأإآٱ][ً-ْـ]*ط[ً-ْـ]*|ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*ط[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ص[ً-ْـ]*|ن[ً-ْـ]*ط[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*\\s+(?:azure\\s+monitor\\s+)?private\\s*link",
+   "firewall_proxy": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ج[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ح[ً-ْـ]*م[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*|ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*[يى][ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*(?:[يى])?ر[ً-ْـ]*\\s+?و[ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ف[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s+?و[ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*ر[ً-ْـ]*و[ً-ْـ]*ك[ً-ْـ]*س[ً-ْـ]*[يى][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*م[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:و[ً-ْـ]*ك[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|proxy)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ح[ً-ْـ]*ج[ً-ْـ]*و[ً-ْـ]*ب[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ح[ً-ْـ]*ظ[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ح[ً-ْـ]*ظ[ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ح[ً-ْـ]*ج[ً-ْـ]*ب[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*س[ً-ْـ]*د[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*م[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:س[ً-ْـ]*م[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*|م[ً-ْـ]*س[ً-ْـ]*م[ً-ْـ]*و[ً-ْـ]*ح[ً-ْـ]*|ب[ً-ْـ]*[يى][ً-ْـ]*ض[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*)",
+   "https_proxy": "https?\\s*(?:ب[ً-ْـ]*ر[ً-ْـ]*و[ً-ْـ]*ك[ً-ْـ]*س[ً-ْـ]*[يى][ً-ْـ]*|و[ً-ْـ]*ك[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ب[ً-ْـ]*ر[ً-ْـ]*و[ً-ْـ]*ك[ً-ْـ]*س[ً-ْـ]*[يى][ً-ْـ]*|و[ً-ْـ]*ك[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*)\\s+?https?",
+   "conn_refused": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ر[ً-ْـ]*ف[ً-ْـ]*ض[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ر[ً-ْـ]*ف[ً-ْـ]*و[ً-ْـ]*ض[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*خ[ً-ْـ]*ط[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*|خ[ً-ْـ]*ط[ً-ْـ]*[اأإآ][ً-ْـ]*)\\s+(?:ف[ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ف[ً-ْـ]*ش[ً-ْـ]*ل[ً-ْـ]*\\s+(?:ف[ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ع[ً-ْـ]*ذ[ً-ْـ]*ر[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s+م[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*(?:[ةه][ً-ْـ]*)?|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*ت[ً-ْـ]*[هة][ً-ْـ]*(?:ت[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*[هة][ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ن[ً-ْـ]*ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*[هة][ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*[هة][ً-ْـ]*ل[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*ت[ً-ْـ]*ظ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*)",
+   "error_403": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?و[ً-ْـ]*ص[ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*م[ً-ْـ]*ن[ً-ْـ]*و[ً-ْـ]*ع[ً-ْـ]*|م[ً-ْـ]*ر[ً-ْـ]*ف[ً-ْـ]*و[ً-ْـ]*ض[ً-ْـ]*|م[ً-ْـ]*ح[ً-ْـ]*ظ[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*م[ً-ْـ]*\\s+)?ر[ً-ْـ]*ف[ً-ْـ]*ض[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?و[ً-ْـ]*ص[ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*م[ً-ْـ]*ن[ً-ْـ]*و[ً-ْـ]*ع[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s+م[ً-ْـ]*س[ً-ْـ]*م[ً-ْـ]*و[ً-ْـ]*ح[ً-ْـ]*",
+   "error_404": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ص[ً-ْـ]*ف[ً-ْـ]*ح[ً-ْـ]*[ةه][ً-ْـ]*|م[ً-ْـ]*س[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*|م[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*د[ً-ْـ]*|ن[ً-ْـ]*ق[ً-ْـ]*ط[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ن[ً-ْـ]*[هة][ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*|endpoint)\\s+غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s+م[ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*م[ً-ْـ]*\\s+(?:[يى][ً-ْـ]*ت[ً-ْـ]*م[ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ع[ً-ْـ]*ث[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*\\s+(?:ع[ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*س[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*|ص[ً-ْـ]*ف[ً-ْـ]*ح[ً-ْـ]*|م[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*د[ً-ْـ]*|ن[ً-ْـ]*ق[ً-ْـ]*ط[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*س[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ط[ً-ْـ]*[ئيى][ً-ْـ]*|غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s+ص[ً-ْـ]*ح[ً-ْـ]*[يى][ً-ْـ]*ح[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*س[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*\\s+خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ط[ً-ْـ]*[ئيى][ً-ْـ]*",
+   "auth": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s+(?:م[ً-ْـ]*ص[ً-ْـ]*ر[ً-ْـ]*ح[ً-ْـ]*|م[ً-ْـ]*خ[ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*|م[ً-ْـ]*ص[ً-ْـ]*ر[ً-ْـ]*ّح[ً-ْـ]*|م[ً-ْـ]*خ[ً-ْـ]*و[ً-ْـ]*ّل[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ف[ً-ْـ]*ش[ً-ْـ]*ل[ً-ْـ]*|[اأإآ][ً-ْـ]*خ[ً-ْـ]*ط[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*|خ[ً-ْـ]*ط[ً-ْـ]*[اأإآ][ً-ْـ]*|م[ً-ْـ]*ش[ً-ْـ]*ك[ً-ْـ]*ل[ً-ْـ]*[ةه][ً-ْـ]*|م[ً-ْـ]*ش[ً-ْـ]*[اأإآٱ][ً-ْـ]*ك[ً-ْـ]*ل[ً-ْـ]*)\\s+(?:ف[ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*ق[ً-ْـ]*|ت[ً-ْـ]*و[ً-ْـ]*ث[ً-ْـ]*[يى][ً-ْـ]*ق[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[هة][ً-ْـ]*و[ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*[ةه][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ر[ً-ْـ]*م[ً-ْـ]*ز[ً-ْـ]*|ت[ً-ْـ]*و[ً-ْـ]*ك[ً-ْـ]*ن[ً-ْـ]*|ت[ً-ْـ]*و[ً-ْـ]*ك[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*|token)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*ق[ً-ْـ]*|و[ً-ْـ]*ص[ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*|م[ً-ْـ]*م[ً-ْـ]*[يى][ً-ْـ]*ز[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ر[ً-ْـ]*م[ً-ْـ]*ز[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*م[ً-ْـ]*[يى][ً-ْـ]*ز[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*و[ً-ْـ]*ك[ً-ْـ]*ن[ً-ْـ]*|\\bmsi\\b",
+   "no_config_present": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+(?:[يى][ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*د[ً-ْـ]*|ت[ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*د[ً-ْـ]*)\\s+(?:[اأإآ][ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:[اأإآ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|ت[ً-ْـ]*ك[ً-ْـ]*و[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*|ت[ً-ْـ]*[هة][ً-ْـ]*[يى][ً-ْـ]*[ئيى][ً-ْـ]*[ةه][ً-ْـ]*|ت[ً-ْـ]*[هة][ً-ْـ]*[يى][ً-ْـ]*[ئيى][ً-ْـ]*[هة][ً-ْـ]*)\\w*\\s+(?:م[ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|م[ً-ْـ]*[هة][ً-ْـ]*[يى][ً-ْـ]*[اأإآ][ً-ْـ]*|ل[ً-ْـ]*ل[ً-ْـ]*م[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*د[ً-ْـ]*|ل[ً-ْـ]*ـ[ً-ْـ]*|ل[ً-ْـ]*)",
+   "after_change": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*\\s+(?:[اأإآ][ً-ْـ]*[يى][ً-ْـ]*\\s+|[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*ح[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*ث[ً-ْـ]*|ت[ً-ْـ]*ر[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*|ت[ً-ْـ]*ر[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[هة][ً-ْـ]*|ت[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*|ت[ً-ْـ]*ر[ً-ْـ]*ح[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|ن[ً-ْـ]*ش[ً-ْـ]*ر[ً-ْـ]*|[اأإآ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|ت[ً-ْـ]*[هة][ً-ْـ]*[يى][ً-ْـ]*[ئيى][ً-ْـ]*[ةه][ً-ْـ]*|ت[ً-ْـ]*ك[ً-ْـ]*و[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*|ت[ً-ْـ]*ف[ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|ت[ً-ْـ]*م[ً-ْـ]*ك[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ن[ً-ْـ]*ذ[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*ح[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*ث[ً-ْـ]*|ت[ً-ْـ]*ر[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*|ت[ً-ْـ]*ر[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[هة][ً-ْـ]*|ت[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*د[ً-ْـ]*[اأإآ][ً-ْـ]*(?:ت[ً-ْـ]*)?(?:\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ش[ً-ْـ]*ك[ً-ْـ]*ل[ً-ْـ]*[ةه][ً-ْـ]*|ذ[ً-ْـ]*ل[ً-ْـ]*ك[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[اأإآ][ً-ْـ]*م[ً-ْـ]*ر[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*ر[ً-ْـ]*))?\\s+ب[ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*م[ً-ْـ]*\\s+)?(?:ت[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*|ت[ً-ْـ]*ح[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*ث[ً-ْـ]*|ت[ً-ْـ]*ر[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*|ت[ً-ْـ]*ر[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[هة][ً-ْـ]*)\\w*\\s+م[ً-ْـ]*[ؤو][ً-ْـ]*خ[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*[ؤو][ً-ْـ]*خ[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+(?:ت[ً-ْـ]*م[ً-ْـ]*\\s+)?(?:ت[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*|ت[ً-ْـ]*ح[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*ث[ً-ْـ]*|ت[ً-ْـ]*ر[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*|ت[ً-ْـ]*ر[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[هة][ً-ْـ]*)",
+   "enable": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*ل[ً-ْـ]*ت[ً-ْـ]*و[ً-ْـ]*\\s+(?:ت[ً-ْـ]*م[ً-ْـ]*\\s+)?(?:ت[ً-ْـ]*ف[ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|ت[ً-ْـ]*م[ً-ْـ]*ك[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*|ف[ً-ْـ]*ع[ً-ْـ]*ل[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*م[ً-ْـ]*\\s+)?(?:ت[ً-ْـ]*ف[ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|ت[ً-ْـ]*م[ً-ْـ]*ك[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*)\\w*\\s+ح[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*ث[ً-ْـ]*[اأإآٱ][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ل[ً-ْـ]*[اأإآ][ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*|ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*|[اأإآ][ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*|[اأإآٱ][ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*)\\s+م[ً-ْـ]*ر[ً-ْـ]*[ةه][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*م[ً-ْـ]*\\s+(?:ت[ً-ْـ]*|[يى][ً-ْـ]*)ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*\\s+(?:ق[ً-ْـ]*ط[ً-ْـ]*|[اأإآ][ً-ْـ]*ب[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*|م[ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*|م[ً-ْـ]*ن[ً-ْـ]*\\s+ق[ً-ْـ]*ب[ً-ْـ]*ل[ً-ْـ]*)|(?:cluster|aks|ك[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*ر[ً-ْـ]*|ك[ً-ْـ]*ل[ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*ر[ً-ْـ]*|ع[ً-ْـ]*ن[ً-ْـ]*ق[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*)\\s+ج[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ف[ً-ْـ]*ع[ً-ْـ]*ل[ً-ْـ]*|ف[ً-ْـ]*ع[ً-ْـ]*ّل[ً-ْـ]*|ت[ً-ْـ]*ف[ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|ت[ً-ْـ]*م[ً-ْـ]*ك[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*|م[ً-ْـ]*ك[ً-ْـ]*ن[ً-ْـ]*|م[ً-ْـ]*ك[ً-ْـ]*ّن[ً-ْـ]*)\\w*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:managed\\s*prometheus|prometheus)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*[اأإآ][ً-ْـ]*[هة][ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*",
+   "workspace_switch": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*|ت[ً-ْـ]*ب[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|ت[ً-ْـ]*ح[ً-ْـ]*و[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|ت[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*|غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*|ن[ً-ْـ]*ق[ً-ْـ]*ل[ً-ْـ]*|ت[ً-ْـ]*ب[ً-ْـ]*د[ً-ْـ]*ل[ً-ْـ]*)\\w*\\s+(?:(?:[اأإآ][ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*)\\s+)?(?:(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?\\s*(?:azure\\s*monitor\\s*)?workspace|م[ً-ْـ]*س[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*)|(?:workspace|م[ً-ْـ]*س[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ج[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|م[ً-ْـ]*خ[ً-ْـ]*ت[ً-ْـ]*ل[ً-ْـ]*ف[ً-ْـ]*)",
+   "config_change": "settings[- ]configmap|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*ع[ً-ْـ]*ط[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|[اأإآ][ً-ْـ]*[يى][ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*|[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*|[اأإآ][ً-ْـ]*و[ً-ْـ]*ق[ً-ْـ]*ف[ً-ْـ]*|[اأإآٱ][ً-ْـ]*و[ً-ْـ]*ق[ً-ْـ]*ف[ً-ْـ]*|ع[ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*)\\w*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*[هة][ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*|[اأإآٱ][ً-ْـ]*[هة][ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*|[هة][ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*|nodeexporter|node)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*م[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*ب[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*ت[ً-ْـ]*ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*ظ[ً-ْـ]*|keep)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*[هة][ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*|[اأإآٱ][ً-ْـ]*[هة][ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*|[هة][ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*ت[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*ض[ً-ْـ]*[يى][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|ت[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*)\\w*\\s+(?:ع[ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*\\s+|ف[ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?configmap",
+   "minimal": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ح[ً-ْـ]*د[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[اأإآ][ً-ْـ]*د[ً-ْـ]*ن[ً-ْـ]*[ىي][ً-ْـ]*\\s+(?:م[ً-ْـ]*ن[ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ح[ً-ْـ]*د[ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*د[ً-ْـ]*ن[ً-ْـ]*[ىي][ً-ْـ]*|م[ً-ْـ]*ص[ً-ْـ]*غ[ً-ْـ]*ر[ً-ْـ]*|[اأإآٱ][ً-ْـ]*د[ً-ْـ]*ن[ً-ْـ]*[ىي][ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*م[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*ب[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*ت[ً-ْـ]*ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*ظ[ً-ْـ]*|keep)",
+   "node_job": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*|job|jobs|و[ً-ْـ]*ظ[ً-ْـ]*[يى][ً-ْـ]*ف[ً-ْـ]*[ةه][ً-ْـ]*|م[ً-ْـ]*[هة][ً-ْـ]*م[ً-ْـ]*[ةه][ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:node|nodes|ع[ً-ْـ]*ق[ً-ْـ]*د[ً-ْـ]*[ةه][ً-ْـ]*|ع[ً-ْـ]*ق[ً-ْـ]*د[ً-ْـ]*)|node_(?:cpu|memory)\\w*[^.\\n]{0,50}(?:م[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|غ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*ب[ً-ْـ]*|[اأإآٱ][ً-ْـ]*خ[ً-ْـ]*ت[ً-ْـ]*ف[ً-ْـ]*|ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*غ[ً-ْـ]*|ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+(?:ت[ً-ْـ]*|[يى][ً-ْـ]*)ظ[ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*|غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s+(?:م[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*|م[ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|م[ً-ْـ]*ج[ً-ْـ]*م[ً-ْـ]*ع[ً-ْـ]*|ظ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*)|ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+ت[ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*د[ً-ْـ]*\\s+ب[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*)",
+   "labels_missing": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:labels?|ت[ً-ْـ]*س[ً-ْـ]*م[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|و[ً-ْـ]*س[ً-ْـ]*و[ً-ْـ]*م[ً-ْـ]*|م[ً-ْـ]*ل[ً-ْـ]*ص[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|غ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*ب[ً-ْـ]*|[اأإآٱ][ً-ْـ]*خ[ً-ْـ]*ت[ً-ْـ]*ف[ً-ْـ]*|ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*ص[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ف[ً-ْـ]*ق[ً-ْـ]*د[ً-ْـ]*|ف[ً-ْـ]*ق[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*|غ[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*|[اأإآٱ][ً-ْـ]*خ[ً-ْـ]*ت[ً-ْـ]*ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*|ن[ً-ْـ]*ق[ً-ْـ]*ص[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:labels?|ت[ً-ْـ]*س[ً-ْـ]*م[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|و[ً-ْـ]*س[ً-ْـ]*و[ً-ْـ]*م[ً-ْـ]*|م[ً-ْـ]*ل[ً-ْـ]*ص[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*)|annotations?|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ع[ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*\\s+ت[ً-ْـ]*و[ً-ْـ]*ض[ً-ْـ]*[يى][ً-ْـ]*ح[ً-ْـ]*[يى][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*م[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?س[ً-ْـ]*م[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*\\s+(?:ل[ً-ْـ]*)?(?:ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:labels?|ت[ً-ْـ]*س[ً-ْـ]*م[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|و[ً-ْـ]*س[ً-ْـ]*و[ً-ْـ]*م[ً-ْـ]*)",
+   "metric_specific": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ح[ً-ْـ]*د[ً-ْـ]*د[ً-ْـ]*|م[ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*|و[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*د[ً-ْـ]*|ب[ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*[هة][ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*\\s+و[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*د[ً-ْـ]*\\s+ف[ً-ْـ]*ق[ً-ْـ]*ط[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[هة][ً-ْـ]*ذ[ً-ْـ]*[اأإآٱ][ً-ْـ]*|ذ[ً-ْـ]*ل[ً-ْـ]*ك[ً-ْـ]*|[هة][ً-ْـ]*ذ[ً-ْـ]*[هة][ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*\\s+ب[ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*[هة][ً-ْـ]*",
+   "custom_cfg": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*خ[ً-ْـ]*ص[ً-ْـ]*ص[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*ط[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ق[ً-ْـ]*|ت[ً-ْـ]*ط[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*(?:ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*|\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ص[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ط[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ق[ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|ت[ً-ْـ]*ك[ً-ْـ]*و[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*|ت[ً-ْـ]*[هة][ً-ْـ]*[يى][ً-ْـ]*[ئيى][ً-ْـ]*[ةه][ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:scrape|س[ً-ْـ]*ح[ً-ْـ]*ب[ً-ْـ]*|ج[ً-ْـ]*م[ً-ْـ]*ع[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:exporter|[اأإآٱ][ً-ْـ]*ك[ً-ْـ]*س[ً-ْـ]*ب[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*ت[ً-ْـ]*ر[ً-ْـ]*|[اأإآ][ً-ْـ]*ك[ً-ْـ]*س[ً-ْـ]*ب[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*ت[ً-ْـ]*ر[ً-ْـ]*)|configmap\\s+(?:scrape|job)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ك[ً-ْـ]*و[ً-ْـ]*ن[ً-ْـ]*ف[ً-ْـ]*(?:[يى][ً-ْـ]*ج[ً-ْـ]*|ج[ً-ْـ]*)\\s*م[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*",
+   "podmonitor": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*\\s*م[ً-ْـ]*و[ً-ْـ]*ن[ً-ْـ]*[يى][ً-ْـ]*ت[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*ب[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:pod|pods|ب[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*)",
+   "servicemonitor": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?س[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*ف[ً-ْـ]*س[ً-ْـ]*\\s*م[ً-ْـ]*و[ً-ْـ]*ن[ً-ْـ]*[يى][ً-ْـ]*ت[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*ب[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:service|خ[ً-ْـ]*د[ً-ْـ]*م[ً-ْـ]*[ةه][ً-ْـ]*)",
+   "config_error": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s+ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ح[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:خ[ً-ْـ]*ط[ً-ْـ]*[اأإآ][ً-ْـ]*|[اأإآ][ً-ْـ]*خ[ً-ْـ]*ط[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*|ف[ً-ْـ]*ش[ً-ْـ]*ل[ً-ْـ]*)\\s+(?:ف[ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*ح[ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|ص[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*غ[ً-ْـ]*[ةه][ً-ْـ]*|ق[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|ت[ً-ْـ]*ك[ً-ْـ]*و[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*))|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:خ[ً-ْـ]*ط[ً-ْـ]*[اأإآ][ً-ْـ]*|[اأإآ][ً-ْـ]*خ[ً-ْـ]*ط[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*)\\s+(?:ف[ً-ْـ]*[يى][ً-ْـ]*\\s+)?yaml|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?yaml\\s+(?:غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s+)?(?:ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ح[ً-ْـ]*|خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ط[ً-ْـ]*[ئيى][ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:خ[ً-ْـ]*ط[ً-ْـ]*[اأإآ][ً-ْـ]*|[اأإآ][ً-ْـ]*خ[ً-ْـ]*ط[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*)\\s+(?:ف[ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|ت[ً-ْـ]*ك[ً-ْـ]*و[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ن[ً-ْـ]*س[ً-ْـ]*[يى][ً-ْـ]*ق[ً-ْـ]*\\s+غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s+(?:ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ح[ً-ْـ]*|ص[ً-ْـ]*ح[ً-ْـ]*[يى][ً-ْـ]*ح[ً-ْـ]*)",
+   "basic_auth": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*ق[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*س[ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*[يى][ً-ْـ]*|[اأإآٱ][ً-ْـ]*س[ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*[يى][ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*ق[ً-ْـ]*[ةه][ً-ْـ]*\\s+basic|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ر[ً-ْـ]*م[ً-ْـ]*ز[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ح[ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|bearer)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*ر[ً-ْـ]*و[ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*[ةه][ً-ْـ]*|ر[ً-ْـ]*[اأإآ][ً-ْـ]*س[ً-ْـ]*|ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:authorization|ت[ً-ْـ]*ف[ً-ْـ]*و[ً-ْـ]*[يى][ً-ْـ]*ض[ً-ْـ]*|م[ً-ْـ]*ص[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*ق[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*س[ً-ْـ]*م[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*خ[ً-ْـ]*د[ً-ْـ]*م[ً-ْـ]*|username)\\s+(?:و[ً-ْـ]*)?(?:ك[ً-ْـ]*ل[ً-ْـ]*م[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ر[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*|س[ً-ْـ]*ر[ً-ْـ]*)|password)",
+   "scrape_failed": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[هة][ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*|target)\\s+(?:(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?\\w+\\s+)?(?:م[ً-ْـ]*ت[ً-ْـ]*و[ً-ْـ]*ق[ً-ْـ]*ف[ً-ْـ]*|م[ً-ْـ]*ع[ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*|down|ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+[يى][ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s+م[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ف[ً-ْـ]*ش[ً-ْـ]*ل[ً-ْـ]*|[اأإآ][ً-ْـ]*خ[ً-ْـ]*ط[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*|خ[ً-ْـ]*ط[ً-ْـ]*[اأإآ][ً-ْـ]*|ت[ً-ْـ]*ع[ً-ْـ]*ذ[ً-ْـ]*ر[ً-ْـ]*)\\s+(?:ف[ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:scrape|س[ً-ْـ]*ح[ً-ْـ]*ب[ً-ْـ]*|ج[ً-ْـ]*م[ً-ْـ]*ع[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+[يى][ً-ْـ]*م[ً-ْـ]*ك[ً-ْـ]*ن[ً-ْـ]*\\s+(?:ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*\\s+)?scrape",
+   "arc": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآ][ً-ْـ]*ر[ً-ْـ]*ك[ً-ْـ]*(?![\\u0621-\\u064A])|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*ك[ً-ْـ]*(?![\\u0621-\\u064A])|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآ][ً-ْـ]*ر[ً-ْـ]*ك[ً-ْـ]*(?![\\u0621-\\u064A])",
+   "windows": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?و[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*د[ً-ْـ]*و[ً-ْـ]*ز[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?و[ً-ْـ]*ن[ً-ْـ]*د[ً-ْـ]*و[ً-ْـ]*ز[ً-ْـ]*",
+   "grafana_only": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*\\s+(?:م[ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*[ةه][ً-ْـ]*|ظ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*[ةه][ً-ْـ]*|م[ً-ْـ]*ر[ً-ْـ]*[ئيى][ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*|م[ً-ْـ]*ت[ً-ْـ]*و[ً-ْـ]*ف[ً-ْـ]*ر[ً-ْـ]*[ةه][ً-ْـ]*|م[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*[ةه][ً-ْـ]*)\\s+(?:ف[ً-ْـ]*[يى][ً-ْـ]*|ع[ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*|د[ً-ْـ]*[اأإآٱ][ً-ْـ]*خ[ً-ْـ]*ل[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:portal|ب[ً-ْـ]*و[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*[ةه][ً-ْـ]*|workspace|م[ً-ْـ]*س[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|asc|azure\\s+monitor)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*ر[ً-ْـ]*[ىي][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*[يى][ً-ْـ]*|ن[ً-ْـ]*ر[ً-ْـ]*[ىي][ً-ْـ]*|[يى][ً-ْـ]*م[ً-ْـ]*ك[ً-ْـ]*ن[ً-ْـ]*(?:ن[ً-ْـ]*[يى][ً-ْـ]*)?\\s+ر[ً-ْـ]*[ؤو][ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*|[يى][ً-ْـ]*م[ً-ْـ]*ك[ً-ْـ]*ن[ً-ْـ]*(?:ن[ً-ْـ]*[يى][ً-ْـ]*)?\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*ع[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*|ن[ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*ط[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*\\s+ر[ً-ْـ]*[ؤو][ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*|ت[ً-ْـ]*ظ[ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*|[يى][ً-ْـ]*ظ[ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*|ظ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*\\w*|م[ً-ْـ]*ر[ً-ْـ]*[ئيى][ً-ْـ]*[يى][ً-ْـ]*\\w*|ت[ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|[يى][ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*)\\s+.{0,40}(?:ف[ً-ْـ]*[يى][ً-ْـ]*|م[ً-ْـ]*ن[ً-ْـ]*|ع[ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:portal|ب[ً-ْـ]*و[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*[ةه][ً-ْـ]*|workspace|م[ً-ْـ]*س[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|asc)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ف[ً-ْـ]*ق[ً-ْـ]*ط[ً-ْـ]*\\s+(?:ف[ً-ْـ]*[يى][ً-ْـ]*\\s+)?grafana|(?:ف[ً-ْـ]*[يى][ً-ْـ]*\\s+)?grafana\\s+ف[ً-ْـ]*ق[ً-ْـ]*ط[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*ظ[ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*|[يى][ً-ْـ]*ظ[ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*|ت[ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|[يى][ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*)\\s+(?:ف[ً-ْـ]*ق[ً-ْـ]*ط[ً-ْـ]*\\s+)?ف[ً-ْـ]*[يى][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:portal|ب[ً-ْـ]*و[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*[ةه][ً-ْـ]*|workspace|asc)",
+   "ad_block": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*ع[ً-ْـ]*|ح[ً-ْـ]*[اأإآٱ][ً-ْـ]*ج[ً-ْـ]*ب[ً-ْـ]*|ح[ً-ْـ]*ظ[ً-ْـ]*ر[ً-ْـ]*|[اأإآ][ً-ْـ]*ض[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*[ةه][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ض[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*[ةه][ً-ْـ]*|[اأإآٱ][ً-ْـ]*م[ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآ][ً-ْـ]*ض[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*)\\s*(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*ع[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآ][ً-ْـ]*ض[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*(?:ت)?\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ت[ً-ْـ]*ص[ً-ْـ]*ف[ً-ْـ]*ح[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*م[ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*(?:ت)?\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ت[ً-ْـ]*ص[ً-ْـ]*ف[ً-ْـ]*ح[ً-ْـ]*|ads?\\s*block",
+   "case": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ح[ً-ْـ]*س[ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*\\w*\\s+(?:ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ح[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[ةه][ً-ْـ]*|[اأإآ][ً-ْـ]*ح[ً-ْـ]*ر[ً-ْـ]*ف[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*ر[ً-ْـ]*ف[ً-ْـ]*|ح[ً-ْـ]*ر[ً-ْـ]*و[ً-ْـ]*ف[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*ح[ً-ْـ]*ر[ً-ْـ]*ف[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*ر[ً-ْـ]*ف[ً-ْـ]*|ح[ً-ْـ]*ر[ً-ْـ]*و[ً-ْـ]*ف[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ك[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*[ةه][ً-ْـ]*|ص[ً-ْـ]*غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*[ةه][ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ح[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*ح[ً-ْـ]*ر[ً-ْـ]*ف[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*ر[ً-ْـ]*ف[ً-ْـ]*|ح[ً-ْـ]*ر[ً-ْـ]*و[ً-ْـ]*ف[ً-ْـ]*)"
+  },
+  "scenario_hints": {
+   "all_default": [
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*|ل[ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*|ب[ً-ْـ]*د[ً-ْـ]*و[ً-ْـ]*ن[ً-ْـ]*)\\s+(?:ت[ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*د[ً-ْـ]*|[يى][ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*د[ً-ْـ]*|ت[ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*َد[ً-ْـ]*)?\\s*(?:[اأإآ][ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:ب[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*|غ[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*|ع[ً-ْـ]*د[ً-ْـ]*م[ً-ْـ]*\\s+و[ً-ْـ]*ج[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*)\\s+(?:[اأإآ][ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ب[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*)",
+     3
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+ش[ً-ْـ]*(?:[يى][ً-ْـ]*ء[ً-ْـ]*|[ئيى][ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+(?:[يى][ً-ْـ]*|ت[ً-ْـ]*)ظ[ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*\\s+(?:[اأإآ][ً-ْـ]*[يى][ً-ْـ]*\\s+)?ش[ً-ْـ]*(?:[يى][ً-ْـ]*ء[ً-ْـ]*|[ئيى][ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+[يى][ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*د[ً-ْـ]*\\s+ش[ً-ْـ]*(?:[يى][ً-ْـ]*ء[ً-ْـ]*|[ئيى][ً-ْـ]*)",
+     2
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*غ[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ٍ|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*",
+     2
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ج[ً-ْـ]*م[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*|ك[ً-ْـ]*ل[ً-ْـ]*|ك[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*[ةه][ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*|jobs|ب[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|و[ً-ْـ]*ظ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*ف[ً-ْـ]*|م[ً-ْـ]*[هة][ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*)",
+     3
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*و[ً-ْـ]*ق[ً-ْـ]*ف[ً-ْـ]*\\w*\\s+(?:ع[ً-ْـ]*ن[ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|ج[ً-ْـ]*م[ً-ْـ]*ع[ً-ْـ]*|[اأإآ][ً-ْـ]*ر[ً-ْـ]*س[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*س[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*|[اأإآٱ][ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*و[ً-ْـ]*ق[ً-ْـ]*ف[ً-ْـ]*\\w*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*|ب[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*)\\s+ع[ً-ْـ]*ن[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*م[ً-ْـ]*\\s+(?:ت[ً-ْـ]*|[يى][ً-ْـ]*)ع[ً-ْـ]*د[ً-ْـ]*\\s+(?:ت[ً-ْـ]*|[يى][ً-ْـ]*)(?:ص[ً-ْـ]*ل[ً-ْـ]*|ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|ج[ً-ْـ]*م[ً-ْـ]*ع[ً-ْـ]*)",
+     3
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ف[ً-ْـ]*ع[ً-ْـ]*ل[ً-ْـ]*|ف[ً-ْـ]*ع[ً-ْـ]*ّل[ً-ْـ]*|ت[ً-ْـ]*ف[ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|ت[ً-ْـ]*م[ً-ْـ]*ك[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*|م[ً-ْـ]*ك[ً-ْـ]*ن[ً-ْـ]*|م[ً-ْـ]*ك[ً-ْـ]*ّن[ً-ْـ]*)\\w*\\s+.{0,40}(?:ل[ً-ْـ]*ك[ً-ْـ]*ن[ً-ْـ]*|و[ً-ْـ]*ل[ً-ْـ]*ك[ً-ْـ]*ن[ً-ْـ]*|ل[ً-ْـ]*ك[ً-ْـ]*ن[ً-ْـ]*[هة][ً-ْـ]*|ل[ً-ْـ]*ك[ً-ْـ]*ن[ً-ْـ]*[هة][ً-ْـ]*[اأإآٱ][ً-ْـ]*|[اأإآ][ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+[اأإآ][ً-ْـ]*ن[ً-ْـ]*|غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s+[اأإآ][ً-ْـ]*ن[ً-ْـ]*)\\s+(?:ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*|ل[ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*|ب[ً-ْـ]*د[ً-ْـ]*و[ً-ْـ]*ن[ً-ْـ]*|ل[ً-ْـ]*م[ً-ْـ]*)",
+     3
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ك[ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ك[ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ك[ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ً|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*م[ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*[اأإآٱ][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*م[ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*ً[اأإآٱ][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ع[ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآ][ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*ش[ً-ْـ]*ك[ً-ْـ]*ل[ً-ْـ]*\\s+ك[ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ج[ً-ْـ]*م[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*|ك[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*[ةه][ً-ْـ]*)",
+     1.5
+    ],
+    [
+     "(?:workspace|م[ً-ْـ]*س[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*)\\s+(?:[هة][ً-ْـ]*[يى][ً-ْـ]*\\s+|[هة][ً-ْـ]*و[ً-ْـ]*\\s+)?(?:ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*غ[ً-ْـ]*|خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*)",
+     3
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*|ل[ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*|ب[ً-ْـ]*د[ً-ْـ]*و[ً-ْـ]*ن[ً-ْـ]*)\\s+(?:ت[ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*د[ً-ْـ]*|[يى][ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*د[ً-ْـ]*|ت[ً-ْـ]*ظ[ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*|[يى][ً-ْـ]*ظ[ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*|ت[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*)?\\s*(?:[اأإآ][ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:ب[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*)\\s+(?:ف[ً-ْـ]*[يى][ً-ْـ]*|م[ً-ْـ]*ن[ً-ْـ]*|ع[ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*|د[ً-ْـ]*[اأإآٱ][ً-ْـ]*خ[ً-ْـ]*ل[ً-ْـ]*|[اأإآ][ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*)",
+     2
+    ]
+   ],
+   "partial_default": [
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*ع[ً-ْـ]*ض[ً-ْـ]*",
+     2
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ف[ً-ْـ]*ق[ً-ْـ]*ط[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ف[ً-ْـ]*ح[ً-ْـ]*س[ً-ْـ]*ب[ً-ْـ]*",
+     1.5
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ج[ً-ْـ]*ز[ً-ْـ]*[ئيى][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*ص[ً-ْـ]*",
+     3
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:job|jobs|و[ً-ْـ]*ظ[ً-ْـ]*[يى][ً-ْـ]*ف[ً-ْـ]*[ةه][ً-ْـ]*|م[ً-ْـ]*[هة][ً-ْـ]*م[ً-ْـ]*[ةه][ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?و[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*د[ً-ْـ]*[ةه][ً-ْـ]*?|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*ع[ً-ْـ]*ض[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:jobs|job|م[ً-ْـ]*[هة][ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*|و[ً-ْـ]*ظ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*ف[ً-ْـ]*)",
+     3
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:labels?|ت[ً-ْـ]*س[ً-ْـ]*م[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|و[ً-ْـ]*س[ً-ْـ]*و[ً-ْـ]*م[ً-ْـ]*|م[ً-ْـ]*ل[ً-ْـ]*ص[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|غ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*ب[ً-ْـ]*|[اأإآٱ][ً-ْـ]*خ[ً-ْـ]*ت[ً-ْـ]*ف[ً-ْـ]*|ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*ص[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ف[ً-ْـ]*ق[ً-ْـ]*د[ً-ْـ]*|ف[ً-ْـ]*ق[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*|غ[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*|[اأإآٱ][ً-ْـ]*خ[ً-ْـ]*ت[ً-ْـ]*ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:labels?|ت[ً-ْـ]*س[ً-ْـ]*م[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|و[ً-ْـ]*س[ً-ْـ]*و[ً-ْـ]*م[ً-ْـ]*)",
+     3
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ت[ً-ْـ]*ق[ً-ْـ]*ط[ً-ْـ]*ع[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ف[ً-ْـ]*ج[ً-ْـ]*و[ً-ْـ]*(?:[ةه][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*|[يى][ً-ْـ]*)ظ[ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*\\s*(?:و[ً-ْـ]*|ث[ً-ْـ]*م[ً-ْـ]*\\s*)(?:ت[ً-ْـ]*|[يى][ً-ْـ]*)خ[ً-ْـ]*ت[ً-ْـ]*ف[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*ق[ً-ْـ]*ط[ً-ْـ]*[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*",
+     3
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*|job|jobs|و[ً-ْـ]*ظ[ً-ْـ]*[يى][ً-ْـ]*ف[ً-ْـ]*[ةه][ً-ْـ]*|م[ً-ْـ]*[هة][ً-ْـ]*م[ً-ْـ]*[ةه][ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:node|nodes|ع[ً-ْـ]*ق[ً-ْـ]*د[ً-ْـ]*[ةه][ً-ْـ]*|ع[ً-ْـ]*ق[ً-ْـ]*د[ً-ْـ]*)",
+     3
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ك[ً-ْـ]*[يى][ً-ْـ]*و[ً-ْـ]*ب[ً-ْـ]*\\s+?س[ً-ْـ]*ت[ً-ْـ]*[يى][ً-ْـ]*ت[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ك[ً-ْـ]*و[ً-ْـ]*ب[ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*ت[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ك[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*ز[ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?س[ً-ْـ]*[يى][ً-ْـ]*\\s+?[اأإآٱ][ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*ز[ً-ْـ]*ر[ً-ْـ]*",
+     1.5
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*ت[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*ض[ً-ْـ]*[يى][ً-ْـ]*\\s+)?(?:م[ً-ْـ]*ح[ً-ْـ]*د[ً-ْـ]*د[ً-ْـ]*|م[ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*ت[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*ض[ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*\\s+)?(?:م[ً-ْـ]*ح[ً-ْـ]*د[ً-ْـ]*د[ً-ْـ]*[ةه][ً-ْـ]*|م[ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*[ةه][ً-ْـ]*)",
+     2
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?و[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*د[ً-ْـ]*و[ً-ْـ]*ز[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?و[ً-ْـ]*ن[ً-ْـ]*د[ً-ْـ]*و[ً-ْـ]*ز[ً-ْـ]*",
+     1
+    ]
+   ],
+   "custom": [
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*خ[ً-ْـ]*ص[ً-ْـ]*ص[ً-ْـ]*",
+     4
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*\\s*م[ً-ْـ]*و[ً-ْـ]*ن[ً-ْـ]*[يى][ً-ْـ]*ت[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?س[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*ف[ً-ْـ]*س[ً-ْـ]*\\s*م[ً-ْـ]*و[ً-ْـ]*ن[ً-ْـ]*[يى][ً-ْـ]*ت[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*ب[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:pod|service|خ[ً-ْـ]*د[ً-ْـ]*م[ً-ْـ]*[ةه][ً-ْـ]*|ب[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*)",
+     4
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ك[ً-ْـ]*و[ً-ْـ]*ن[ً-ْـ]*ف[ً-ْـ]*(?:[يى][ً-ْـ]*ج[ً-ْـ]*|ج[ً-ْـ]*)\\s*م[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?خ[ً-ْـ]*ر[ً-ْـ]*[يى][ً-ْـ]*ط[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*ك[ً-ْـ]*و[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*|[اأإآ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|ت[ً-ْـ]*[هة][ً-ْـ]*[يى][ً-ْـ]*[ئيى][ً-ْـ]*[ةه][ً-ْـ]*)",
+     2
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|ت[ً-ْـ]*ك[ً-ْـ]*و[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*|ت[ً-ْـ]*[هة][ً-ْـ]*[يى][ً-ْـ]*[ئيى][ً-ْـ]*[ةه][ً-ْـ]*|و[ً-ْـ]*ظ[ً-ْـ]*[يى][ً-ْـ]*ف[ً-ْـ]*[ةه][ً-ْـ]*|م[ً-ْـ]*[هة][ً-ْـ]*م[ً-ْـ]*[ةه][ً-ْـ]*|job|jobs)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:scrape|س[ً-ْـ]*ح[ً-ْـ]*ب[ً-ْـ]*)|scrape\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*خ[ً-ْـ]*ص[ً-ْـ]*ص[ً-ْـ]*|[اأإآ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|و[ً-ْـ]*ظ[ً-ْـ]*[يى][ً-ْـ]*ف[ً-ْـ]*)",
+     2.5
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ط[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ق[ً-ْـ]*(?:[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*)?\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ع[ً-ْـ]*م[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ص[ً-ْـ]*|م[ً-ْـ]*خ[ً-ْـ]*ص[ً-ْـ]*ص[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ع[ً-ْـ]*م[ً-ْـ]*[يى][ً-ْـ]*ل[ً-ْـ]*|ت[ً-ْـ]*ط[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ق[ً-ْـ]*)(?:\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:خ[ً-ْـ]*[اأإآٱ][ً-ْـ]*ص[ً-ْـ]*[ةه][ً-ْـ]*|م[ً-ْـ]*خ[ً-ْـ]*ص[ً-ْـ]*ص[ً-ْـ]*[ةه][ً-ْـ]*))?|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ط[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ق[ً-ْـ]*(?:[هة][ً-ْـ]*|[هة][ً-ْـ]*[اأإآٱ][ً-ْـ]*|[هة][ً-ْـ]*م[ً-ْـ]*|ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*(?:[هة][ً-ْـ]*|[هة][ً-ْـ]*[اأإآٱ][ً-ْـ]*|[هة][ً-ْـ]*م[ً-ْـ]*|ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*)",
+     3
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*ط[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ق[ً-ْـ]*|ت[ً-ْـ]*ط[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ك[ً-ْـ]*س[ً-ْـ]*ب[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*ت[ً-ْـ]*ر[ً-ْـ]*|[اأإآ][ً-ْـ]*ك[ً-ْـ]*س[ً-ْـ]*ب[ً-ْـ]*و[ً-ْـ]*ر[ً-ْـ]*ت[ً-ْـ]*ر[ً-ْـ]*)",
+     3
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ر[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*ش[ً-ْـ]*[يى][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*ج[ً-ْـ]*ن[ً-ْـ]*ك[ً-ْـ]*س[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ك[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*ك[ً-ْـ]*[اأإآٱ][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*و[ً-ْـ]*ن[ً-ْـ]*غ[ً-ْـ]*و[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*و[ً-ْـ]*ن[ً-ْـ]*ج[ً-ْـ]*و[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*و[ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*ج[ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*و[ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*غ[ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*\\s*[اأإآٱ][ً-ْـ]*س[ً-ْـ]*\\s*ك[ً-ْـ]*[يى][ً-ْـ]*و[ً-ْـ]*",
+     2
+    ],
+    [
+     "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[هة][ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*|target)\\s+(?:(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?\\w+\\s+)?(?:م[ً-ْـ]*ت[ً-ْـ]*و[ً-ْـ]*ق[ً-ْـ]*ف[ً-ْـ]*|down|م[ً-ْـ]*ع[ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*|ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+[يى][ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*)",
+     1.5
+    ]
+   ]
+  },
+  "negation": "(?<![\\u0621-\\u064A])و?(?:لا|لم|لن|ليس|ليست|ليسوا|بدون|بلا|دون|غير|عدم|لايوجد|مافي)(?![\\u0621-\\u064A])",
+  "conjunction": "،|؛|(?<![\\u0621-\\u064A])(?:و?لكن|و?لكنه|و?لكنها|و?لكنّ|بينما|أما|اما|غير أن|إلا أن|ومع ذلك|رغم أن|مع أن|بيد أن|حيث إن)(?![\\u0621-\\u064A])|(?<![\\u0621-\\u064A])و(?![\\u0621-\\u064A])|(?<![\\u0621-\\u064A])و(?=ال)",
+  "yes": "ن[ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*|[اأإآ][ً-ْـ]*ج[ً-ْـ]*ل[ً-ْـ]*|ب[ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*|ص[ً-ْـ]*ح[ً-ْـ]*[يى][ً-ْـ]*ح[ً-ْـ]*|ت[ً-ْـ]*م[ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*|م[ً-ْـ]*و[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|ح[ً-ْـ]*س[ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*|ح[ً-ْـ]*س[ً-ْـ]*ن[ً-ْـ]*ً[اأإآٱ][ً-ْـ]*|ح[ً-ْـ]*س[ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ً|ط[ً-ْـ]*[يى][ً-ْـ]*ب[ً-ْـ]*|[اأإآ][ً-ْـ]*ك[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|ب[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ض[ً-ْـ]*ب[ً-ْـ]*ط[ً-ْـ]*|ب[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ت[ً-ْـ]*[اأإآ][ً-ْـ]*ك[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|م[ً-ْـ]*[ؤو][ً-ْـ]*ك[ً-ْـ]*د[ً-ْـ]*|[اأإآ][ً-ْـ]*و[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|[اأإآ][ً-ْـ]*[يى][ً-ْـ]*و[ً-ْـ]*[هة][ً-ْـ]*|[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*و[ً-ْـ]*[هة][ً-ْـ]*|م[ً-ْـ]*ت[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|[هة][ً-ْـ]*ذ[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+ص[ً-ْـ]*ح[ً-ْـ]*[يى][ً-ْـ]*ح[ً-ْـ]*|ذ[ً-ْـ]*ل[ً-ْـ]*ك[ً-ْـ]*\\s+ص[ً-ْـ]*ح[ً-ْـ]*[يى][ً-ْـ]*ح[ً-ْـ]*|[هة][ً-ْـ]*ذ[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+[هة][ً-ْـ]*و[ً-ْـ]*|ب[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ف[ً-ْـ]*ع[ً-ْـ]*ل[ً-ْـ]*|د[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*ق[ً-ْـ]*|[اأإآ][ً-ْـ]*[ؤو][ً-ْـ]*ك[ً-ْـ]*د[ً-ْـ]*|[اأإآ][ً-ْـ]*ك[ً-ْـ]*د[ً-ْـ]*",
+  "no": "ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*|ك[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*|ل[ً-ْـ]*[اأإآ][ً-ْـ]*|ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+ش[ً-ْـ]*ك[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*|ل[ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*\\s+ك[ً-ْـ]*ذ[ً-ْـ]*ل[ً-ْـ]*ك[ً-ْـ]*|ل[ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*\\s+ب[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ض[ً-ْـ]*ب[ً-ْـ]*ط[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ب[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*\\s+ع[ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*\\s+[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ع[ً-ْـ]*ر[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*ق[ً-ْـ]*(?:[ىي][ً-ْـ]*)?\\s+ب[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ع[ً-ْـ]*ر[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*",
+  "done": "[هة][ً-ْـ]*ذ[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+ك[ً-ْـ]*ل[ً-ْـ]*\\s+ش[ً-ْـ]*(?:[يى][ً-ْـ]*ء[ً-ْـ]*|[ئيى][ً-ْـ]*)|[هة][ً-ْـ]*ذ[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+ك[ً-ْـ]*ل[ً-ْـ]*\\s+م[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+(?:ل[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*|ع[ً-ْـ]*ن[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*)|ك[ً-ْـ]*ل[ً-ْـ]*\\s+م[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+(?:ل[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*|ع[ً-ْـ]*ن[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*)|[هة][ً-ْـ]*ذ[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+ك[ً-ْـ]*ل[ً-ْـ]*\\s+م[ً-ْـ]*[اأإآٱ][ً-ْـ]*|ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+ش[ً-ْـ]*(?:[يى][ً-ْـ]*ء[ً-ْـ]*|[ئيى][ً-ْـ]*)\\s+(?:[اأإآ][ً-ْـ]*خ[ً-ْـ]*ر[ً-ْـ]*|[اأإآٱ][ً-ْـ]*خ[ً-ْـ]*ر[ً-ْـ]*|[اأإآ][ً-ْـ]*ض[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*[يى][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ض[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*[يى][ً-ْـ]*)|ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+م[ً-ْـ]*ز[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|ل[ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*\\s+[هة][ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ك[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ز[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*ت[ً-ْـ]*[هة][ً-ْـ]*[يى][ً-ْـ]*ت[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*ت[ً-ْـ]*[هة][ً-ْـ]*[ىي][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*ت[ً-ْـ]*[هة][ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*|ت[ً-ْـ]*خ[ً-ْـ]*ط[ً-ْـ]*[يى][ً-ْـ]*|ت[ً-ْـ]*خ[ً-ْـ]*ط[ً-ْـ]*[ىي][ً-ْـ]*|ت[ً-ْـ]*ج[ً-ْـ]*[اأإآٱ][ً-ْـ]*و[ً-ْـ]*ز[ً-ْـ]*\\s+[هة][ً-ْـ]*ذ[ً-ْـ]*[هة][ً-ْـ]*|م[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*ع[ً-ْـ]*[ةه][ً-ْـ]*|ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*ع[ً-ْـ]*|[اأإآٱ][ً-ْـ]*س[ً-ْـ]*ت[ً-ْـ]*م[ً-ْـ]*ر[ً-ْـ]*|[اأإآ][ً-ْـ]*ك[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ك[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|و[ً-ْـ]*[اأإآٱ][ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*|[اأإآٱ][ً-ْـ]*م[ً-ْـ]*ض[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*|[هة][ً-ْـ]*[يى][ً-ْـ]*[اأإآٱ][ً-ْـ]*|ك[ً-ْـ]*ف[ً-ْـ]*[ىي][ً-ْـ]*|[هة][ً-ْـ]*ذ[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+[يى][ً-ْـ]*ك[ً-ْـ]*ف[ً-ْـ]*[يى][ً-ْـ]*",
+  "report": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*ن[ً-ْـ]*ش[ً-ْـ]*[ئيى][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*ش[ً-ْـ]*[ئيى][ً-ْـ]*|[اأإآ][ً-ْـ]*ن[ً-ْـ]*ش[ً-ْـ]*[يى][ً-ْـ]*ء[ً-ْـ]*|[اأإآ][ً-ْـ]*ن[ً-ْـ]*ش[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*ش[ً-ْـ]*[اأإآٱ][ً-ْـ]*ء[ً-ْـ]*|و[ً-ْـ]*ل[ً-ْـ]*د[ً-ْـ]*|ت[ً-ْـ]*و[ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|[اأإآ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*|[اأإآ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*|[اأإآ][ً-ْـ]*ع[ً-ْـ]*ط[ً-ْـ]*ن[ً-ْـ]*[يى][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*ط[ً-ْـ]*ن[ً-ْـ]*[يى][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*ط[ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*[يى][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ك[ً-ْـ]*ت[ً-ْـ]*ب[ً-ْـ]*|ك[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*[ةه][ً-ْـ]*|ج[ً-ْـ]*[هة][ً-ْـ]*ز[ً-ْـ]*|ت[ً-ْـ]*ج[ً-ْـ]*[هة][ً-ْـ]*[يى][ً-ْـ]*ز[ً-ْـ]*|[اأإآ][ً-ْـ]*ن[ً-ْـ]*ت[ً-ْـ]*ج[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ن[ً-ْـ]*ت[ً-ْـ]*ج[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*ن[ً-ْـ]*|[اأإآ][ً-ْـ]*ر[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|[اأإآ][ً-ْـ]*ر[ً-ْـ]*غ[ً-ْـ]*ب[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*غ[ً-ْـ]*ب[ً-ْـ]*|[هة][ً-ْـ]*[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ص[ً-ْـ]*ن[ً-ْـ]*ع[ً-ْـ]*|ص[ً-ْـ]*م[ً-ْـ]*م[ً-ْـ]*)\\w*\\s+.{0,25}?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ق[ً-ْـ]*ر[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*|^\\s*(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ق[ً-ْـ]*ر[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*\\s*$",
+  "restart": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ح[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[ةه][ً-ْـ]*|ق[ً-ْـ]*ض[ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*)\\s+ج[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*[ةه][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*د[ً-ْـ]*[اأإآ][ً-ْـ]*|[اأإآٱ][ً-ْـ]*ب[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*|ن[ً-ْـ]*ب[ً-ْـ]*د[ً-ْـ]*[اأإآ][ً-ْـ]*|ب[ً-ْـ]*د[ً-ْـ]*ء[ً-ْـ]*|[اأإآ][ً-ْـ]*ب[ً-ْـ]*د[ً-ْـ]*[اأإآ][ً-ْـ]*)\\s+(?:م[ً-ْـ]*ن[ً-ْـ]*\\s+)?(?:ج[ً-ْـ]*د[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ص[ً-ْـ]*ف[ً-ْـ]*ر[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*ب[ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآ][ً-ْـ]*ع[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*[ةه][ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:ض[ً-ْـ]*ب[ً-ْـ]*ط[ً-ْـ]*|ت[ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*ن[ً-ْـ]*|ب[ً-ْـ]*د[ً-ْـ]*ء[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*س[ً-ْـ]*ح[ً-ْـ]*\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ح[ً-ْـ]*[اأإآٱ][ً-ْـ]*د[ً-ْـ]*ث[ً-ْـ]*[ةه][ً-ْـ]*|ح[ً-ْـ]*[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*[ةه][ً-ْـ]*)",
+  "none_words": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*(?![\\u0621-\\u064A])(?!\\s+(?:[اأإآ][ً-ْـ]*ع[ً-ْـ]*ر[ً-ْـ]*ف[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*ر[ً-ْـ]*ف[ً-ْـ]*|[اأإآ][ً-ْـ]*د[ً-ْـ]*ر[ً-ْـ]*[يى][ً-ْـ]*|[اأإآٱ][ً-ْـ]*د[ً-ْـ]*ر[ً-ْـ]*[يى][ً-ْـ]*|[اأإآ][ً-ْـ]*ع[ً-ْـ]*ل[ً-ْـ]*م[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ع[ً-ْـ]*ل[ً-ْـ]*م[ً-ْـ]*|[اأإآ][ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*ك[ً-ْـ]*|[اأإآٱ][ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*ك[ً-ْـ]*|[اأإآ][ً-ْـ]*ت[ً-ْـ]*ذ[ً-ْـ]*ك[ً-ْـ]*ر[ً-ْـ]*|[اأإآ][ً-ْـ]*ت[ً-ْـ]*[اأإآ][ً-ْـ]*ك[ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ت[ً-ْـ]*[اأإآ][ً-ْـ]*ك[ً-ْـ]*د[ً-ْـ]*))|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ك[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*(?![\\u0621-\\u064A])|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+(?:[اأإآ][ً-ْـ]*ح[ً-ْـ]*د[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*د[ً-ْـ]*|و[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*د[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|غ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*ب[ً-ْـ]*)\\w*\\s+(?:[اأإآ][ً-ْـ]*[يى][ً-ْـ]*ض[ً-ْـ]*[اأإآٱ][ً-ْـ]*|[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*ض[ً-ْـ]*[اأإآٱ][ً-ْـ]*|ك[ً-ْـ]*ذ[ً-ْـ]*ل[ً-ْـ]*ك[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*[يى][ً-ْـ]*ض[ً-ْـ]*[اأإآٱ][ً-ْـ]*|[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*ض[ً-ْـ]*[اأإآٱ][ً-ْـ]*|ك[ً-ْـ]*ذ[ً-ْـ]*ل[ً-ْـ]*ك[ً-ْـ]*)\\s+(?:م[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|غ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*ب[ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ك[ً-ْـ]*ل[ً-ْـ]*|ج[ً-ْـ]*م[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*|ك[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*[ةه][ً-ْـ]*)\\w*\\s+(?:(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?\\w+\\s+)?م[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ك[ً-ْـ]*ل[ً-ْـ]*\\s+ش[ً-ْـ]*(?:[يى][ً-ْـ]*ء[ً-ْـ]*|[ئيى][ً-ْـ]*)\\s+م[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*\\s+(?:[يى][ً-ْـ]*ت[ً-ْـ]*م[ً-ْـ]*|[يى][ً-ْـ]*ج[ً-ْـ]*ر[ً-ْـ]*[يى][ً-ْـ]*)\\s+ج[ً-ْـ]*م[ً-ْـ]*ع[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*\\w*\\s+(?:ع[ً-ْـ]*ل[ً-ْـ]*[ىي][ً-ْـ]*\\s+)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*)",
+  "ok_words": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ن[ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآ][ً-ْـ]*ج[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?س[ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*م[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[يى][ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*خ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ج[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ط[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ظ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ر[ً-ْـ]*[ئيى][ً-ْـ]*[يى][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?و[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*ت[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[يى][ً-ْـ]*ت[ً-ْـ]*م[ً-ْـ]*\\s+ج[ً-ْـ]*م[ً-ْـ]*ع[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ت[ً-ْـ]*|[يى][ً-ْـ]*)ج[ً-ْـ]*م[ً-ْـ]*ع[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ج[ً-ْـ]*م[ً-ْـ]*ع[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ت[ً-ْـ]*و[ً-ْـ]*ف[ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ص[ً-ْـ]*ح[ً-ْـ]*[يى][ً-ْـ]*",
+  "some_words": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*ع[ً-ْـ]*ض[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ج[ً-ْـ]*ز[ً-ْـ]*[ئيى][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ج[ً-ْـ]*ز[ً-ْـ]*ء[ً-ْـ]*\\s+م[ً-ْـ]*ن[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ف[ً-ْـ]*ق[ً-ْـ]*ط[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ف[ً-ْـ]*ح[ً-ْـ]*س[ً-ْـ]*ب[ً-ْـ]*",
+  "healthy": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?س[ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*م[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[يى][ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*خ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ج[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ط[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ظ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ر[ً-ْـ]*[ئيى][ً-ْـ]*[يى][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ت[ً-ْـ]*و[ً-ْـ]*ف[ً-ْـ]*ر[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?و[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*ت[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[يى][ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ص[ً-ْـ]*ح[ً-ْـ]*[يى][ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*ن[ً-ْـ]*[يى][ً-ْـ]*",
+  "broken": "(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?غ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*ب[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*خ[ً-ْـ]*ت[ً-ْـ]*ف[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*ر[ً-ْـ]*غ[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*[اأإآٱ][ً-ْـ]*(?![\\u0621-\\u064A])|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*م[ً-ْـ]*(?![\\u0621-\\u064A])|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ل[ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?غ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*(?![\\u0621-\\u064A])|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ب[ً-ْـ]*د[ً-ْـ]*و[ً-ْـ]*ن[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ت[ً-ْـ]*و[ً-ْـ]*ق[ً-ْـ]*ف[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*و[ً-ْـ]*ق[ً-ْـ]*ف[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ف[ً-ْـ]*ش[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ت[ً-ْـ]*ف[ً-ْـ]*ش[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ف[ً-ْـ]*[اأإآٱ][ً-ْـ]*ش[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?م[ً-ْـ]*ع[ً-ْـ]*ط[ً-ْـ]*ل[ً-ْـ]*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?ن[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*ص[ً-ْـ]*",
+  "default_ok": "(?:default\\s+(?:metrics|jobs|targets)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*|jobs|م[ً-ْـ]*[هة][ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*|[اأإآ][ً-ْـ]*[هة][ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*|[اأإآٱ][ً-ْـ]*[هة][ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*|و[ً-ْـ]*ظ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*ف[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*ت[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*ض[ً-ْـ]*[يى][ً-ْـ]*\\w*|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*ت[ً-ْـ]*ر[ً-ْـ]*[اأإآٱ][ً-ْـ]*ض[ً-ْـ]*[يى][ً-ْـ]*\\w*)(?:\\s+(?!(?:لا|لم|لن|ليس|غير|بدون)(?![\\u0621-\\u064A]))\\w+){0,3}?\\s+(?:س[ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*م[ً-ْـ]*|ت[ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|[يى][ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|ب[ً-ْـ]*خ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*|ج[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|ط[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*|ظ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*|م[ً-ْـ]*ر[ً-ْـ]*[ئيى][ً-ْـ]*[يى][ً-ْـ]*|م[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*|م[ً-ْـ]*ت[ً-ْـ]*و[ً-ْـ]*ف[ً-ْـ]*ر[ً-ْـ]*|م[ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|ت[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*|و[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*ت[ً-ْـ]*|ت[ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|[يى][ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|م[ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|ص[ً-ْـ]*ح[ً-ْـ]*[يى][ً-ْـ]*|ت[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*ن[ً-ْـ]*[يى][ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ب[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*|ب[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*|ب[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[هة][ً-ْـ]*|س[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*ر[ً-ْـ]*|[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:م[ً-ْـ]*ق[ً-ْـ]*[اأإآٱ][ً-ْـ]*[يى][ً-ْـ]*[يى][ً-ْـ]*س[ً-ْـ]*|jobs|م[ً-ْـ]*[هة][ً-ْـ]*[اأإآٱ][ً-ْـ]*م[ً-ْـ]*|[اأإآ][ً-ْـ]*[هة][ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*|[اأإآٱ][ً-ْـ]*[هة][ً-ْـ]*د[ً-ْـ]*[اأإآٱ][ً-ْـ]*ف[ً-ْـ]*|و[ً-ْـ]*ظ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*ف[ً-ْـ]*)\\s+(?:[اأإآٱ][ً-ْـ]*ل[ً-ْـ]*)?(?:[اأإآ][ً-ْـ]*خ[ً-ْـ]*ر[ً-ْـ]*[ىي][ً-ْـ]*|[اأإآٱ][ً-ْـ]*خ[ً-ْـ]*ر[ً-ْـ]*[ىي][ً-ْـ]*)(?:\\s+(?!(?:لا|لم|لن|ليس|غير|بدون)(?![\\u0621-\\u064A]))\\w+){0,3}?\\s+(?:س[ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*م[ً-ْـ]*|ت[ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|[يى][ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|ب[ً-ْـ]*خ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*|ج[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|ط[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*|ظ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*|م[ً-ْـ]*ر[ً-ْـ]*[ئيى][ً-ْـ]*[يى][ً-ْـ]*|م[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*|م[ً-ْـ]*ت[ً-ْـ]*و[ً-ْـ]*ف[ً-ْـ]*ر[ً-ْـ]*|م[ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|ت[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*|و[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*ت[ً-ْـ]*|ت[ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|[يى][ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|م[ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|ص[ً-ْـ]*ح[ً-ْـ]*[يى][ً-ْـ]*|ت[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*ن[ً-ْـ]*[يى][ً-ْـ]*)|(?<![\\u0621-\\u064A])[وفبلك]{0,2}(?:ا[ً-ْـ]*ل[ً-ْـ]*)?(?:ب[ً-ْـ]*[اأإآٱ][ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*|ب[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[ةه][ً-ْـ]*|ب[ً-ْـ]*ق[ً-ْـ]*[يى][ً-ْـ]*[هة][ً-ْـ]*|س[ً-ْـ]*[اأإآٱ][ً-ْـ]*[ئيى][ً-ْـ]*ر[ً-ْـ]*)\\s+(?:ال)?(?:مقاييس|jobs|مهام|أهداف|اهداف|وظائف)(?:\\s+(?!(?:لا|لم|لن|ليس|غير|بدون)(?![\\u0621-\\u064A]))\\w+){0,3}?\\s+(?:س[ً-ْـ]*ل[ً-ْـ]*[يى][ً-ْـ]*م[ً-ْـ]*|ت[ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|[يى][ً-ْـ]*ع[ً-ْـ]*م[ً-ْـ]*ل[ً-ْـ]*|ب[ً-ْـ]*خ[ً-ْـ]*[يى][ً-ْـ]*ر[ً-ْـ]*|ج[ً-ْـ]*[يى][ً-ْـ]*د[ً-ْـ]*|ط[ً-ْـ]*ب[ً-ْـ]*[يى][ً-ْـ]*ع[ً-ْـ]*[يى][ً-ْـ]*|ظ[ً-ْـ]*[اأإآٱ][ً-ْـ]*[هة][ً-ْـ]*ر[ً-ْـ]*|م[ً-ْـ]*ر[ً-ْـ]*[ئيى][ً-ْـ]*[يى][ً-ْـ]*|م[ً-ْـ]*ت[ً-ْـ]*[اأإآٱ][ً-ْـ]*ح[ً-ْـ]*|م[ً-ْـ]*ت[ً-ْـ]*و[ً-ْـ]*ف[ً-ْـ]*ر[ً-ْـ]*|م[ً-ْـ]*و[ً-ْـ]*ج[ً-ْـ]*و[ً-ْـ]*د[ً-ْـ]*|ت[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*|و[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*ت[ً-ْـ]*|ت[ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|[يى][ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|م[ً-ْـ]*ت[ً-ْـ]*د[ً-ْـ]*ف[ً-ْـ]*ق[ً-ْـ]*|ص[ً-ْـ]*ح[ً-ْـ]*[يى][ً-ْـ]*|ت[ً-ْـ]*ص[ً-ْـ]*ل[ً-ْـ]*ن[ً-ْـ]*[يى][ً-ْـ]*)"
+ }
+}

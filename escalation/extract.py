@@ -4,6 +4,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from . import i18n
+
 _ID_TAIL = r"[^/\s'\"`,;)\]]+"
 AKS_ID = re.compile(rf"/subscriptions/[^/\s]+/resourcegroups/[^/\s]+/providers/microsoft\.containerservice/managedclusters/{_ID_TAIL}", re.I)
 AMW_ID = re.compile(rf"/subscriptions/[^/\s]+/resourcegroups/[^/\s]+/providers/microsoft\.monitor/accounts/{_ID_TAIL}", re.I)
@@ -55,13 +57,14 @@ FLAGS: dict[str, str] = {
     "ad_block": r"ad ?block|browser extension",
     "case": r"case[- ]sensitiv|upper ?case|lower ?case",
 }
-_FLAG_RE = {name: re.compile(pattern, re.I) for name, pattern in FLAGS.items()}
-_NEGATION = re.compile(r"\b(no|not|without|never|isn'?t|aren'?t|doesn'?t|don'?t|didn'?t|nor|none)\b|n't\b", re.I)
+_FLAG_RE = {name: re.compile(i18n.combine(pattern, "flags", name), re.I) for name, pattern in FLAGS.items()}
+_NEGATION = re.compile(i18n.combine(r"\b(no|not|without|never|isn'?t|aren'?t|doesn'?t|don'?t|didn'?t|nor|none)\b|n't\b", "negation"), re.I)
+_CLAUSE_SPLIT = re.compile(i18n.combine(r"[.;!?\n,]|\bbut\b|\band\b", "conjunction"), re.I)
 
 
 def _negated(text: str, start: int) -> bool:
     """True when a negation sits in the same clause just before the match ('no AMPLS', 'not using a proxy')."""
-    clause = re.split(r"[.;!?\n,]|\bbut\b|\band\b", text[max(0, start - 40):start])[-1]
+    clause = _CLAUSE_SPLIT.split(text[max(0, start - 40):start])[-1]
     return bool(_NEGATION.search(clause))
 
 
@@ -92,11 +95,11 @@ class Extracted:
     flags: set[str] = field(default_factory=set)
 
 
-_HEALTHY = re.compile(r"\b(fine|working|works|ok|okay|healthy|available|visible|present|arriv\w+|flowing|normal)\b", re.I)
-_BROKEN = re.compile(r"\b(missing|gone|absent|empty|not|no|n't|stopped|failing|failed)\b|n't", re.I)
+_HEALTHY = re.compile(i18n.combine(r"\b(fine|working|works|ok|okay|healthy|available|visible|present|arriv\w+|flowing|normal)\b", "healthy"), re.I)
+_BROKEN = re.compile(i18n.combine(r"\b(missing|gone|absent|empty|not|no|n't|stopped|failing|failed)\b|n't", "broken"), re.I)
 _DEFAULT_METRIC = re.compile(r"^(node_|container_|kube_|kubelet_|apiserver_|coredns_|machine_|process_|go_)")
-_DEFAULT_OK = re.compile(r"default (metrics|jobs|targets|collection)( \w+){0,3}? (are |look |looks |seem |seems )?(fine|ok|okay|working|healthy|available|flowing)|"
-                         r"other (metrics|jobs|targets) (are |look |looks )?(fine|ok|okay|working|healthy|available|flowing)", re.I)
+_DEFAULT_OK = re.compile(i18n.combine(r"default (metrics|jobs|targets|collection)( \w+){0,3}? (are |look |looks |seem |seems )?(fine|ok|okay|working|healthy|available|flowing)|"
+                         r"other (metrics|jobs|targets) (are |look |looks )?(fine|ok|okay|working|healthy|available|flowing)", "default_ok"), re.I)
 
 
 def _clause_of(text: str, position: int) -> str:
@@ -105,7 +108,7 @@ def _clause_of(text: str, position: int) -> str:
     sentence_end = min(ends) if ends else len(text)
     # Split further at conjunctions so "X is missing but Y looks fine" is judged per part.
     lo, hi = start, sentence_end
-    for split in re.finditer(r",|\bbut\b|\bwhile\b|\bhowever\b|\balthough\b", text[start:sentence_end], re.I):
+    for split in re.finditer(i18n.combine(r",|\bbut\b|\bwhile\b|\bhowever\b|\balthough\b", "conjunction"), text[start:sentence_end], re.I):
         point = start + split.start()
         if point < position:
             lo = start + split.end()
@@ -168,7 +171,7 @@ def classify(text: str) -> Classification:
     scores = {key: 0.0 for key in SCENARIO_HINTS}
     reasons: dict[str, list[str]] = {key: [] for key in SCENARIO_HINTS}
     for scenario, hints in SCENARIO_HINTS.items():
-        for pattern, weight in hints:
+        for pattern, weight in hints + i18n.scenario_hints(scenario):
             match = re.search(pattern, text, re.I)
             if match:
                 scores[scenario] += weight

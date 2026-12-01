@@ -20,7 +20,8 @@ def _inline(text: str) -> str:
     return text
 
 
-def convert(markdown: str, title: str = "Report") -> str:
+def convert(markdown: str, title: str = "Report", lang: str = "en") -> str:
+    rtl = lang in ("ar",)
     lines = markdown.splitlines()
     out: list[str] = []
     i = 0
@@ -82,5 +83,6 @@ def convert(markdown: str, title: str = "Report") -> str:
             out.append(f"<p>{_inline(line)}</p>")
         i += 1
     close_list()
-    return (f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><title>{html.escape(title)}</title>"
-            f"<style>{_STYLE}</style></head><body>" + "\n".join(out) + "</body></html>")
+    direction = "<style>body{direction:rtl}th,td{text-align:right}blockquote{border-left:0;border-right:4px solid #0078d4}pre,code{direction:ltr;text-align:left;unicode-bidi:isolate}</style>" if rtl else ""
+    return (f"<!DOCTYPE html><html lang='{html.escape(lang)}' dir='{'rtl' if rtl else 'ltr'}'><head><meta charset='utf-8'><title>{html.escape(title)}</title>"
+            f"<style>{_STYLE}</style>{direction}</head><body>" + "\n".join(out) + "</body></html>")

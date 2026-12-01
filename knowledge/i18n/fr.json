@@ -1,0 +1,1044 @@
+{
+ "ui": {
+  "**How to read the results once the customer sends them**\n1. Start with the executive summary and the **Critical** findings; fix those before anything else.\n2. Look at the **ingestion charts**: utilization at or above 100% means the workspace drops data (that is an ICM for a limit increase per the limits TSG).\n3. Check the **pods table**: 2/2 containers Ready and restarts that match the number of ConfigMap changes; OOMKilled means volume is too high.\n4. Read **scrape failures** per job: connection refused means nothing listens, 404 means wrong path, 400 on node usually means TLS.\n5. Treat IMDS, proxy and startup lines as noise unless they appear next to authentication, throttling or network errors.\n\nPaste the results here to have them interpreted, or generate the **technical report** now with everything so far.": "**Comment lire les résultats une fois que le client les a envoyés**\n1. Commencez par la synthèse et les constats **Critical** ; corrigez-les avant toute autre chose.\n2. Examinez les **graphiques d'ingestion** : une utilisation supérieure ou égale à 100 % signifie que l'espace de travail rejette des données (cela justifie un ICM pour une augmentation de limite, selon le TSG des limites).\n3. Vérifiez le **tableau des pods** : 2/2 conteneurs Ready et un nombre de redémarrages correspondant au nombre de modifications de la ConfigMap ; OOMKilled signifie que le volume est trop élevé.\n4. Lisez les **échecs de scrape** par job : connection refused signifie que rien n'écoute, 404 que le chemin est incorrect, 400 sur node indique généralement un problème TLS.\n5. Considérez les lignes IMDS, proxy et de démarrage comme du bruit, sauf si elles apparaissent à côté d'erreurs d'authentification, de limitation ou de réseau.\n\nCollez les résultats ici pour les faire interpréter, ou générez dès maintenant le **rapport technique** avec tous les éléments recueillis.",
+  "{total} findings: **{critical} critical, {warning} warning, {info} informational**": "{total} constats : **{critical} critiques, {warning} avertissements, {info} informatifs**",
+  "AKS or Azure Arc-enabled Kubernetes cluster": "cluster AKS ou Kubernetes avec Azure Arc",
+  "**Case summary so far.** The customer expects Prometheus metrics from their {platform} in an Azure Monitor workspace, and: {summary}": "**Synthèse du cas à ce stade.** Le client attend des métriques Prometheus de son {platform} dans un espace de travail Azure Monitor, et : {summary}",
+  "**Scope: {scenario}.** These are the probable causes to test, in the suggested order. They are hypotheses, not conclusions:": "**Périmètre : {scenario}.** Voici les causes probables à tester, dans l'ordre suggéré. Ce sont des hypothèses, pas des conclusions :",
+  "**Then review what the customer sends.** They should redact sensitive names first (ConfigMaps and logs can contain credentials). Paste or upload it here (for example `technical-report.txt`) and the guide will interpret it.": "**Examinez ensuite ce que le client envoie.** Il doit d'abord masquer les noms sensibles (les ConfigMaps et les journaux peuvent contenir des identifiants). Collez ou chargez le contenu ici (par exemple `technical-report.txt`) et le guide l'interprétera.",
+  "cluster resource ID": "ID de ressource du cluster",
+  "Azure Monitor workspace ID": "ID de l'espace de travail Azure Monitor",
+  "DCR ID": "ID de la DCR",
+  "This guide helps you **scope a Managed Prometheus missing-metrics case (AKS or Azure Arc-enabled Kubernetes)** and lists what to ask the customer, what to collect, and the troubleshooting steps to follow. At the end it produces a technical report you can use in the case. Support engineers don't have access to the customer's resources, so it lists what to request from the customer (resource IDs, screenshots, configuration) instead of asking you for it.": "Ce guide vous aide à **cadrer un cas de métriques manquantes Managed Prometheus (AKS ou Kubernetes avec Azure Arc)** et indique ce qu'il faut demander au client, ce qu'il faut collecter et les étapes de dépannage à suivre. À la fin, il produit un rapport technique utilisable dans le cas. Les ingénieurs support n'ont pas accès aux ressources du client : le guide liste donc ce qu'il faut demander au client (ID de ressource, captures d'écran, configuration) au lieu de vous le demander.",
+  "**Start with the case.** What did the customer report? Describe what is missing, where they see it, and anything they've already tried. A few sentences is enough.": "**Commencez par le cas.** Qu'a signalé le client ? Décrivez ce qui manque, où il le constate et ce qu'il a déjà essayé. Quelques phrases suffisent.",
+  "Continuing in {language}.": "Poursuite en {language}.",
+  "Yes: {scenario}": "Oui : {scenario}",
+  "Let me rephrase": "Je reformule",
+  "missing metric names {names}": "noms des métriques manquantes {names}",
+  "working metrics {names} (so the collection pipeline itself seems to work)": "métriques fonctionnelles {names} (la chaîne de collecte elle-même semble donc fonctionner)",
+  "jobs {names}": "jobs {names}",
+  "Detected: {items}.": "Éléments détectés : {items}.",
+  "Signals in the description: {items}.": "Signaux relevés dans la description : {items}.",
+  "Scenario: **{label}**. {hint}": "Scénario : **{label}**. {hint}",
+  "platform": "plateforme",
+  "metric names": "noms de métriques",
+  "job names": "noms de jobs",
+  "Noted: {items}.": "Pris en compte : {items}.",
+  "Noted.": "Pris en compte.",
+  "The wiki's own rule applies: get the results of the two pre-checks from the customer first (pod health, then what the workspace actually receives) because everything else depends on them.": "La règle du wiki s'applique : obtenez d'abord du client les résultats des deux vérifications préalables (état des pods, puis ce que l'espace de travail reçoit réellement), car tout le reste en dépend.",
+  "**What to ask the customer** (so you're not guessing):": "**Ce qu'il faut demander au client** (pour ne pas procéder par supposition) :",
+  "**One-pass collector:** the diagnostic collector in this project (`{folder}`) supports **AKS only**. For an Arc-enabled cluster use the commands in the list above.": "**Collecteur en une passe :** le collecteur de diagnostic de ce projet (`{folder}`) prend en charge **AKS uniquement**. Pour un cluster Kubernetes avec Arc, utilisez les commandes de la liste ci-dessus.",
+  "Generate the technical report": "Générer le rapport technique",
+  "(collection {status}).": "(collecte {status}).",
+  "Remember an **Incomplete** collection means some evidence is Unknown, not healthy.": "Rappel : une collecte **Incomplete** signifie que certains éléments de preuve sont Unknown, et non sains.",
+  "Note: it uses placeholders for the {items} until the customer sends them.": "Remarque : des espaces réservés sont utilisés pour {items} tant que le client ne les a pas transmis.",
+  "platform (Arc-enabled Kubernetes)": "plateforme (Kubernetes avec Arc)",
+  "Flowing": "Collectées",
+  "Not collected": "Non collectées",
+  "Partly collected": "Partiellement collectées",
+  "Unknown, ask the customer": "Inconnu, à demander au client",
+  "Enter the case description again, or add what was missed. Everything entered so far is evaluated together.": "Saisissez de nouveau la description du cas, ou ajoutez ce qui a été omis. Tout ce qui a été saisi jusqu'ici est évalué ensemble.",
+  "Nothing was entered. What did the customer report?": "Rien n'a été saisi. Qu'a signalé le client ?",
+  "The description doesn't clearly separate **{first}** from **{second}**. Which one matches what the customer described?": "La description ne distingue pas clairement **{first}** de **{second}**. Lequel correspond à ce que le client a décrit ?",
+  "This looks like **{scenario}**. Confirm the scenario, or pick another one.": "Il s'agit probablement de **{scenario}**. Confirmez le scénario ou choisissez-en un autre.",
+  "AKS cluster": "cluster AKS",
+  "Azure Arc-enabled Kubernetes cluster": "cluster Kubernetes avec Azure Arc",
+  "Unknown scenario. Pick one of the options above.": "Scénario inconnu. Choisissez l'une des options ci-dessus.",
+  "Is the customer's cluster an **AKS** cluster or an **Azure Arc-enabled Kubernetes** cluster? The commands to request from the customer differ.": "Le cluster du client est-il un cluster **AKS** ou un cluster **Kubernetes avec Azure Arc** ? Les commandes à demander au client diffèrent.",
+  "Add anything else that is already known to narrow the scope, in any form:\n- the **exact metric or job name** that is missing, and where the customer looks at it\n- **when it started** and what changed just before (enable, upgrade, scale, ConfigMap, network)\n- **network**: private cluster, firewall or proxy, AMPLS / Private Link\n- **custom config**: ama-metrics-prometheus-config, PodMonitor or ServiceMonitor, and the target": "Ajoutez tout autre élément déjà connu pour affiner le périmètre, sous n'importe quelle forme :\n- le **nom exact de la métrique ou du job** manquant, et l'endroit où le client le consulte\n- **le début du problème** et ce qui a changé juste avant (activation, mise à niveau, mise à l'échelle, ConfigMap, réseau)\n- **réseau** : cluster privé, pare-feu ou proxy, AMPLS / Private Link\n- **configuration personnalisée** : ama-metrics-prometheus-config, PodMonitor ou ServiceMonitor, et la cible",
+  "Enter what is known, or choose \"That's all I have\".": "Saisissez ce qui est connu, ou choisissez « C'est tout ».",
+  "Fits the case: {items}.": "Correspond au cas : {items}.",
+  "Common cause for this kind of case.": "Cause fréquente pour ce type de cas.",
+  "from the root of this repository, with the IDs the customer gave you": "à partir de la racine de ce dépôt, avec les ID fournis par le client",
+  "**Troubleshooting steps for the top causes, in order:**": "**Étapes de dépannage pour les principales causes, dans l'ordre :**",
+  "- Follow the wiki pre-checks.": "- Suivez les vérifications préalables du wiki.",
+  "It asks for confirmation of the Azure sign-in and the AKS credentials step and **overwrites the local kubeconfig entry** for that cluster, so run it with the customer on a screen share. A local web UI is also available (`python {ui}`).": "Il demande de confirmer la connexion Azure et l'étape d'obtention des informations d'identification AKS, et **remplace l'entrée kubeconfig locale** de ce cluster ; exécutez-le donc avec le client en partage d'écran. Une interface web locale est également disponible (`python {ui}`).",
+  "Paste the content of `technical-report.txt` (or the key findings and any log lines) in the box, or use **Upload evidence**.": "Collez le contenu de `technical-report.txt` (ou les principaux constats et des lignes de journal) dans la zone de saisie, ou utilisez **Charger des éléments de preuve**.",
+  "Paste the technical report or the findings to interpret, or describe what the customer found.": "Collez le rapport technique ou les constats à interpréter, ou décrivez ce que le client a constaté.",
+  "Noted. Paste `technical-report.txt` or the customer's command outputs to have them interpreted, or generate the technical report now.": "Pris en compte. Collez `technical-report.txt` ou les sorties de commandes du client pour les faire interpréter, ou générez dès maintenant le rapport technique.",
+  "No structured findings were found (`[CRITICAL]`, `[WARNING]`, `[INFO]`). Paste `technical-report.txt` from the diagnostic run, or describe what the customer sees.": "Aucun constat structuré n'a été trouvé (`[CRITICAL]`, `[WARNING]`, `[INFO]`). Collez `technical-report.txt` issu de l'exécution du diagnostic, ou décrivez ce que le client observe.",
+  "Informational context worth keeping in mind: {items}.": "Contexte informatif à garder à l'esprit : {items}.",
+  "Start with: **{cause}**.": "Commencez par : **{cause}**.",
+  "The report builder is not available in this session.": "Le générateur de rapport n'est pas disponible dans cette session.",
+  "Your technical report is ready. It has the case summary, probable causes, what to ask and request from the customer, how to analyze the results, matching known issues, internal wiki and public documentation, and escalation guidance.": "Votre rapport technique est prêt. Il contient la synthèse du cas, les causes probables, ce qu'il faut demander au client, la méthode d'analyse des résultats, les problèmes connus correspondants, le wiki interne et la documentation publique, ainsi que les consignes d'escalade.",
+  "platform (AKS)": "plateforme (AKS)",
+  "Are the default metrics (`up`, `node_*`, `container_*`, `kube_*`) being collected? Pick an option or describe what is known.": "Les métriques par défaut (`up`, `node_*`, `container_*`, `kube_*`) sont-elles collectées ? Choisissez une option ou décrivez ce qui est connu.",
+  "**What is already known from the customer?** There is no need for resource IDs: support engineers don't have access to the customer's resources, so the guide lists what to request from the customer.": "**Que sait-on déjà du côté du client ?** Les ID de ressource ne sont pas nécessaires : les ingénieurs support n'ont pas accès aux ressources du client, le guide liste donc ce qu'il faut demander au client.",
+  "The commands for both AKS and Arc-enabled Kubernetes will be listed.": "Les commandes pour AKS et pour Kubernetes avec Azure Arc seront toutes deux listées.",
+  "**What to request from the customer.** Send them this list: resource IDs, screenshots, and the configuration of the cluster and the Azure resources. Each item says how they can get it, and the references point to the public docs and the wiki.": "**Ce qu'il faut demander au client.** Envoyez-lui cette liste : ID de ressource, captures d'écran et configuration du cluster et des ressources Azure. Chaque élément indique comment l'obtenir, et les références renvoient à la documentation publique et au wiki.",
+  "I have results to share": "J'ai des résultats à partager",
+  "Why:": "Pourquoi :",
+  "**Optional one-pass collector (AKS).** If the customer prefers a single script, the collector in this project (`{folder}`) gathers the same evidence (DCR/DCE/AMPLS, pod status, logs, ConfigMaps, monitors, ingestion limits) and writes a technical report. It must run **on the customer's side** with their access. Prerequisites:": "**Collecteur optionnel en une passe (AKS).** Si le client préfère un script unique, le collecteur de ce projet (`{folder}`) rassemble les mêmes éléments de preuve (DCR/DCE/AMPLS, état des pods, journaux, ConfigMaps, moniteurs, limites d'ingestion) et produit un rapport technique. Il doit être exécuté **côté client**, avec ses accès. Prérequis :",
+  "Noted: {items}. The top cause is still **{cause}**.": "Pris en compte : {items}. La cause principale reste **{cause}**.",
+  "workspace ID": "ID de l'espace de travail",
+  "Start a new case": "Démarrer un nouveau cas",
+  "metric name(s) {names}": "nom(s) de métrique {names}",
+  "job name(s) {names}": "nom(s) de job {names}",
+  "working metric name(s) {names}": "nom(s) de métrique fonctionnelle {names}",
+  "Yes, default metrics are collected": "Oui, les métriques par défaut sont collectées",
+  "Only some are collected": "Seules certaines sont collectées",
+  "No, nothing is collected": "Non, rien n'est collecté",
+  "I don't know yet": "Je ne sais pas encore",
+  " Detected so far: **{items}**.": " Éléments détectés à ce stade : **{items}**.",
+  "Azure Arc-enabled Kubernetes": "Kubernetes avec Azure Arc",
+  "That's all I have": "C'est tout",
+  "Before you spend time on a TSG, check whether this matches an **active known issue**:": "Avant de passer du temps sur un TSG, vérifiez si le cas correspond à un **problème connu actif** :",
+  "for:": "pour :",
+  "The new information changes the order. **{cause}** now comes first. Updated order:": "Les nouvelles informations modifient l'ordre. **{cause}** passe désormais en premier. Ordre mis à jour :",
+  "Related wiki and documentation:": "Wiki et documentation associés :",
+  "Open technical report (HTML)": "Ouvrir le rapport technique (HTML)",
+  "Download Markdown": "Télécharger en Markdown",
+  " and ": " et ",
+  "Internal wiki:": "Wiki interne :",
+  "With that evidence, the updated order of causes:": "Avec ces éléments, nouvel ordre des causes :",
+  "Next steps:": "Étapes suivantes :",
+  "What it means:": "Signification :",
+  "What the evidence says:": "Ce qu'indiquent les éléments de preuve :",
+  "{item} ({platform} cluster)": "{item} (cluster {platform})",
+  "Public docs:": "Documentation publique :",
+  "How:": "Comment :",
+  "to be requested from the customer": "à demander au client",
+  "Hello, thank you for the details. To find why the Prometheus metrics are missing, we are checking the collection pipeline from the cluster to the Azure Monitor workspace. Could you confirm the exact metric or job names that are missing, when it started and what changed before it": "Bonjour, merci pour ces précisions. Pour comprendre pourquoi les métriques Prometheus sont manquantes, nous vérifions la chaîne de collecte, du cluster jusqu'à l'espace de travail Azure Monitor. Pourriez-vous confirmer le nom exact des métriques ou des jobs manquants, la date de début du problème, ce qui a changé juste avant",
+  ", and whether the cluster uses a private network, firewall, proxy or Private Link? Please also send the cluster and Azure Monitor workspace resource IDs, the DCR and DCE configuration, screenshots of the missing metric and of the workspace utilization metrics, the ama-metrics pod status and logs, the ama-metrics ConfigMaps": ", ainsi que si le cluster utilise un réseau privé, un pare-feu, un proxy ou Private Link ? Merci également de nous transmettre les ID de ressource du cluster et de l'espace de travail Azure Monitor, la configuration de la DCR et du DCE, des captures d'écran de la métrique manquante et des métriques d'utilisation de l'espace de travail, l'état et les journaux des pods ama-metrics, les ConfigMaps ama-metrics",
+  ". Please review the files for sensitive names or credentials before sending them.": ". Merci de vérifier que les fichiers ne contiennent ni noms sensibles ni identifiants avant de les envoyer.",
+  "Technical report: missing Prometheus metrics (AKS / Arc-enabled Kubernetes)": "Rapport technique : métriques Prometheus manquantes (AKS / Kubernetes avec Arc)",
+  "Not confirmed (AKS or Arc-enabled Kubernetes)": "Non confirmé (AKS ou Kubernetes avec Arc)",
+  "Not provided": "Non fourni",
+  "1. Ask the customer for the two wiki pre-check results: pod health (`kubectl get pods -n kube-system | grep ama-metrics`) and what the workspace receives (`sum(up) by (cluster, job)`).": "1. Demandez au client les résultats des deux vérifications préalables du wiki : état des pods (`kubectl get pods -n kube-system | grep ama-metrics`) et ce que l'espace de travail reçoit (`sum(up) by (cluster, job)`).",
+  "2. Check the known issues list below before opening a TSG.": "2. Consultez la liste des problèmes connus ci-dessous avant d'ouvrir un TSG.",
+  "3. Send the customer the request list in section 5 (resource IDs, screenshots, configuration) and read what they return in the order given in section 7.": "3. Envoyez au client la liste de demandes de la section 5 (ID de ressource, captures d'écran, configuration) et lisez ce qu'il renvoie dans l'ordre indiqué à la section 7.",
+  "4. Work the probable causes in order (section 3); fix Critical findings first, then ask the customer to re-check.": "4. Traitez les causes probables dans l'ordre (section 3) ; corrigez d'abord les constats Critical, puis demandez au client de revérifier.",
+  "5. Escalate through the ICM path in section 9 only when the criteria are met.": "5. N'escaladez via le circuit ICM de la section 9 que lorsque les critères sont remplis.",
+  "These are hypotheses based on the scenario and the signals provided; each one says how to confirm it.": "Ce sont des hypothèses fondées sur le scénario et les signaux fournis ; chacune indique comment la confirmer.",
+  "We have no access to the customer's resources, so everything below comes from the customer. Send them this list.": "Nous n'avons pas accès aux ressources du client : tout ce qui suit provient donc du client. Envoyez-lui cette liste.",
+  "Read in this order: executive summary and Critical findings, ingestion charts, pods table, scrape failures per job, then in-container search and logs. Treat IMDS, proxy and startup messages as noise unless they sit next to authentication, throttling or network errors.": "Lisez dans cet ordre : synthèse et constats Critical, graphiques d'ingestion, tableau des pods, échecs de scrape par job, puis recherche dans les conteneurs et journaux. Considérez les messages IMDS, proxy et de démarrage comme du bruit, sauf s'ils apparaissent à côté d'erreurs d'authentification, de limitation ou de réseau.",
+  "Useful workspace checks: `sum(up) by (cluster, job)` (which jobs report; node should be 1 or more per node), and the metrics Active Time Series % Utilization and Events Per Minute Ingested % Utilization, which must stay below 100%.": "Vérifications utiles dans l'espace de travail : `sum(up) by (cluster, job)` (quels jobs remontent des données ; node doit valoir 1 ou plus par nœud), ainsi que les métriques Active Time Series % Utilization et Events Per Minute Ingested % Utilization, qui doivent rester inférieures à 100 %.",
+  "- **Throttling:** if Active Time Series % Utilization or Events Per Minute Ingested % Utilization is above 100%, create an ICM to request a limit increase using the limits TSG template. Request based on the observed value plus headroom, and use separate ICMs for ingestion and query limits.": "- **Limitation :** si Active Time Series % Utilization ou Events Per Minute Ingested % Utilization dépasse 100 %, créez un ICM pour demander une augmentation de limite à l'aide du modèle du TSG des limites. Demandez une valeur fondée sur la valeur observée plus une marge, et utilisez des ICM distincts pour les limites d'ingestion et de requête.",
+  "- **Ingestion limit guidance (wiki):** requests up to 2M are normally approved; between 2M and 50M, approval is based on roughly 50% utilization of the current usage; above 50M the metrics platform team reviews. Default limits are 1,000,000 active time series and 1,000,000 events per minute.": "- **Consignes sur les limites d'ingestion (wiki) :** les demandes jusqu'à 2M sont normalement approuvées ; entre 2M et 50M, l'approbation repose sur une utilisation d'environ 50 % de la consommation actuelle ; au-delà de 50M, l'équipe de la plateforme de métriques examine la demande. Les limites par défaut sont de 1 000 000 de séries temporelles actives et de 1 000 000 d'événements par minute.",
+  "- **Support boundaries:** Managed Prometheus configuration and collection belongs to Monitor; control-plane metrics not emitted although Prometheus is correct, node scheduling and taints belong to AKS; Grafana configuration and access belongs to Azure Managed Grafana. If AKS needs Monitor, they send a collab task with the Managed Prometheus support topic; do not transfer ICMs directly to the Monitor product group.": "- **Périmètres de support :** la configuration et la collecte de Managed Prometheus relèvent de Monitor ; les métriques du plan de contrôle non émises alors que Prometheus est correct, ainsi que la planification des nœuds et les taints, relèvent d'AKS ; la configuration et l'accès à Grafana relèvent d'Azure Managed Grafana. Si AKS a besoin de Monitor, l'équipe AKS envoie une tâche de collaboration avec la rubrique de support Managed Prometheus ; ne transférez pas les ICM directement au groupe produit Monitor.",
+  "- **PG escalation:** use the Managed Prometheus ICM templates through ASC (landing page below). Attach cluster and workspace IDs, the UTC time window, the diagnostic evidence and what you already ruled out.": "- **Escalade vers le PG :** utilisez les modèles d'ICM Managed Prometheus via ASC (page d'accueil ci-dessous). Joignez les ID du cluster et de l'espace de travail, la fenêtre de temps UTC, les éléments de diagnostic et ce que vous avez déjà écarté.",
+  "Pre-checks and TSGs are listed first. Open the page to follow the full steps.": "Les vérifications préalables et les TSG sont listés en premier. Ouvrez la page pour suivre toutes les étapes.",
+  ", and whether the default metrics (for example `up`, `node_*`, `kube_*`) from this cluster are being collected": ", si les métriques par défaut (par exemple `up`, `node_*`, `kube_*`) de ce cluster sont bien collectées",
+  ", and the custom scrape configuration (ConfigMap, PodMonitor or ServiceMonitor) with the target's `/metrics` output": ", ainsi que la configuration de scrape personnalisée (ConfigMap, PodMonitor ou ServiceMonitor) avec la sortie `/metrics` de la cible",
+  "Not classified yet": "Pas encore classé",
+  "Technical report: missing Prometheus metrics from AKS or Arc-enabled Kubernetes": "Rapport technique : métriques Prometheus manquantes sur AKS ou Kubernetes avec Arc",
+  "1. Case summary": "1. Synthèse du cas",
+  "2. Where to start": "2. Par où commencer",
+  "3. Probable causes, in the order to test them": "3. Causes probables, dans l'ordre où les tester",
+  "Collection status: **{status}**. Unknown is not healthy.": "Statut de la collecte : **{status}**. Unknown n'équivaut pas à sain.",
+  "No diagnostic evidence has been provided yet. Request the items in section 5 from the customer and paste `technical-report.txt` or the command outputs into the guide.": "Aucun élément de diagnostic n'a encore été fourni. Demandez au client les éléments de la section 5 et collez `technical-report.txt` ou les sorties de commandes dans le guide.",
+  "5. What to request from the customer": "5. Ce qu'il faut demander au client",
+  "Focus on the top suspects": "Se concentrer sur les principaux suspects",
+  "Optional one-pass collector": "Collecteur optionnel en une passe",
+  "The collector in this project (`{folder}`) supports AKS only. For an Arc-enabled cluster use the commands in the list above.": "Le collecteur de ce projet (`{folder}`) prend en charge AKS uniquement. Pour un cluster Kubernetes avec Arc, utilisez les commandes de la liste ci-dessus.",
+  "For AKS, the customer can run the collector in this project (`{folder}`), which gathers the same evidence and writes its own technical report. It runs on the customer's side with their access.": "Pour AKS, le client peut exécuter le collecteur de ce projet (`{folder}`), qui rassemble les mêmes éléments de preuve et produit son propre rapport technique. Il s'exécute côté client, avec ses accès.",
+  "Prerequisites": "Prérequis",
+  "The script asks to confirm the Azure sign-in and the AKS credentials step, and it overwrites the local kubeconfig entry for that cluster. Run it with the customer on a screen share.": "Le script demande de confirmer la connexion Azure et l'étape d'obtention des informations d'identification AKS, et il remplace l'entrée kubeconfig locale de ce cluster. Exécutez-le avec le client en partage d'écran.",
+  "Metrics not reaching the workspace": "Métriques n'atteignant pas l'espace de travail",
+  "Scrape or export failures": "Échecs de scrape ou d'export",
+  "Throttling or send failures": "Limitation ou échecs d'envoi",
+  "Authentication (MSI)": "Authentification (MSI)",
+  "Custom config parsing": "Analyse de la configuration personnalisée",
+  "Target allocation / CRDs": "Allocation des cibles / CRD",
+  "6. What to ask the customer": "6. Ce qu'il faut demander au client",
+  "7. How to analyze what you collect": "7. Comment analyser ce que vous collectez",
+  "8. Known issues to rule out": "8. Problèmes connus à écarter",
+  "- None matched the signals so far; still check the wiki's full list.": "- Aucun ne correspond aux signaux relevés jusqu'ici ; consultez tout de même la liste complète du wiki.",
+  "9. Escalation guidance": "9. Consignes d'escalade",
+  "10. Internal wiki references": "10. Références du wiki interne",
+  "**{title}** covers: {items}": "**{title}** couvre : {items}",
+  "11. Public documentation": "11. Documentation publique",
+  "12. Architecture reference": "12. Référence d'architecture",
+  "13. Draft message to the customer": "13. Projet de message au client",
+  "Prepared for the support engineer by the Prometheus Case Scoping and Troubleshooting Guide. Case {case}, {time}.": "Préparé à l'attention de l'ingénieur support par le Guide de cadrage et de dépannage des cas Prometheus. Cas {case}, {time}.",
+  "Detail": "Détail",
+  "Scenario": "Scénario",
+  "Platform": "Plateforme",
+  "Default metrics are being collected": "Les métriques par défaut sont collectées",
+  "No metrics are being collected at all (treated as a complete missing-metrics case)": "Aucune métrique n'est collectée (traité comme un cas complet de métriques manquantes)",
+  "Only some metrics are being collected": "Seules certaines métriques sont collectées",
+  "Not known yet: ask the customer for `sum(up) by (cluster, job)`": "Pas encore connu : demandez au client `sum(up) by (cluster, job)`",
+  "Issue as understood": "Problème tel que compris",
+  "Cluster resource ID": "ID de ressource du cluster",
+  "Azure Monitor workspace": "Espace de travail Azure Monitor",
+  "Metrics / jobs named": "Métriques / jobs cités",
+  "Signals mentioned": "Signaux mentionnés",
+  "4. Analysis of the diagnostic evidence you provided": "4. Analyse des éléments de diagnostic fournis",
+  "4. Analysis of the diagnostic evidence": "4. Analyse des éléments de diagnostic",
+  "Log files inside the prometheus-collector container": "Fichiers journaux dans le conteneur prometheus-collector",
+  "Where to look": "Où chercher",
+  "Next step": "Étape suivante",
+  "Why it matters here": "Pourquoi c'est important ici",
+  "This report was generated from the case conversation, the playbook and, when available, the locally cached internal wiki. Treat hypotheses as things to test.": "Ce rapport a été généré à partir de la conversation du cas, du playbook et, lorsqu'il est disponible, du wiki interne mis en cache localement. Considérez les hypothèses comme des pistes à tester.",
+  "Default and other metrics": "Métriques par défaut et autres",
+  "How to confirm:": "Comment le confirmer :",
+  "Content": "Contenu",
+  "Item": "Élément",
+  "not provided": "non fourni",
+  "none yet": "aucun pour l'instant",
+  "Why it fits this case:": "Pourquoi cela correspond au cas :",
+  "Evidence from the diagnostic report:": "Éléments issus du rapport de diagnostic :",
+  "unknown": "inconnu",
+  "Informational": "Informatif",
+  "Symptom": "Symptôme",
+  "It means": "Cela signifie",
+  "Type": "Type",
+  "Meaning": "Signification",
+  "Output": "Sortie",
+  "If you see": "Si vous constatez",
+  "Article": "Article",
+  "Finding": "Constat",
+  "Severity": "Gravité",
+  "OOMKilled pods": "pods OOMKilled",
+  "CrashLoopBackOff pods": "pods en CrashLoopBackOff",
+  "pod restarts": "redémarrages de pods",
+  "a recent scale-up": "une mise à l'échelle récente",
+  "intermittent data": "des données intermittentes",
+  "throttling or quota": "une limitation ou un quota",
+  "an increase in series or ingestion": "une hausse du nombre de séries ou de l'ingestion",
+  "a private or locked-down network": "un réseau privé ou verrouillé",
+  "Private Link / AMPLS": "Private Link / AMPLS",
+  "a firewall, NSG or proxy": "un pare-feu, un NSG ou un proxy",
+  "an HTTP(S) proxy": "un proxy HTTP(S)",
+  "connection errors": "des erreurs de connexion",
+  "403 / InvalidAccess errors": "des erreurs 403 / InvalidAccess",
+  "404 errors": "des erreurs 404",
+  "authentication or token errors": "des erreurs d'authentification ou de jeton",
+  "'No configuration present for the AKS resource'": "« No configuration present for the AKS resource »",
+  "a change right before it started": "une modification juste avant le début du problème",
+  "a fresh enablement": "une activation récente",
+  "a workspace change": "un changement d'espace de travail",
+  "settings ConfigMap or default-target changes": "des modifications de la ConfigMap de paramètres ou des cibles par défaut",
+  "the minimal ingestion profile or keep lists": "le profil d'ingestion minimale ou les keep lists",
+  "the node job": "le job node",
+  "missing labels": "des étiquettes manquantes",
+  "a specific metric": "une métrique précise",
+  "custom scrape configuration": "une configuration de scrape personnalisée",
+  "PodMonitor": "PodMonitor",
+  "ServiceMonitor": "ServiceMonitor",
+  "configuration errors": "des erreurs de configuration",
+  "an endpoint with authentication": "un point de terminaison avec authentification",
+  "a target that is down": "une cible down",
+  "Arc-enabled Kubernetes": "Kubernetes avec Arc",
+  "Windows nodes": "des nœuds Windows",
+  "data that exists in the workspace but is not visible": "des données présentes dans l'espace de travail mais non visibles",
+  "browser extensions": "des extensions de navigateur",
+  "label case sensitivity": "la sensibilité à la casse des étiquettes",
+  "default metrics that are flowing": "des métriques par défaut qui arrivent"
+ },
+ "chrome": {
+  "page_title": "Guide de cadrage et de dépannage des cas Prometheus",
+  "subtitle": "Métriques Prometheus manquantes sur AKS et Kubernetes avec Azure Arc : cadrer le cas, identifier ce qu'il faut collecter auprès du client et suivre les étapes de dépannage.",
+  "sync_wiki": "Synchroniser le wiki",
+  "syncing": "Synchronisation...",
+  "new_case": "Nouveau cas",
+  "wiki_checking": "wiki : vérification...",
+  "wiki_cache": "cache du wiki : {pages} pages, {issues} problèmes connus",
+  "wiki_empty": "cache du wiki vide",
+  "wiki_unavailable": "wiki : indisponible",
+  "wiki_refreshed": "Cache du wiki actualisé : {pages} pages et {issues} problèmes connus.",
+  "input_placeholder": "Saisissez ici. Entrée pour envoyer, Maj+Entrée pour un retour à la ligne.",
+  "upload_evidence": "Charger des éléments de preuve",
+  "upload_title": "Charger technical-report.txt ou evidence-report.txt issu de l'exécution du diagnostic",
+  "send": "Envoyer",
+  "copy": "Copier",
+  "copied": "Copié",
+  "error_prefix": "Une erreur s'est produite : ",
+  "glance": "Aperçu du cas",
+  "step_issue": "Problème",
+  "step_scenario": "Scénario",
+  "step_information": "Informations",
+  "step_causes": "Causes et demandes au client",
+  "step_analyze": "Analyse des résultats",
+  "step_report": "Rapport technique",
+  "top_suspects": "Principaux suspects",
+  "not_enough": "Informations encore insuffisantes.",
+  "label_scenario": "Scénario",
+  "label_platform": "Plateforme",
+  "label_default_metrics": "Métriques par défaut",
+  "label_cluster_id": "ID du cluster",
+  "label_workspace": "Espace de travail",
+  "label_metrics": "Métriques",
+  "label_jobs": "Jobs",
+  "label_findings": "Constats analysés",
+  "characters_sent": "... ({n} caractères envoyés)"
+ },
+ "playbook": {
+  "scenarios": {
+   "all_default": {
+    "label": "Absence totale des métriques par défaut",
+    "summary": "Aucune donnée Prometheus du cluster n'atteint l'espace de travail Azure Monitor (par exemple, aucun job n'apparaît dans la requête up, ou les tableaux de bord Grafana basés sur les métriques par défaut sont vides).",
+    "examples": [
+     "Aucune donnée Prometheus dans Grafana",
+     "L'espace de travail Azure Monitor est vide",
+     "Les métriques ont cessé d'arriver après une modification ou une mise à jour du cluster",
+     "Managed Prometheus activé, mais rien ne s'affiche"
+    ],
+    "decision_hint": "Délimitez d'abord le périmètre avec la requête up : sum(up) by (cluster, job) dans l'espace de travail. Si aucun job ne remonte de données, examinez toute la chaîne : pods, DCR/DCE, authentification, réseau, limitation."
+   },
+   "partial_default": {
+    "label": "Absence partielle des métriques par défaut",
+    "summary": "Certaines cibles ou métriques par défaut arrivent, mais pas d'autres : un job (par exemple node ou kube-state-metrics), des métriques précises, des étiquettes précises ou des interruptions intermittentes.",
+    "examples": [
+     "Seules les métriques node ont disparu",
+     "Les étiquettes kube_pod_labels / KSM ont disparu",
+     "Certains jobs de scrape sont absents",
+     "Les métriques apparaissent et disparaissent"
+    ],
+    "decision_hint": "Identifiez les jobs qui sont up et ceux qui ne le sont pas, puis recherchez ce qui est propre au job défaillant (ConfigMap de paramètres, keep list, ingestion minimale, liste d'étiquettes autorisées, TLS, Windows)."
+   },
+   "custom": {
+    "label": "Absence de métriques personnalisées",
+    "summary": "Les métriques issues des jobs de scrape du client (ConfigMap, PodMonitor ou ServiceMonitor) ou des exporters applicatifs ne figurent pas dans l'espace de travail, alors que les métriques par défaut peuvent être correctes.",
+    "examples": [
+     "Les métriques applicatives ne s'affichent pas",
+     "Le job de scrape personnalisé ne collecte rien",
+     "Les cibles PodMonitor ou ServiceMonitor sont absentes",
+     "La cible de l'exporter est down"
+    ],
+    "decision_hint": "Vérifiez d'abord que les métriques par défaut arrivent, puis que le job personnalisé est chargé, que la cible est découverte et saine (interface Prometheus sur le port 9090 du pod collecteur) et que rien ne filtre ni ne limite les séries."
+   }
+  },
+  "hypotheses": [
+   {
+    "id": "pods",
+    "title": "Pods ama-metrics défaillants (CrashLoopBackOff, OOMKilled, Pending ou absents)",
+    "why": "Si les pods du collecteur ne sont pas en 2/2 Running, les vérifications suivantes sont trompeuses : c'est donc la première vérification préalable obligatoire. Un OOMKilled signifie généralement que le volume de métriques est trop élevé pour le pod ; il faut alors le coupler à la vérification de la limitation.",
+    "confirm": [
+     "kubectl get pods -n kube-system -o wide | findstr ama-metrics (attendu : 2/2 Running ; pods node = nombre de nœuds Linux)",
+     "kubectl describe pod <pod> -n kube-system (Last State, code de sortie 137 = OOMKilled, Events)"
+    ]
+   },
+   {
+    "id": "dcr",
+    "title": "DCR, association DCR ou DCE absents ou mal configurés",
+    "why": "Le collecteur apprend où envoyer les données grâce à la DCR du cluster (nommée MSProm-<region>-<cluster>) et à son association. Une association manquante, un espace de travail de destination erroné ou un DCE absent provoque « No configuration present for the AKS resource », consigné toutes les 5 minutes, avec un redémarrage du pod toutes les 15 minutes.",
+    "confirm": [
+     "Portail : Monitor > Data collection rules > MSProm-<region>-<cluster> > Resources affiche le cluster ; la vue JSON affiche le flux Microsoft-PrometheusMetrics et la destination = l'espace de travail",
+     "az monitor data-collection rule association list --resource <aks-id>",
+     "Procédure de réinitialisation si la DCR est incorrecte : supprimer la DCR, puis désactiver et réactiver Managed Prometheus"
+    ]
+   },
+   {
+    "id": "throttling",
+    "title": "Limitation de l'ingestion ou quota dépassé sur l'espace de travail Azure Monitor",
+    "why": "Lorsque Active Time Series ou Events Per Minute Ingested atteint 100 % de la limite, les données sont rejetées à l'ingestion. Symptômes typiques : les données apparaissent et disparaissent, ou certaines séries sont absentes. Au-delà de 100 %, il faut créer un ICM pour demander une augmentation de la limite (le TSG des limites fournit les consignes et le modèle).",
+    "confirm": [
+     "Portail : espace de travail Azure Monitor > Metrics > Active Time Series % Utilization et Events Per Minute Ingested % Utilization (les deux doivent rester inférieurs à 100 %)",
+     "ASC : espace de travail > onglet Azure Monitor Metrics"
+    ]
+   },
+   {
+    "id": "network",
+    "title": "Chemin réseau bloqué (pare-feu, NSG, proxy ou sortie d'un cluster privé)",
+    "why": "Le collecteur doit joindre le point de terminaison d'ingestion du DCE ainsi que les points de terminaison Microsoft Entra / Azure Monitor. Les pare-feu, NSG, proxys et règles de sortie des clusters privés les bloquent fréquemment, ce qui produit « connection error », « connection refused » ou « Unavailable » dans mdsd.err.",
+    "confirm": [
+     "kubectl exec -it <ama-metrics pod> -n kube-system -c prometheus-collector -- /bin/bash, puis cat /opt/microsoft/linuxmonagent/mdsd.err",
+     "Comparer les règles de sortie d'AKS et celles du pare-feu du client avec les points de terminaison Azure Monitor requis"
+    ]
+   },
+   {
+    "id": "ampls",
+    "title": "Mauvaise configuration d'Azure Monitor Private Link Scope (AMPLS) ou du point de terminaison privé",
+    "why": "Avec Private Link, le DCE doit figurer dans l'AMPLS et se résoudre en adresse IP privée depuis le cluster ; sinon l'ingestion renvoie 403 InvalidAccess (visible dans mdsd.err). Un accès public désactivé sur l'espace de travail ou le DCE, sans chemin privé fonctionnel, bloque totalement l'ingestion.",
+    "confirm": [
+     "mdsd.err contient « Response Code: 403 » / « InvalidAccess »",
+     "Espace de travail > Networking (accès public), DCE > Networking, ainsi que les ressources incluses dans l'AMPLS et les modes d'accès ; résoudre le nom d'hôte d'ingestion du DCE depuis un nœud ou un pod"
+    ]
+   },
+   {
+    "id": "auth",
+    "title": "Échec d'authentification (addon-token-adapter / identité managée)",
+    "why": "Le conteneur addon-token-adapter obtient un jeton MSI afin que le collecteur puisse ingérer les données dans l'espace de travail. Les erreurs à ce niveau bloquent toute l'ingestion, même si les pods semblent sains.",
+    "confirm": [
+     "kubectl logs <ama-metrics pod> -n kube-system -c addon-token-adapter (aucune erreur = l'authentification est correcte)",
+     "kubectl get secret aad-msi-auth-token -n kube-system --template={{.data.token}} | base64 --decode (vérifier expires_on)"
+    ]
+   },
+   {
+    "id": "settings",
+    "title": "Cible par défaut désactivée ou filtrée dans ama-metrics-settings-configmap (keep list / ingestion minimale)",
+    "why": "Chaque cible par défaut peut être désactivée dans la ConfigMap de paramètres (par exemple nodeexporter = false), et le profil d'ingestion minimale (activé par défaut) ne conserve qu'une liste de métriques sélectionnées par cible par défaut ; une métrique par défaut précise peut donc être absente par conception. Les métriques des jobs personnalisés ne sont pas concernées par les keep lists par défaut.",
+    "confirm": [
+     "kubectl get configmap ama-metrics-settings-configmap -n kube-system -o yaml (default-targets-scrape-enabled, default-targets-metrics-keep-list, minimal-ingestion-profile)",
+     "Exécuter la requête sum(up) by (cluster, job) pour voir quels jobs remontent des données"
+    ]
+   },
+   {
+    "id": "node_tls",
+    "title": "Job node en échec car node-exporter utilise TLS (seul le job node est down)",
+    "why": "Le job de scrape node par défaut ne prend pas en charge TLS. Si node-exporter est configuré pour TLS (NODE_EXPORTER_TLS_ENABLED=true), le job node affiche 0 (HTTP 400 dans la page des cibles de l'interface Prometheus) alors que les autres jobs par défaut restent sains.",
+    "confirm": [
+     "sum(up) by (cluster, job) : node = 0 alors que kubelet/cadvisor sont up",
+     "kubectl port-forward du pod ama-metrics-node sur 9090, puis Status > Targets : « server returned HTTP status 400 Bad Request » pour node"
+    ]
+   },
+   {
+    "id": "ksm_labels",
+    "title": "Étiquettes ou annotations kube-state-metrics absentes (liste d'étiquettes autorisées)",
+    "why": "Les étiquettes et annotations des métriques kube_*_labels / kube_*_annotations ne sont collectées que si elles sont autorisées via metricLabelsAllowlist / metricAnnotationsAllowList dans l'azureMonitorProfile du cluster. Si la liste autorisée a été réinitialisée ou modifiée, les étiquettes disparaissent.",
+    "confirm": [
+     "az aks show -g <rg> -n <cluster> --query azureMonitorProfile (vérifier metricLabelsAllowlist)",
+     "L'historique des modifications de la ressource dans ASC (14 derniers jours) affiche les valeurs précédentes"
+    ]
+   },
+   {
+    "id": "custom_target",
+    "title": "Cible de scrape personnalisée inaccessible, chemin/port incorrect ou filtrée par relabeling",
+    "why": "Un job personnalisé est chargé, mais sa cible répond « connection refused », HTTP 404/400 ou exige une authentification ; up=0 et aucune métrique n'est produite. Les configurations de relabeling peuvent aussi exclure la cible, et les limites d'étiquettes ou de séries peuvent faire échouer tout un scrape.",
+    "confirm": [
+     "kubectl port-forward <ama-metrics pod> -n kube-system 9090, puis ouvrir /config, /service-discovery et /targets (état, dernière erreur)",
+     "kubectl get pods,svc,endpoints -n <target namespace>",
+     "Vérifier le chemin des métriques (par défaut /metrics), le port, le schéma et l'éventuelle authentification"
+    ]
+   },
+   {
+    "id": "custom_cfg",
+    "title": "Configuration personnalisée non chargée (ConfigMap invalide, nom ou clé incorrects) ou PodMonitor/ServiceMonitor non pris en compte",
+    "why": "La ConfigMap doit se nommer ama-metrics-prometheus-config dans kube-system, avec la configuration sous data.prometheus-config ; un YAML ou une configuration de scrape invalide est rejeté par le config-reader. Pour PodMonitor/ServiceMonitor, le groupe d'API de la CRD est azmonitoring.coreos.com et les sélecteurs doivent correspondre ; le targetallocator distribue les cibles. Ces ressources personnalisées ne sont pas prises en charge sur Kubernetes avec Azure Arc.",
+    "confirm": [
+     "kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader (erreurs d'analyse)",
+     "kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c targetallocator",
+     "kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A"
+    ]
+   },
+   {
+    "id": "label_limits",
+    "title": "Les limites d'étiquettes, de séries ou la sensibilité à la casse font rejeter des séries ou échouer le scrape",
+    "why": "Le dépassement des limites de longueur des noms/valeurs d'étiquettes ou du nombre d'étiquettes peut faire échouer tout le job de scrape (up=0) ; les étiquettes qui ne diffèrent que par la casse sont considérées comme des doublons et sont rejetées.",
+    "confirm": [
+     "Texte d'erreur du job dans la page /targets de l'interface Prometheus",
+     "Rechercher dans les étiquettes de la série manquante des doublons qui ne diffèrent que par la casse"
+    ]
+   },
+   {
+    "id": "windows",
+    "title": "Métriques des nœuds Windows (ama-metrics-win-node) non collectées",
+    "why": "Les nœuds Windows utilisent des pods ama-metrics-win-node dédiés et des cibles par défaut propres à Windows ; des problèmes connus distincts concernent les pods win-node qui plantent et les daemonsets absents sur les clusters Arc.",
+    "confirm": [
+     "kubectl get pods -n kube-system | findstr ama-metrics-win",
+     "kubectl logs <win pod> -n kube-system -c prometheus-collector"
+    ]
+   },
+   {
+    "id": "query_side",
+    "title": "Les données sont dans l'espace de travail mais restent invisibles (requête, Grafana, RBAC ou navigateur)",
+    "why": "Si la requête up renvoie des données pour le cluster, la collecte fonctionne et le problème se situe côté interrogation : source de données Grafana et autorisation Monitoring Data Reader, extensions de navigateur bloquant les publicités, ou point d'entrée de requête centré sur la ressource.",
+    "confirm": [
+     "Exécuter sum(up) by (cluster, job) dans l'espace de travail Azure Monitor (Prometheus explorer) ou dans ASC",
+     "Vérifier le rôle Monitoring Data Reader de l'utilisateur ou de l'identité Grafana sur l'espace de travail"
+    ]
+   }
+  ],
+  "customer_questions": [
+   {
+    "id": "which_metrics",
+    "q": "Quelles métriques ou quels jobs précis sont absents, et où les consultez-vous (tableau de bord Grafana, workbook, PromQL, alerte) ?",
+    "why": "Transforme « des métriques sont absentes » en énoncé vérifiable et montre si le problème vient de la collecte ou de l'interrogation."
+   },
+   {
+    "id": "default_metrics",
+    "q": "Les métriques par défaut (`up`, `node_*`, `container_*`, `kube_*`) et les autres métriques de ce cluster sont-elles visibles dans l'espace de travail ? La requête `sum(up) by (cluster, job)` renvoie-t-elle les jobs par défaut (kubelet, cadvisor, node, kube-state-metrics) ?",
+    "why": "Un problème de métriques personnalisées peut en réalité être un problème général d'absence de collecte. Si les métriques par défaut sont aussi absentes, commencez par la chaîne de collecte, pas par le job personnalisé."
+   },
+   {
+    "id": "onset",
+    "q": "Ces métriques ont-elles déjà fonctionné ? Si oui, à quel moment (heure UTC) se sont-elles arrêtées et qu'est-ce qui a changé juste avant (activation, mise à niveau, mise à l'échelle, ConfigMap, réseau, stratégie) ?",
+    "why": "Une heure de début précise permet de la corréler avec des modifications et avec des événements ICM ou de plateforme."
+   },
+   {
+    "id": "scope",
+    "q": "Tous les clusters sont-ils touchés ou seulement celui-ci ? Tous les jobs sont-ils absents ou seulement certains ?",
+    "why": "Distingue un problème de chaîne de collecte touchant tout le cluster d'un problème limité à un job ou à une charge de travail."
+   },
+   {
+    "id": "network",
+    "q": "Le cluster est-il privé, derrière un pare-feu ou un proxy, ou l'espace de travail et le DCE utilisent-ils Private Link (AMPLS) ?",
+    "why": "Les chemins réseau sont une cause majeure de perte totale des données (403 InvalidAccess, connection refused)."
+   },
+   {
+    "id": "custom_cfg",
+    "q": "Les métriques ont-elles été ajoutées via une ConfigMap personnalisée, un PodMonitor ou un ServiceMonitor ? Quels sont l'espace de noms, le service et le port de la cible ?",
+    "why": "Les jobs personnalisés échouent pour d'autres raisons que les jobs par défaut (cible down, chemin/port incorrect, sélecteurs)."
+   },
+   {
+    "id": "throttling",
+    "q": "Le client observe-t-il une limitation ou une utilisation élevée sur l'espace de travail Azure Monitor (Active Time Series % Utilization, Events Per Minute Ingested % Utilization) ?",
+    "why": "Des données intermittentes ou partielles résultent souvent d'une limitation de quota, qui nécessite un ICM pour augmenter la limite au-delà de 100 %."
+   },
+   {
+    "id": "access",
+    "q": "Le client peut-il exécuter des commandes sur le cluster et dans le portail Azure pendant un appel (partage d'écran) et vous envoyer les résultats listés ci-dessous ?",
+    "why": "Nous n'avons pas accès aux ressources du client : chaque élément de preuve provient donc du client."
+   }
+  ],
+  "customer_requests": [
+   {
+    "id": "identifiers",
+    "title": "Identifiants des ressources et fenêtre de temps",
+    "intro": "Nous ne pouvons pas consulter les ressources du client : ces identifiants sont donc les premiers éléments à demander. Tout le reste (DCR, DCE, association, limites de l'espace de travail) s'en déduit.",
+    "items": [
+     {
+      "what": "ID de ressource du cluster AKS",
+      "how": "Portail : cluster > Propriétés > ID de ressource, ou `az aks show -g <rg> -n <cluster> --query id -o tsv`."
+     },
+     {
+      "what": "ID de ressource du cluster Kubernetes avec Azure Arc",
+      "how": "Portail : cluster connecté > Propriétés > ID de ressource, ou `az connectedk8s show -g <rg> -n <cluster> --query id -o tsv`."
+     },
+     {
+      "what": "ID de ressource de l'espace de travail Azure Monitor vers lequel le cluster doit envoyer ses données",
+      "how": "Portail : espace de travail Azure Monitor > Propriétés > ID de ressource. Si le client ne le connaît pas, il figure dans le JSON de la DCR sous `destinations.monitoringAccounts[].accountResourceId`."
+     },
+     {
+      "what": "ID de ressource de la DCR et du DCE (généralement nommés `MSProm-<region>-<cluster>`) et association DCR sur le cluster",
+      "how": "Portail : Monitor > Data Collection Rules et Data Collection Endpoints, ou les commandes de la liste de configuration Azure ci-dessous."
+     },
+     {
+      "what": "ID de ressource d'Azure Managed Grafana, si les données sont absentes dans Grafana",
+      "how": "Portail : ressource Managed Grafana > Propriétés, ainsi que le nom de la source de données Azure Monitor et le tableau de bord ou le panneau concerné."
+     },
+     {
+      "what": "ID d'abonnement, région et fenêtre de temps UTC pendant laquelle la métrique est absente",
+      "how": "Demandez l'horodatage de la première absence et si la métrique manque toujours."
+     }
+    ]
+   },
+   {
+    "id": "screenshots",
+    "title": "Captures d'écran",
+    "intro": "Les captures d'écran montrent ce que voit le client et attestent du symptôme. Demandez que la période et la requête soient visibles.",
+    "items": [
+     {
+      "what": "Le panneau, le workbook ou la requête Prometheus explorer où la métrique est absente, avec la requête complète et la période visibles",
+      "how": "Panneau Grafana (Inspect > Query), workbook, ou espace de travail Azure Monitor > Prometheus explorer."
+     },
+     {
+      "what": "Résultat de `sum(up) by (cluster, job)` pour ce cluster sur la période du problème",
+      "how": "Montre quels jobs remontent des données (node doit valoir 1 ou plus par nœud). Si des jobs par défaut sont absents, il ne s'agit pas seulement d'un problème de métriques personnalisées."
+     },
+     {
+      "what": "Espace de travail Azure Monitor > Metrics : **Active Time Series % Utilization** et **Events Per Minute Ingested % Utilization** (et les limites correspondantes), sur les dernières 24 heures et 7 jours",
+      "how": "Une utilisation supérieure ou égale à 100 % indique une limitation (voir le TSG des limites)."
+     },
+     {
+      "what": "État de la supervision du cluster : cluster > Paramètres Monitor > Managed Prometheus activé et espace de travail sélectionné",
+      "how": "Portail : cluster AKS > Monitor > Monitor Settings (ou Insights > Configure monitoring)."
+     },
+     {
+      "what": "Page des extensions du cluster affichant l'extension `azuremonitor-metrics` et son état d'approvisionnement",
+      "how": "Portail : cluster connecté > Extensions."
+     },
+     {
+      "what": "La page **Targets** de l'interface Prometheus du pod collecteur, affichant le job personnalisé, son état et sa dernière erreur",
+      "how": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090`, puis ouvrir `http://localhost:9090/targets`."
+     }
+    ]
+   },
+   {
+    "id": "cluster_config",
+    "title": "État et configuration du cluster (kubectl, masquer d'abord les secrets)",
+    "intro": "Ce sont les vérifications côté cluster issues des vérifications préalables du wiki et du guide de dépannage public. Demandez au client d'enregistrer les résultats dans des fichiers texte.",
+    "items": [
+     {
+      "what": "État des pods et des charges de travail ama-metrics",
+      "how": "`kubectl get pods -n kube-system -o wide | grep ama-metrics` et `kubectl get ds,deploy -n kube-system | grep ama-metrics`. Attendu : Running avec tous les conteneurs Ready."
+     },
+     {
+      "what": "`kubectl describe` de chaque pod ama-metrics qui n'est pas Ready ou qui a redémarré",
+      "how": "`kubectl describe pod <pod> -n kube-system` (rechercher OOMKilled, les causes de Pending, les échecs de sonde)."
+     },
+     {
+      "what": "Journaux du collecteur, y compris ceux du conteneur précédent en cas de redémarrage",
+      "how": "`kubectl logs <ama-metrics pod> -n kube-system -c prometheus-collector` (ajouter `--previous` après un redémarrage) et `-c addon-token-adapter` pour les erreurs d'authentification."
+     },
+     {
+      "what": "La ConfigMap de paramètres (cibles par défaut, keep lists, ingestion minimale, mode débogage)",
+      "how": "`kubectl get configmap ama-metrics-settings-configmap -n kube-system -o yaml`, et `kubectl get configmap -n kube-system | grep ama-metrics` pour la liste complète."
+     },
+     {
+      "what": "Nœuds, taints et pools Windows",
+      "how": "`kubectl get nodes -o wide` et `kubectl describe nodes | grep -i taint`. Les pools Windows nécessitent les pods `ama-metrics-win-node`."
+     },
+     {
+      "what": "Versions de Kubernetes et du module complémentaire, ainsi que toute modification récente (mise à niveau, mise à l'échelle, stratégie)",
+      "how": "`kubectl version` et le journal d'activité du cluster sur les 14 derniers jours."
+     }
+    ]
+   },
+   {
+    "id": "azure_config",
+    "title": "Configuration des ressources Azure (az CLI ou vue JSON du portail)",
+    "intro": "La configuration côté Azure qui détermine ce qui est collecté et où les données sont envoyées. La vue JSON du portail pour chaque ressource convient également.",
+    "items": [
+     {
+      "what": "Profil Managed Prometheus du cluster",
+      "how": "`az aks show -g <rg> -n <cluster> --query azureMonitorProfile -o json` (métriques activées, liste d'étiquettes autorisées de kube-state-metrics)."
+     },
+     {
+      "what": "Extension Managed Prometheus du cluster",
+      "how": "`az k8s-extension show --name azuremonitor-metrics --cluster-name <cluster> --resource-group <rg> --cluster-type connectedClusters -o json` (état d'approvisionnement, paramètres de configuration)."
+     },
+     {
+      "what": "Associations DCR du cluster",
+      "how": "`az monitor data-collection rule association list --resource <cluster resource ID> -o json`."
+     },
+     {
+      "what": "La DCR Prometheus (destinations, flux de données, référence au DCE)",
+      "how": "`az monitor data-collection rule show --name <dcr> -g <rg> -o json`, ou portail > DCR > vue JSON. La destination doit être l'espace de travail attendu."
+     },
+     {
+      "what": "Le DCE (accès réseau, Private Link)",
+      "how": "`az monitor data-collection endpoint show --name <dce> -g <rg> -o json`."
+     },
+     {
+      "what": "Posture réseau : cluster privé ou non, type de sortie, règles de pare-feu ou de proxy, et AMPLS (modes d'accès et ressources incluses, dont le DCE et l'espace de travail)",
+      "how": "Portail : cluster > Networking ; espace de travail > Networking ; Monitor > Private Link Scopes. Demandez si les points de terminaison Azure Monitor sont autorisés par le pare-feu."
+     },
+     {
+      "what": "Accès réseau public de l'espace de travail et connexions de point de terminaison privé",
+      "how": "Portail : espace de travail Azure Monitor > Networking."
+     }
+    ]
+   },
+   {
+    "id": "custom",
+    "title": "Métriques personnalisées : configuration de scrape et éléments de preuve",
+    "intro": "Pour les métriques personnalisées, nous avons besoin de la configuration exacte et d'une preuve que l'application expose la métrique.",
+    "items": [
+     {
+      "what": "Les ConfigMaps de scrape personnalisées",
+      "how": "`kubectl get configmap ama-metrics-prometheus-config -n kube-system -o yaml`, ainsi que `ama-metrics-prometheus-config-node` et `ama-metrics-prometheus-config-node-windows` si elles sont utilisées. La configuration doit se trouver sous `data.prometheus-config`."
+     },
+     {
+      "what": "Les définitions PodMonitor et ServiceMonitor (groupe d'API `azmonitoring.coreos.com`)",
+      "how": "`kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A -o yaml`. Non pris en charge sur Kubernetes avec Azure Arc d'après le problème connu : vérifiez avant d'y passer du temps."
+     },
+     {
+      "what": "La charge de travail cible : YAML du Service/Pod avec les étiquettes, les noms de port et l'espace de noms",
+      "how": "`kubectl get svc,pods -n <namespace> --show-labels` et `kubectl get svc <name> -n <namespace> -o yaml`. Les sélecteurs PodMonitor/ServiceMonitor doivent correspondre à ces étiquettes."
+     },
+     {
+      "what": "Preuve que le point de terminaison expose la métrique",
+      "how": "Depuis l'intérieur du cluster : `curl http://<pod ip>:<port>/metrics | grep <metric name>`. Notez le chemin, le schéma (http ou https) et l'éventuelle authentification requise par le point de terminaison."
+     },
+     {
+      "what": "Journaux d'analyse de la configuration et de découverte des cibles",
+      "how": "`kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader` et `-c targetallocator` ; la ligne de journal du collecteur qui confirme le chargement de la configuration personnalisée."
+     },
+     {
+      "what": "Les pages `/config` et `/service-discovery` de l'interface Prometheus",
+      "how": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090`, puis `http://localhost:9090/config` et `/service-discovery`. Les jobs personnalisés s'exécutent dans le pod réplica, les jobs node dans les pods ama-metrics-node."
+     },
+     {
+      "what": "Le nom de la métrique, les étiquettes attendues et la requête PromQL utilisée, ainsi que tout relabeling, keep list ou paramètre d'ingestion minimale susceptible de supprimer la série",
+      "how": "Demandez la requête telle qu'elle a été saisie. Vérifiez `metric_relabel_configs` dans le job de scrape et le profil d'ingestion minimale dans la ConfigMap de paramètres."
+     }
+    ]
+   }
+  ],
+  "default_metrics_check": {
+   "ask": "Comme le problème du client porte sur des **métriques personnalisées**, confirmez d'abord un point : **les métriques par défaut (par exemple `up`, `node_*`, `container_*`, `kube_*`) et les autres métriques de ce cluster sont-elles collectées ?** Un problème de métriques personnalisées est parfois en réalité un problème général d'absence de collecte, ce qui change le point de départ.",
+   "ok": "Les métriques par défaut arrivent : la chaîne de collecte (pods, DCR/DCE, réseau, authentification) fonctionne donc, et le problème se limite très probablement au job de scrape personnalisé ou à sa cible.",
+   "none": "Si **aucune métrique** n'est collectée, le job de scrape personnalisé n'est probablement pas en cause. Le cas est désormais défini comme **absence totale des métriques par défaut** : examinez d'abord la chaîne de collecte (pods, DCR/DCE, authentification, réseau, limitation). La configuration personnalisée vient ensuite.",
+   "partial": "Certaines métriques arrivent et d'autres non : le job personnalisé reste donc le principal suspect, mais la chaîne de collecte doit tout de même être vérifiée.",
+   "unsure": "Un problème général de collecte ne peut pas encore être écarté. **Demandez au client d'exécuter `sum(up) by (cluster, job)` pour ce cluster** (Grafana, workbook ou Prometheus explorer de l'espace de travail). Si les jobs par défaut (kubelet, cadvisor, node, kube-state-metrics) sont aussi absents, il ne s'agit pas d'un cas de métriques personnalisées. Cette vérification a été ajoutée à la liste de demandes au client."
+  },
+  "facts": [
+   {
+    "key": "platform",
+    "label": "Plateforme",
+    "ask": "si le cluster du client est un cluster AKS ou un cluster Kubernetes avec Azure Arc",
+    "how_to_get": "Demandez au client, ou consultez le type de ressource du cas de support (Microsoft.ContainerService/managedClusters = AKS, Microsoft.Kubernetes/connectedClusters = Kubernetes avec Azure Arc)."
+   },
+   {
+    "key": "metrics",
+    "label": "Noms de métriques ou de jobs attendus",
+    "ask": "quels noms de métriques ou de jobs sont absents (par exemple redis_up, node_cpu_seconds_total, ou le nom du job)",
+    "how_to_get": "Demandez au client un nom de métrique concret ainsi que le tableau de bord, la requête ou l'alerte où il l'attend."
+   },
+   {
+    "key": "onset",
+    "label": "Début du problème et modifications",
+    "ask": "quand le problème a commencé et ce qui a changé juste avant (activation, mise à niveau, mise à l'échelle, modification de ConfigMap ou du réseau)",
+    "how_to_get": "Demandez l'horodatage (UTC) de la première absence et les modifications récentes. L'historique des modifications de la ressource dans ASC (14 derniers jours) montre les changements du profil du cluster."
+   },
+   {
+    "key": "network",
+    "label": "Posture réseau",
+    "ask": "si le cluster est privé, utilise un pare-feu/NSG/proxy, ou si l'espace de travail/le DCE utilisent Private Link (AMPLS)",
+    "how_to_get": "AKS > Networking (cluster privé, type de sortie), espace de travail > Networking (accès public), associations AMPLS du DCE."
+   },
+   {
+    "key": "custom_cfg",
+    "label": "Configuration de scrape personnalisée",
+    "ask": "comment les métriques personnalisées sont collectées (ConfigMap ama-metrics-prometheus-config, PodMonitor ou ServiceMonitor) et le job ou la cible concerné",
+    "how_to_get": "kubectl get configmap -n kube-system | findstr ama-metrics ; kubectl get podmonitors,servicemonitors -A (azmonitoring.coreos.com)."
+   }
+  ],
+  "analysis_map": [
+   {
+    "meaning": "Le collecteur a manqué de mémoire : des données sont perdues autour de chaque redémarrage ; le volume de métriques est probablement trop élevé pour le pod.",
+    "next": [
+     "Exécutez la vérification de la limitation (une utilisation supérieure à 100 % nécessite un ICM pour augmenter la limite).",
+     "Si la limitation n'est pas en cause, sollicitez l'équipe AKS pour examiner l'allocation des ressources des nœuds (selon la procédure sur l'état des pods)."
+    ]
+   },
+   {
+    "meaning": "Les conteneurs qui ne sont pas Ready ou qui ont redémarré ne collectent ni n'exportent de façon fiable. Un nombre de redémarrages égal au nombre de modifications de la ConfigMap de paramètres est normal.",
+    "next": [
+     "kubectl describe pod <pod> -n kube-system pour Last State et le code de sortie (137 OOMKilled, 143 SIGTERM).",
+     "Examinez les journaux du conteneur redémarré avec --previous."
+    ]
+   },
+   {
+    "meaning": "Aucun pod collecteur n'existe : le module complémentaire n'est pas déployé (ou n'est planifié nulle part).",
+    "next": [
+     "Vérifiez azureMonitorProfile.metrics.enabled sur le cluster et réactivez Managed Prometheus si nécessaire.",
+     "Recherchez des taints, une pression sur les nœuds ou des stratégies d'admission qui bloquent les déploiements."
+    ]
+   },
+   {
+    "meaning": "Sans association DCR, le collecteur n'a aucun espace de travail de destination : rien n'est ingéré.",
+    "next": [
+     "Vérifiez la DCR MSProm-<region>-<cluster> et son onglet Resources.",
+     "Réinitialisez en supprimant la DCR, puis en désactivant et réactivant Managed Prometheus si la DCR est incorrecte."
+    ]
+   },
+   {
+    "meaning": "Une utilisation supérieure ou égale à 100 % signifie que l'espace de travail rejette des données ; proche de la limite, il ne reste aucune marge.",
+    "next": [
+     "Au-delà de 100 % : créez un ICM à l'aide du modèle du TSG des limites (demande basée sur la valeur observée plus une marge).",
+     "Réduisez le volume de séries avec des keep lists ou des intervalles de scrape pendant le traitement de la demande de limite."
+    ]
+   },
+   {
+    "meaning": "L'ingestion dépend d'un chemin privé fonctionnel. Avec l'accès public désactivé et sans lien AMPLS, ou avec un DNS privé défaillant, le collecteur ne peut pas livrer les données.",
+    "next": [
+     "Vérifiez que l'étendue AMPLS contient l'espace de travail et le DCE, ainsi que les modes d'accès.",
+     "Résolvez le nom d'hôte d'ingestion du DCE depuis le cluster ; recherchez 403 InvalidAccess dans mdsd.err."
+    ]
+   },
+   {
+    "meaning": "Le collecteur ne parvient pas à s'authentifier auprès de l'espace de travail ou n'a aucune configuration pour le cluster.",
+    "next": [
+     "kubectl logs <pod> -c addon-token-adapter.",
+     "Confirmez que la DCR, le DCE et l'espace de travail existent et sont liés ; examinez les constats relatifs à AMPLS et au pare-feu."
+    ]
+   },
+   {
+    "meaning": "Le collecteur (ou une cible de scrape) est injoignable : problèmes de DNS, de pare-feu, de proxy ou de TLS.",
+    "next": [
+     "Déterminez si l'adresse en échec est une cible de scrape ou un point de terminaison Azure Monitor.",
+     "Pour les points de terminaison Azure Monitor, suivez le TSG du pare-feu et comparez les points de terminaison requis avec les règles du client."
+    ]
+   },
+   {
+    "meaning": "Ces jobs affichent up=0 : leurs métriques sont donc absentes. Les éléments de preuve indiquent le job, la cible et l'erreur (connection refused, HTTP 404, etc.).",
+    "next": [
+     "Ouvrez la page des cibles de l'interface Prometheus (port-forward 9090) et confirmez l'erreur pour chaque cible.",
+     "Corrigez la charge de travail derrière la cible : Service/endpoints, port, chemin des métriques, authentification ; puis confirmez up{job=...} = 1 dans l'espace de travail."
+    ]
+   },
+   {
+    "meaning": "La configuration personnalisée est rejetée : ses jobs ne sont donc jamais chargés.",
+    "next": [
+     "kubectl logs <operator-targets pod> -c config-reader et -c targetallocator.",
+     "Validez le nom de la ConfigMap, la clé prometheus-config et le YAML."
+    ]
+   },
+   {
+    "meaning": "Les cibles par défaut n'envoient que la liste de métriques sélectionnées ; une métrique par défaut précise peut être absente par conception.",
+    "next": [
+     "Comparez la métrique avec la liste d'ingestion minimale ; ajoutez-la via default-targets-metrics-keep-list ou désactivez le profil (surveillez l'ingestion).",
+     "Les métriques des jobs personnalisés ne sont pas concernées par ce profil."
+    ]
+   },
+   {
+    "meaning": "Un job personnalisé est configuré sur le collecteur réplica ; son état doit être validé cible par cible.",
+    "next": [
+     "Faites un port-forward du pod collecteur vers 9090 et examinez /config, /service-discovery et /targets.",
+     "Vérifiez la charge de travail cible (Service, endpoints, port, chemin)."
+    ]
+   },
+   {
+    "meaning": "À titre informatif : lorsque le mode débogage est désactivé, les métriques réellement collectées ne peuvent pas être inspectées sur le port 9091.",
+    "next": [
+     "Si nécessaire uniquement, activez brièvement le mode débogage (il peut affecter les performances) et examinez 127.0.0.1:9091/metrics."
+    ]
+   },
+   {
+    "meaning": "Les limites de longueur ou de nombre d'étiquettes peuvent faire échouer tout le job de scrape.",
+    "next": [
+     "Lisez l'erreur exacte sur la page des cibles et réduisez la taille ou le nombre d'étiquettes du job concerné."
+    ]
+   },
+   {
+    "meaning": "Bruit informatif fréquent dans les collecteurs sains. Il ne compte que si les mêmes journaux montrent aussi des erreurs d'authentification, de limitation ou de réseau.",
+    "next": [
+     "N'arrêtez pas l'investigation sur ces lignes ; traitez en priorité les constats Critical et Warning."
+    ]
+   }
+  ],
+  "wiki": {
+   "index": {
+    "why": "Point d'entrée de tout cas Managed Prometheus : classer, exécuter les deux vérifications préalables, puis orienter vers le bon TSG."
+   },
+   "landing": {
+    "why": "Limites de prise en charge et modèles d'ICM utilisés pour l'escalade vers le PG."
+   },
+   "tsgCollection": {
+    "why": "TSG principal pour les métriques absentes en totalité ou en partie : vérification de la limitation, validation des données dans l'espace de travail, vérification de la DCR, état des pods, journaux."
+   },
+   "tsgNode": {
+    "why": "Seul le job node (node-exporter, métriques hôte kubelet/cAdvisor) est down alors que les autres jobs sont up."
+   },
+   "tsgKsmLabels": {
+    "why": "Les métriques kube_*_labels / annotations ont perdu leurs étiquettes : vérifiez metricLabelsAllowlist dans l'azureMonitorProfile du cluster."
+   },
+   "tsgLimits": {
+    "why": "Comment demander une augmentation des limites d'ingestion, de requête et de règles, et quel modèle d'ICM utiliser."
+   },
+   "tsgFirewall": {
+    "why": "Erreurs Connection refused / Unavailable : points de terminaison de l'agent bloqués par un pare-feu, un NSG ou un proxy."
+   },
+   "tsgAmpls": {
+    "why": "403 InvalidAccess dans mdsd.err : DCE inaccessible via Private Link, ou mode d'accès / étendue AMPLS mal configuré."
+   },
+   "tsgSelfManaged": {
+    "why": "Hors périmètre du module complémentaire AKS : Prometheus local ou sur machine virtuelle utilisant remote write."
+   },
+   "tsgResourceCentric": {
+    "why": "Le point d'entrée « view workspace metrics » du portail est absent du panneau de la ressource, ou erreurs d'autorisation dans un contexte de ressource."
+   },
+   "tsgAlerts": {
+    "why": "Problèmes d'évaluation des règles ; pertinent lorsque la « métrique absente » est le résultat d'une règle d'enregistrement."
+   },
+   "tsgQueryWorkbook": {
+    "why": "Les données existent mais ne peuvent pas être interrogées depuis un workbook, l'explorer ou Grafana."
+   },
+   "htPodStatus": {
+    "why": "Vérification préalable 1 : pods Running avec 2/2 conteneurs, causes des redémarrages, OOMKilled, pods Pending ou absents."
+   },
+   "htLogs": {
+    "why": "Quel fichier journal répond à quel symptôme (mdsd.err, collector-log.txt, MetricsExtensionConsoleDebugLog.log, addon-token-adapter, config-reader, targetallocator)."
+   },
+   "htQueryAmw": {
+    "why": "Vérification préalable 2 : confirmer ce que l'espace de travail reçoit réellement (sum(up) by (cluster, job))."
+   },
+   "htEnableDisable": {
+    "why": "Désactivation/activation propre lorsque la DCR ou l'association est incorrecte, ou pour changer d'espace de travail."
+   },
+   "refArchitecture": {
+    "why": "Composants et chemin des données : prometheus-collector, collecteur OTel, Metrics Extension, DCE, espace de travail."
+   },
+   "refKubectl": {
+    "why": "Aide-mémoire des commandes."
+   },
+   "refQa": {
+    "why": "FAQ de la session d'approfondissement (points de terminaison privés, AMPLS, Arc)."
+   },
+   "labConfigMap": {
+    "why": "Atelier pratique : fonctionnement d'un job de scrape par ConfigMap personnalisée et comment l'analyser dans ASC."
+   },
+   "labPodMonitor": {
+    "why": "Atelier pratique : scrape personnalisé basé sur les CRD et rôle du pod operator-targets."
+   },
+   "labWindows": {
+    "why": "Collecte sur les nœuds Windows (ama-metrics-win-node)."
+   },
+   "labAmpls": {
+    "why": "Atelier pratique de configuration d'AMPLS ; utile pour reproduire le comportement de Private Link."
+   },
+   "labGeneral": {
+    "why": "Atelier d'apprentissage de bout en bout sur le produit."
+   }
+  },
+  "starter_project": {
+   "prerequisites": [
+    "Azure CLI (az) connecté avec un compte pouvant lire le cluster AKS, l'espace de travail Azure Monitor et les ressources DCR/DCE/AMPLS",
+    "kubectl dans le PATH (et kubelogin si le cluster utilise l'authentification Microsoft Entra ; az aks install-cli installe les deux)",
+    "Autorisation d'obtenir les informations d'identification utilisateur AKS, de lister les pods, de lire les ConfigMaps et les CRD, de lire les journaux des pods et d'exécuter des commandes dans le conteneur prometheus-collector (exec)",
+    "Monitoring Reader (ou équivalent) sur l'espace de travail Azure Monitor pour lire les métriques d'ingestion"
+   ],
+   "outputs": [
+    [
+     "technical-report.html / technical-report.txt",
+     "Environnement, constats classés Critical/Warning/Info, étapes de dépannage, graphiques d'ingestion sous forme d'images, documentation officielle"
+    ],
+    [
+     "evidence-report.txt",
+     "Tous les fichiers collectés dans un seul document texte (DCR/DCE/AMPLS, journaux kubectl, recherche d'erreurs dans les conteneurs, ConfigMaps, moniteurs)"
+    ],
+    [
+     "ingestion-status.txt and ingestion-*.png",
+     "Événements par minute et séries temporelles actives : limite, utilisation, taux d'utilisation, pic, graphiques en courbes"
+    ],
+    [
+     "*-container-search.txt",
+     "Recherche d'erreurs/avertissements/échecs exécutée dans chaque conteneur prometheus-collector (kubectl exec -i ... -- /bin/bash)"
+    ],
+    [
+     "collection-issues.txt",
+     "Ce qui n'a pas pu être collecté (Unknown n'équivaut pas à sain)"
+    ]
+   ]
+  }
+ },
+ "patterns": {
+  "flags": {
+   "oomkill": "oom ?kill|code (?:de sortie )?137|manque de m[eé]moire|m[eé]moire (?:insuffisante|satur[eé]e|[eé]puis[eé]e)|plus de m[eé]moire",
+   "crashloop": "crash ?loop|boucle de red[eé]marrage|red[eé]marr\\w* en boucle|\\bplant(?:e|ent|age|ages)\\b|\\bcrash(?:e|ent|es)\\b",
+   "restarts": "red[eé]marr\\w*|relanc[eé]\\w*",
+   "after_scale": "mise [àa] l['’][eé]chelle|mont[eé]e en charge|mont[eé]e en puissance|autoscal\\w*|\\bscal(?:e|ed|ing)\\b|ajout d(?:e|['’]un|es) n[oœ]uds?|ajout de pools?|redimensionn\\w*",
+   "intermittent": "intermittent\\w*|va-et-vient|vont et viennent|appar\\w+ et dispar\\w+|dispara\\w+ (?:puis|et) r?appar\\w+|par moments|parfois|de temps en temps|\\btrous?\\b|\\blacunes?\\b|instable|fluctu\\w+|en dents de scie|sporadique\\w*|par intermittence",
+   "throttle": "limitation|throttl\\w*|quota|limite (?:atteinte|d[eé]pass[eé]e|de d[eé]bit)|limites? d['’](?:ingestion|s[eé]ries|[eé]v[eé]nements)|d[eé]pass\\w* (?:la |le |les |sa |son )?(?:limite|quota|seuil|100)|100 ?%|taux d['’]utilisation|utilisation (?:[àa] |de |au-dessus de |sup[eé]rieure [àa] )?100|saturation|satur[eé]e?s?\\b",
+   "more_series": "cardinalit[eé]|plus de s[eé]ries|(?:augmentation|hausse|explosion|pic|croissance) (?:soudaine |brutale )?(?:des |du nombre de |du volume de |de l['’]|de la |du )?(?:s[eé]ries|m[eé]triques|ingestion|volume|volum[eé]trie)|s[eé]ries suppl[eé]mentaires",
+   "private_network": "cluster priv[eé]|aks priv[eé]|priv[eé] aks|private (?:aks|cluster)|private link|private endpoint|lien priv[eé]|liaison priv[eé]e|points? de terminaison priv[eé]s?|endpoints? priv[eé]s?|r[eé]seau (?:priv[eé]|restreint|isol[eé]|ferm[eé]|verrouill[eé])|\\budr\\b|egress|sortie (?:sortante |internet |du cluster )?(?:bloqu[eé]e|restreinte|filtr[eé]e)|verrouill[eé]\\w*|isol[eé]e? d['’]internet|\\bvnet\\b",
+   "ampls": "ampls|private link scope|privatelink|[eé]tendue (?:de )?(?:liaison|lien) priv[eé]e|p[eé]rim[eè]tre (?:de )?(?:liaison|lien) priv[eé]",
+   "firewall_proxy": "pare-?feux?|\\bnsg\\b|\\bproxy\\b|\\bproxies\\b|bloqu[eé]e?s?\\b|bloquent|bloquer|liste (?:blanche|d['’]autorisation|d['’]adresses autoris[eé]es)|filtrage (?:r[eé]seau|sortant)|allow ?list",
+   "https_proxy": "proxy https?|proxy d['’]entreprise https?|https?-proxy",
+   "conn_refused": "connexion (?:refus[eé]e|[eé]chou[eé]e|impossible|interrompue|perdue|expir[eé]e)|erreurs? de connexion|refus de connexion|connection (?:refused|error)|impossible de se connecter|injoignable\\w*|indisponible\\w*|d[eé]lai (?:d['’]attente )?(?:expir[eé]|d[eé]pass[eé]|[eé]coul[eé])|expiration du d[eé]lai|\\btimeouts?\\b|dial tcp",
+   "error_403": "\\b403\\b|invalidaccess|\\binterdit\\w*|acc[eè]s (?:refus[eé]|interdit|non autoris[eé])",
+   "error_404": "\\b404\\b|introuvable\\w*|non trouv[eé]\\w*|pas trouv[eé]\\w*|ressource inconnue",
+   "auth": "non autoris[eé]\\w*|\\b401\\b|\\bjetons?\\b|identit[eé] (?:manag[eé]e|g[eé]r[eé]e)|[eé]checs? d['’]authentification|erreurs? d['’](?:authentification|authent)|authentification (?:[eé]chou[eé]e|en [eé]chec|refus[eé]e)|addon-token",
+   "no_config_present": "aucune configuration (?:pr[eé]sente|trouv[eé]e|disponible)|pas de configuration pr[eé]sente",
+   "after_change": "(?:apr[eè]s|depuis|suite [àa]|[àa] la suite (?:de |d['’]))(?: (?:une?|la|le|les|cette|ce|des|de la|du|l['’]|d['’]une?|d['’]))? ?(?:mises? [àa] (?:jour|niveau)|changements?|modifications?|migration|d[eé]ploiement|activation|upgrade|update|mise en place|configuration)|a commenc[eé] apr[eè]s|commenc[eé] apr[eè]s|r[eé]cemment (?:modifi|mis [àa] jour|chang|migr|d[eé]ploy|mont[eé]\\w* en version)\\w*|juste apr[eè]s",
+   "enable": "(?:vien[ts]|vient) d['’](?:activer|[eê]tre activ[eé]\\w*)|nouvellement activ\\w*|r[eé]cemment activ\\w*|fra[iî]chement activ\\w*|onboard\\w*|premi[eè]re (?:fois|activation)|jamais (?:fonctionn|march|vu)\\w*|n['’]a jamais (?:fonctionn|march)\\w*|nouveau cluster|managed prometheus (?:activ[eé]|enabled)|activ\\w* (?:de |d['’])?managed prometheus",
+   "workspace_switch": "(?:chang\\w*|bascul\\w*|migr\\w*|nouvel|nouveau|autre|diff[eé]rent\\w*)(?: (?:de |du |d['’]|l['’]|le |la |un |une |des |vers |vers un |vers le )?){0,2}(?:l['’])?(?:espace de travail|workspace)|(?:espace de travail|workspace)(?: azure monitor)? (?:diff[eé]rent|chang[eé]|modifi[eé]|nouveau|autre)",
+   "config_change": "settings[- ]configmap|ama-metrics-settings|keep ?list|liste de conservation|nodeexporter|cibles? par d[eé]faut|configmap de param[eè]tres|configmap (?:des )?param[eè]tres|d[eé]sactiv\\w+ (?:les? |la |les |l['’])?(?:cibles?|node|par d[eé]faut|(?:le )?job node)",
+   "minimal": "ingestion minimale|profil (?:d['’]ingestion )?minimal\\w*|keep ?list|liste de conservation|liste des m[eé]triques conserv[eé]es",
+   "node_job": "job node|job du node|m[eé]triques? (?:du )?node\\b|m[eé]triques? des n[oœ]uds|node[- ]exporter|nodeexporter|node_(?:cpu|memory)\\w*[^.\\n]{0,50}\\b(?:manquant\\w*|manque\\w*|dispara\\w+|disparu\\w*|aucune donn[eé]e|vide|absent\\w*|introuvable\\w*|pas (?:disponible|collect[eé]\\w*|affich[eé]\\w*)|n['’]appara\\w+)",
+   "labels_missing": "[eé]tiquettes? (?:sont |est )?(?:manquantes?|absentes?|disparu\\w*|perdues?)|labels? (?:sont |est )?(?:manquants?|absents?|disparu\\w*|perdus?)|(?:manque|absence|perte|disparition) d(?:es?|['’]) ?(?:[eé]tiquettes|labels?)|(?:[eé]tiquettes|labels?) manquant\\w*|annotations|labelsallowlist|liste d['’][eé]tiquettes autoris[eé]es|liste (?:autoris[eé]e|d['’]autorisation) (?:d['’]|des )?(?:[eé]tiquettes|labels)",
+   "metric_specific": "une m[eé]trique (?:pr[eé]cise|sp[eé]cifique|particuli[eè]re)|m[eé]trique (?:pr[eé]cise|sp[eé]cifique)|une seule m[eé]trique|cette m[eé]trique|seulement une m[eé]trique|uniquement une m[eé]trique",
+   "custom_cfg": "personnalis[eé]\\w*|prometheus-config|configmap (?:de )?(?:scrape|job|config\\w*)|configuration (?:de )?scrape|jobs? (?:de )?scrape|m[eé]triques? (?:propres?|applicatives?|m[eé]tier|de l['’]application|de notre application|de leur application)|exportateurs?|\\bexporters?\\b|redis|apache|nginx|\\bcustom\\b",
+   "podmonitor": "moniteurs? de pods?|pod-?monitors?",
+   "servicemonitor": "moniteurs? de services?|service-?monitors?",
+   "config_error": "invalide\\w*|erreurs? d['’]analyse|erreurs? de (?:parsing|syntaxe)|erreurs? yaml|yaml (?:invalide|incorrect|mal form[eé])|configuration (?:incorrecte|rejet[eé]e)|mal form[eé]\\w*|unmarshal|config-reader|[eé]chec d['’]analyse",
+   "basic_auth": "authentification (?:de base|basic|bearer)|basic auth|jetons? porteur|bearer token|en-?t[eê]tes? d['’]autorisation|en-?t[eê]tes? authorization|(?:point|points) de terminaison (?:avec|n[eé]cessitant|exigeant|prot[eé]g[eé]\\w* par) (?:une )?authentification|endpoints? (?:avec|n[eé]cessitant|exigeant) (?:une )?authentification|(?:n[eé]cessite|requiert|exige) une authentification|authentification requise",
+   "scrape_failed": "cibles? (?:est |sont )?(?:down|hors service|hors ligne|injoignables?|en panne|inaccessibles?)|\\bup ?(?:==|=) ?0|[eé]checs? (?:du |de |des )?(?:scrape|scraping)|scrape (?:[eé]chou[eé]|en [eé]chec|en erreur)|erreurs? (?:de |du |lors du )?scrape|impossible de (?:scraper|collecter)|[eé]chec de (?:la )?collecte|target down",
+   "arc": "\\barc\\b|kubernetes avec (?:azure )?arc|compatible arc|activ\\w+ pour arc|aks edge|connectedk8s|cluster connect[eé] (?:[àa] )?arc",
+   "windows": "n[oœ]uds? windows|pools? windows|win-node",
+   "grafana_only": "donn[eé]es? (?:sont |est |se trouvent )?(?:bien )?(?:pr[eé]sentes?|visibles?|disponibles?)|donn[eé]es? (?:sont |est |existent |se trouvent )dans (?:le |l['’])?(?:espace de travail|workspace|portail|asc)|(?:peut|peuvent|peux|pouvons|on peut|il peut) (?:voir|interroger|requ[eé]rir|consulter) .{0,40} (?:dans|depuis|via|sur) (?:le |l['’]|la )?(?:portail|portal|espace de travail|workspace|asc)|(?:uniquement|seulement|que) (?:dans |sur |via |en passant par )?grafana|(?:fonctionne|fonctionnent|visibles?|ok) (?:dans|sur) (?:le |l['’])?(?:portail|portal|espace de travail|workspace|asc)",
+   "ad_block": "ad ?block|bloqueurs? (?:de )?(?:publicit[eé]s?|pubs?)|extensions? (?:de |du |d['’])?(?:navigateur|bloquage)|adblock",
+   "case": "sensib\\w+ [àa] la casse|insensible [àa] la casse|majuscules?|minuscules?"
+  },
+  "scenario_hints": {
+   "all_default": [
+    [
+     "(?:aucune?|pas de|plus de|z[eé]ro) (?:donn[eé]es?|m[eé]triques?)(?! personnalis)(?: prometheus)?",
+     3
+    ],
+    [
+     "\\brien\\b",
+     2
+    ],
+    [
+     "\\bvides?\\b",
+     2
+    ],
+    [
+     "toutes les (?:m[eé]triques|jobs|donn[eé]es)(?: par d[eé]faut)?|m[eé]triques par d[eé]faut (?:sont )?(?:toutes )?(?:absentes|manquantes)|toutes? absentes?",
+     3
+    ],
+    [
+     "(?:cess[eé]|arr[eê]t[eé]) (?:d['’]|de |du )?(?:arriver|remonter|collecter|envoyer|s['’]afficher|recevoir|circuler|[eé]tre (?:collect|envoy)\\w*)|ne remontent? plus|plus de (?:donn[eé]es|m[eé]triques)|plus aucune? (?:donn[eé]e|m[eé]trique)",
+     3
+    ],
+    [
+     "activ\\w+ .{0,40}(?:mais|et) (?:aucun\\w*|rien|pas de)",
+     3
+    ],
+    [
+     "compl[eè]te(?:ment)?|enti[eè]re(?:ment)?|totale(?:ment)?|\\bchaque\\b",
+     1.5
+    ],
+    [
+     "(?:espace de travail|workspace)(?: azure monitor)? (?:est )?vide",
+     3
+    ],
+    [
+     "(?:aucune?|pas de) (?:donn[eé]es?|m[eé]triques?)(?! personnalis) (?:dans|depuis|provenant|en provenance)",
+     2
+    ]
+   ],
+   "partial_default": [
+    [
+     "\\bcertain(?:e|es|s)?\\b|\\bquelques?\\b",
+     2
+    ],
+    [
+     "\\bseul(?:e|es|s|ement)?\\b|\\buniquement\\b",
+     1.5
+    ],
+    [
+     "partiel\\w*|partiellement",
+     3
+    ],
+    [
+     "un seul job|job unique|certains jobs|quelques jobs|certains jobs de scrape",
+     3
+    ],
+    [
+     "[eé]tiquettes? (?:sont |est )?(?:manquantes?|absentes?|disparu\\w*)|labels? (?:sont |est )?(?:manquants?|absents?|disparu\\w*)|(?:perte|absence|manque) d['’](?:[eé]tiquettes|labels)",
+     3
+    ],
+    [
+     "intermittent\\w*|\\btrous?\\b|\\blacunes?\\b|appar\\w+ et dispar\\w+|par moments|parfois",
+     3
+    ],
+    [
+     "job node|m[eé]triques? node\\b|m[eé]triques? des n[oœ]uds|node-exporter",
+     3
+    ],
+    [
+     "m[eé]trique (?:pr[eé]cise|sp[eé]cifique)|m[eé]triques? par d[eé]faut (?:pr[eé]cises?|sp[eé]cifiques?)",
+     2
+    ],
+    [
+     "n[oœ]uds? windows",
+     1
+    ]
+   ],
+   "custom": [
+    [
+     "personnalis[eé]\\w*",
+     4
+    ],
+    [
+     "moniteurs? de (?:pod|service)s?",
+     4
+    ],
+    [
+     "configuration (?:de )?scrape|config\\w* (?:de )?scrape|jobs? de scrape",
+     2.5
+    ],
+    [
+     "(?:propres?|nos|ses|leurs?) (?:m[eé]triques|applications?)|m[eé]triques? propres?|propre application",
+     3
+    ],
+    [
+     "exportateurs?|m[eé]triques? (?:applicatives?|de l['’]application|m[eé]tier)",
+     3
+    ],
+    [
+     "cibles? (?:est |sont )?(?:down|hors ligne|injoignables?|en panne|inaccessibles?)",
+     1.5
+    ]
+   ]
+  },
+  "negation": "\\bpas (?:de|d['’]|du|des|un|une|le|la|les|l['’])|\\baucune?s?\\b|\\bsans\\b|\\bjamais\\b|\\bni\\b|\\bnon\\b|\\bnul(?:le)?s?\\b",
+  "conjunction": "\\b(?:mais|cependant|toutefois|pourtant|alors que|tandis que|sauf|bien que|m[eê]me si|par contre|en revanche|n[eé]anmoins|sinon|puis)\\b",
+  "yes": "oui|ouais|ouep|correct|exact(?:ement)?|c['’]est (?:[cç]a|bien [cç]a|correct|exact|bon|juste)|tout [àa] fait|d['’]accord|ok(?:ay)?|confirm\\w*|valid\\w*|bien s[uû]r|absolument|affirmatif|en effet|parfait|[cç]a correspond|cela correspond|[cç]a colle|exactement|vrai",
+  "no": "non|nope|pas vraiment|pas du tout|plut[oô]t non|jamais|rester en anglais|garder l['’]anglais|continuer en anglais|faux",
+  "done": "c['’]est tout|[cç]a (?:sera )?(?:tout|suffit)|c['’]est (?:bon|fini|termin[eé])|rien d['’]autre|rien de plus|rien [àa] ajouter|plus rien|aucun autre|pas d['’]autre|termin[eé]e?s?|fini|continu\\w+|poursuiv\\w+|suivant\\w*|suite|passons|passer|on continue|allons-y|proc[eé]d\\w+|valid\\w+|ignorer|sauter|skip|next",
+  "report": "\\b(?:g[eé]n[eèé]r\\w+|cr[eé](?:er|ez|e|ons)|[eé]crire|[eé]crivez|r[eé]dige\\w*|produi\\w+|fournir|fournissez|donne\\w*[- ]?moi|pr[eé]par\\w+|faire|faites|construi\\w+|[eé]tablir|[eé]tablissez)\\b.*\\brapport\\b|^\\s*rapport\\s*$|\\b(?:je veux|je voudrais|j['’]aimerais|besoin d['’]?(?:un |le )?)\\b.*\\brapport\\b",
+  "restart": "\\b(?:nouveau cas|nouvelle affaire|nouvelle demande|recommenc\\w+|r[eé]initialis\\w+|remise [àa] z[eé]ro|repartir de z[eé]ro|reprendre [àa] z[eé]ro|(?:d[eé]marrer|commencer|ouvrir) un nouveau cas|autre cas|red[eé]marrer le cas)\\b",
+  "none_words": "\\b(?:non|rien|nulle part|pas du tout|manquent? aussi|[eé]galement manquantes?|aussi manquantes?|toutes? (?:les )?m[eé]triques? (?:sont )?(?:manquantes?|absentes?)|tout est manquant|tout manque|aucune? (?:des |de |donn[eé]e|m[eé]trique)|pas (?:du tout )?(?:collect|re[cç]u|visible|disponible|pr[eé]sent)\\w*|ne (?:sont|est) (?:pas|plus) (?:collect|re[cç]u|visible|disponible|pr[eé]sent)\\w*|n['’](?:est|ont|arrive|arrivent|remonte|remontent) (?:pas|plus|rien))\\b",
+  "ok_words": "\\b(?:oui|ouais|ok|okay|correct\\w*|bon|bonne?s?|bien|fonctionn\\w*|marche\\w*|sains?|saines?|visibles?|collect[eé]e?s?|arriv\\w+|remont\\w+|normal\\w*|normaux|pr[eé]sent\\w*|disponibles?)\\b",
+  "some_words": "\\b(?:certain(?:e|es|s)?|quelques?|partiel\\w*|partiellement|seulement|uniquement|seul(?:e|es|s)?|une partie|en partie|pour partie|pas toutes?|pas tous)\\b",
+  "healthy": "\\b(?:fonctionn\\w*|marche\\w*|ok|okay|correct\\w*|sains?|saines?|disponibles?|visibles?|pr[eé]sent\\w*|arriv\\w+|remont\\w+|normal\\w*|normaux|nickel)\\b",
+  "broken": "\\b(?:manquant\\w*|manque\\w*|manquer|absent\\w*|absence|disparu\\w*|dispara\\w+|vides?|pas|non|arr[eê]t[eé]\\w*|en [eé]chec|[eé]chou\\w+|introuvable\\w*|perdu\\w*|jamais|sans|aucune?s?)\\b|\\bn['’]",
+  "default_ok": "m[eé]triques?(?: standard| par d[eé]faut)(?: (?!ne\\b|n['’]|pas\\b|non\\b|jamais\\b|sans\\b|plus\\b|aucune?s?\\b|ni\\b)\\w+){0,3}? (?:sont |semblent |paraissent |restent |est |reste |sont toutes )?(?:bien |toujours )?(?:ok|okay|correct\\w*|fonctionn\\w*|marche\\w*|sains?|saines?|disponibles?|visibles?|pr[eé]sent\\w*|collect[eé]\\w*|normal\\w*|normaux|remont\\w+|arriv\\w+|nickel|en ordre)|(?:jobs|cibles|collecte) par d[eé]faut(?: (?!ne\\b|n['’]|pas\\b|non\\b|jamais\\b|sans\\b|plus\\b|aucune?s?\\b|ni\\b)\\w+){0,3}? (?:sont |semblent |paraissent |restent |est |reste )?(?:bien |toujours )?(?:ok|okay|correct\\w*|fonctionn\\w*|marche\\w*|sains?|saines?|disponibles?|visibles?|pr[eé]sent\\w*|collect[eé]\\w*|normal\\w*|normaux|remont\\w+|arriv\\w+|nickel|en ordre)|(?:les )?autres (?:m[eé]triques|jobs|cibles)(?: (?!ne\\b|n['’]|pas\\b|non\\b|jamais\\b|sans\\b|plus\\b|aucune?s?\\b|ni\\b)\\w+){0,2}? (?:sont |semblent |paraissent |restent )?(?:bien |toujours )?(?:ok|okay|correct\\w*|fonctionn\\w*|marche\\w*|sains?|saines?|disponibles?|visibles?|pr[eé]sent\\w*|collect[eé]\\w*|normal\\w*|normaux|remont\\w+|arriv\\w+|nickel|en ordre)|(?:ok|okay|bonnes?|correctes?|fonctionnelles?) pour (?:les )?(?:m[eé]triques|jobs|cibles) par d[eé]faut|tout (?:va bien|fonctionne|est ok) (?:pour|sur) (?:les )?(?:m[eé]triques|jobs|cibles) par d[eé]faut"
+ }
+}

@@ -89,7 +89,7 @@ def make_handler(state: AppState):
                 case = state.cases.get(case_id)
                 if case is None:
                     return self._json(HTTPStatus.NOT_FOUND, {"error": "Unknown case."})
-                return self._json(HTTPStatus.OK, {"caseId": case.id, "stage": case.stage, "transcript": case.transcript})
+                return self._json(HTTPStatus.OK, {"caseId": case.id, "stage": case.stage, "transcript": case.transcript, "summary": state.engine.summary(case)})
             return self._json(HTTPStatus.NOT_FOUND, {"error": "Not found."})
 
         def _read_json(self) -> dict | None:
