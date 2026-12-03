@@ -7,7 +7,8 @@ import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from urllib.request import urlopen
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 os.environ["PROMETHEUS_GUIDE_AI"] = "off"  # the server test must not start the real model
 
@@ -229,6 +230,52 @@ class RunnerTests(unittest.TestCase):
 
 
 class StatusEndpointTests(unittest.TestCase):
+    def tearDown(self):
+        llm._selected, llm._off = "", False
+
+    def test_the_model_can_be_chosen_from_the_menu_and_the_choice_is_used(self):
+        with patch.object(llm, "_executable", return_value="C:\\tools\\copilot.exe"), patch.dict(os.environ, {"PROMETHEUS_GUIDE_AI": ""}):
+            self.assertIn("gpt-5.6-sol", [item["id"] for item in llm.status()["models"]])
+            self.assertFalse(llm.select("not-a-model"))
+            self.assertTrue(llm.select("gpt-5.6-sol"))
+            seen = {}
+
+            def run(command, **kwargs):
+                seen["command"] = command
+                return subprocess.CompletedProcess(command, 0, stdout="hello", stderr="")
+
+            with patch("subprocess.run", run):
+                llm.complete("the prompt")
+            self.assertEqual(seen["command"][seen["command"].index("--model") + 1], "gpt-5.6-sol")
+            self.assertTrue(llm.select("off"))
+            self.assertFalse(llm.enabled())
+            self.assertIsNone(brain.default())
+            self.assertTrue(llm.status()["off"])
+
+    def test_the_ui_can_switch_the_model_and_unknown_models_are_refused(self):
+        httpd = server.serve(port=0)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{httpd.server_address[1]}"
+
+        def post(model):
+            request = Request(base + "/api/ai/model", data=json.dumps({"model": model}).encode(), headers={"Content-Type": "application/json"})
+            try:
+                with urlopen(request, timeout=10) as response:
+                    return response.status, json.load(response)
+            except HTTPError as error:
+                return error.code, json.load(error)
+
+        try:
+            with patch.object(llm, "_executable", return_value="C:\\tools\\copilot.exe"), patch.dict(os.environ, {"PROMETHEUS_GUIDE_AI": ""}):
+                self.assertEqual(post("not-a-model")[0], 400)
+                status, body = post("gpt-5.6-sol")
+                self.assertEqual((status, body["model"], body["enabled"]), (200, "gpt-5.6-sol", True))
+                self.assertEqual(post("off")[1]["enabled"], False)
+            self.assertEqual(post("gpt-5.6-sol")[0], 400)  # the AI is not available at all (AI switched off in these tests)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
     def test_the_ui_can_ask_whether_ai_is_on(self):
         httpd = server.serve(port=0)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
