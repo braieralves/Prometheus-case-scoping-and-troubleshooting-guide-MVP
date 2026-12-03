@@ -4,7 +4,7 @@
       "label": "Complete default metrics missing",
       "summary": "No Prometheus data from the cluster reaches the Azure Monitor workspace (for example every job is missing from the up query, or Grafana dashboards backed by default metrics are empty).",
       "examples": ["No Prometheus data in Grafana", "Azure Monitor workspace is empty", "Metrics stopped flowing after a change or cluster update", "Enabled Managed Prometheus but nothing shows up"],
-      "decision_hint": "Scope with the up query first: sum(up) by (cluster, job) in the workspace. If no job is reporting, work the pipeline end to end: pods, DCR/DCE, authentication, network, throttling.",
+      "decision_hint": "Scope with the up query first: run `sum(up) by (cluster, job)` in ASC (Azure Monitor Workspace > Query Prometheus Endpoint). If no job is reporting, work the pipeline end to end: pods, DCR/DCE, authentication, network, throttling.",
       "public": "The public troubleshooting guide checks, in this order: ingestion throttling, pod status, container logs, then the Prometheus UI and debug mode."
     },
     "partial_default": {
@@ -113,12 +113,12 @@
     "ok": "Default metrics are flowing, so the collection pipeline (pods, DCR/DCE, network, authentication) is working and the problem is most likely limited to the custom scrape job or its target.",
     "none": "If **no metrics at all** are collected, the custom scrape job is probably not the cause. This case is now scoped as **complete default metrics missing**: work the pipeline first (pods, DCR/DCE, authentication, network, throttling). The custom configuration comes second.",
     "partial": "Some metrics flow and others do not, so the custom job stays the main suspect, but the pipeline still needs to be checked.",
-    "unsure": "A general collection problem can't be ruled out yet. **Ask the customer to run `sum(up) by (cluster, job)` for this cluster** (Grafana, workbook or the workspace Prometheus explorer). If the default jobs (kubelet, cadvisor, node, kube-state-metrics) are missing too, this is not a custom-metrics case. This check was added to the customer request list."
+    "unsure": "A general collection problem can't be ruled out yet. **Run `sum(up) by (cluster, job)` for this cluster yourself in ASC (Azure Monitor Workspace > Query Prometheus Endpoint)**; only if the workspace is not visible there, ask the customer to run it in Grafana, a workbook or the workspace Prometheus explorer. If the default jobs (kubelet, cadvisor, node, kube-state-metrics) are missing too, this is not a custom-metrics case. This check was added to the customer request list."
   },
 
   "customer_questions": [
     {"id": "which_metrics", "q": "Which exact metric(s) or job(s) are missing, and where do you look at them (Grafana dashboard, workbook, PromQL, alert)?", "why": "Turns 'metrics are missing' into a testable statement and shows whether the problem is collection or querying."},
-    {"id": "default_metrics", "scope": "custom", "q": "Are the default metrics (`up`, `node_*`, `container_*`, `kube_*`) and other metrics from this cluster visible in the workspace? Does `sum(up) by (cluster, job)` return the default jobs (kubelet, cadvisor, node, kube-state-metrics)?", "why": "A custom-metrics complaint can be a general 'no metrics collected' problem. If default metrics are also missing, start with the pipeline, not the custom job."},
+    {"id": "default_metrics", "scope": "custom", "q": "Are the default metrics (`up`, `node_*`, `container_*`, `kube_*`) and other metrics from this cluster visible in the workspace? You can check this yourself: `sum(up) by (cluster, job)` in ASC (Azure Monitor Workspace > Query Prometheus Endpoint) should return the default jobs (kubelet, cadvisor, node, kube-state-metrics).", "why": "A custom-metrics complaint can be a general 'no metrics collected' problem. If default metrics are also missing, start with the pipeline, not the custom job."},
     {"id": "onset", "q": "Did these metrics ever work? If so, when did they stop (UTC time) and what changed just before (enable, upgrade, scale, ConfigMap, network, policy)?", "why": "A clear start time correlates with changes and with ICM or platform events."},
     {"id": "scope", "q": "Are all clusters affected or only this one? Are all jobs missing, or only some?", "why": "Separates cluster-wide pipeline problems from a single job or workload problem."},
     {"id": "network", "q": "Is the cluster private, behind a firewall/proxy, or are the workspace and DCE using Private Link (AMPLS)?", "why": "Network paths are a leading cause of complete loss of data (403 InvalidAccess, connection refused)."},
@@ -149,7 +149,7 @@
      "docs": ["workbooks", "ingestLimits"], "wiki": ["htQueryAmw", "tsgCollection"],
      "items": [
        {"what": "The panel, workbook or Prometheus explorer query where the metric is missing, with the full query and the time range visible", "how": "Grafana panel (Inspect > Query), workbook, or Azure Monitor workspace > Prometheus explorer."},
-       {"what": "Result of `sum(up) by (cluster, job)` for this cluster over the problem window", "how": "Shows which jobs report at all (node should be 1 or more per node). If default jobs are missing, this is not only a custom-metrics problem."},
+       {"what": "Result of `sum(up) by (cluster, job)` for this cluster over the problem window", "how": "Run it yourself in ASC (Azure Monitor Workspace > Query Prometheus Endpoint). Shows which jobs report at all (node should be 1 or more per node). If default jobs are missing, this is not only a custom-metrics problem."},
        {"what": "Azure Monitor workspace > Metrics: **Active Time Series % Utilization** and **Events Per Minute Ingested % Utilization** (and the matching limits), last 24 hours and 7 days", "how": "Utilization at or above 100% means throttling (see the limits TSG)."},
        {"what": "Cluster monitoring status: cluster > Monitor settings > Managed Prometheus enabled and the selected workspace", "platforms": ["aks"], "how": "Portal: AKS cluster > Monitor > Monitor Settings (or Insights > Configure monitoring).", "extra": true},
        {"what": "Cluster extensions page showing the `azuremonitor-metrics` extension and its provisioning state", "platforms": ["arc"], "how": "Portal: connected cluster > Extensions.", "extra": true},
@@ -247,7 +247,7 @@
      "weights": {"all_default": 1, "partial_default": 4, "custom": 1},
      "boost": {"after_change": 2, "config_change": 3, "node_job": 2, "minimal": 3, "metric_specific": 2},
      "why": "Each default target can be switched off in the settings ConfigMap (for example nodeexporter = false), and the minimal ingestion profile (on by default) keeps only a curated metric list per default target, so a specific default metric can be missing by design. Metrics from custom jobs are not affected by the default keep lists.",
-     "confirm": ["kubectl get configmap ama-metrics-settings-configmap -n kube-system -o yaml (default-targets-scrape-enabled, default-targets-metrics-keep-list, minimal-ingestion-profile)", "Query sum(up) by (cluster, job) to see which jobs report"],
+     "confirm": ["kubectl get configmap ama-metrics-settings-configmap -n kube-system -o yaml (default-targets-scrape-enabled, default-targets-metrics-keep-list, minimal-ingestion-profile)", "Query sum(up) by (cluster, job) in ASC (Azure Monitor Workspace > Query Prometheus Endpoint) to see which jobs report"],
      "wiki": ["tsgNode", "tsgCollection"], "docs": ["scrapeDefault", "scrapeConfig"], "known_issues": [],
      "script_findings": "Minimal ingestion profile is enabled for the default scrape targets"},
 
@@ -255,7 +255,7 @@
      "weights": {"all_default": 0, "partial_default": 3, "custom": 0},
      "boost": {"node_job": 6},
      "why": "The default node scrape job does not support TLS. If node-exporter is configured for TLS (NODE_EXPORTER_TLS_ENABLED=true), the node job reports 0 (HTTP 400 in the Prometheus UI targets page) while other default jobs stay healthy.",
-     "confirm": ["sum(up) by (cluster, job): node = 0 while kubelet/cadvisor are up", "kubectl port-forward the ama-metrics-node pod 9090, then Status > Targets: 'server returned HTTP status 400 Bad Request' for node"],
+     "confirm": ["In ASC (Azure Monitor Workspace > Query Prometheus Endpoint) run sum(up) by (cluster, job): node = 0 while kubelet/cadvisor are up", "kubectl port-forward the ama-metrics-node pod 9090, then Status > Targets: 'server returned HTTP status 400 Bad Request' for node"],
      "wiki": ["tsgNode"], "docs": ["scrapeDefault", "scrapeConfigMap"], "known_issues": [],
      "script_findings": "Scrape targets are failing (node job, HTTP 400)"},
 
@@ -303,7 +303,7 @@
      "weights": {"all_default": 1, "partial_default": 1, "custom": 1},
      "boost": {"grafana_only": 6, "ad_block": 5},
      "why": "If the up query returns data for the cluster, collection works and the problem is on the query path: Grafana data source and Monitoring Data Reader permission, ad-blocking browser extensions, or a resource-centric query entry point.",
-     "confirm": ["Run sum(up) by (cluster, job) in the Azure Monitor workspace (Prometheus explorer) or ASC", "Verify the Monitoring Data Reader role for the user or Grafana identity on the workspace"],
+     "confirm": ["Run sum(up) by (cluster, job) in ASC (Azure Monitor Workspace > Query Prometheus Endpoint) or in the workspace Prometheus explorer", "Verify the Monitoring Data Reader role for the user or Grafana identity on the workspace"],
      "wiki": ["htQueryAmw", "tsgQueryWorkbook", "tsgResourceCentric"], "docs": ["workbooks", "grafana"], "known_issues": ["58645"],
      "script_findings": "(not covered by the script: validate the query path from the portal or ASC)"}
   ],

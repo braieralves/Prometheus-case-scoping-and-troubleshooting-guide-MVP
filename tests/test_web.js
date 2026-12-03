@@ -5,7 +5,7 @@ const { join } = require("node:path");
 const { test } = require("node:test");
 const vm = require("node:vm");
 
-async function setup() {
+async function setup(options = {}) {
   const elements = new Map();
   function element() {
     return {
@@ -13,6 +13,7 @@ async function setup() {
       addEventListener(name, handler) { this.events[name] = handler; },
       querySelectorAll() { return []; },
       appendChild(child) { this.children.push(child); },
+      focus() {},
     };
   }
   const get = (id) => {
@@ -21,21 +22,57 @@ async function setup() {
   };
   let resolveSync, rejectSync;
   const pending = new Promise((resolve, reject) => { resolveSync = resolve; rejectSync = reject; });
+  const calls = [];
+  const holder = { chat: null };
+  const ai = options.ai || { enabled: true, model: "claude-sonnet-5.5", lastError: "" };
   const context = vm.createContext({
     document: {
       getElementById: get, documentElement: {},
       querySelectorAll: () => [], createElement: element,
     },
-    localStorage: { getItem: () => "existing-case" },
-    fetch: async (url) => {
+    localStorage: { getItem: () => "existing-case", setItem() {}, removeItem() {} },
+    fetch: async (url, request) => {
+      calls.push({ url, request });
       if (url === "/api/wiki/sync") return pending;
+      if (url === "/api/chat") return holder.chat;
+      if (url === "/api/ai/status") return { ok: true, json: async () => ai };
       return { ok: true, json: async () => ({ transcript: [], pages: 2, knownIssues: 1 }) };
     },
   });
   vm.runInContext(readFileSync(join(__dirname, "..", "web", "app.js"), "utf8"), context);
   await new Promise(setImmediate);
-  return { get, context, resolveSync, rejectSync };
+  return { get, context, resolveSync, rejectSync, calls, holder };
 }
+
+test("the typing indicator shows while the assistant thinks, AI replies appear at once and suggestions are sent as text", async () => {
+  const { get, context, calls, holder } = await setup();
+  let finish;
+  holder.chat = new Promise((resolve) => { finish = resolve; });
+  const sending = vm.runInContext('send("customer has redis on aks", "", "")', context);
+  assert.equal(get("typing").hidden, false);
+  const started = Date.now();
+  finish({ ok: true, json: async () => ({ caseId: "case1", summary: { progress: 1 }, messages: [{ text: "Redis on AKS, so custom metrics.", ai: true,
+    quickReplies: [{ label: "Default metrics are fine", value: "say:Default metrics are fine" }] }] }) });
+  await sending;
+  assert.equal(get("typing").hidden, true);
+  assert.ok(Date.now() - started < 300, "an AI reply must not wait for the typing animation");
+  assert.match(get("messages").children.at(-1).innerHTML, /Redis on AKS/);
+  const buttons = get("quick").children;
+  assert.equal(buttons.length, 1);
+  holder.chat = { ok: true, json: async () => ({ caseId: "case1", summary: { progress: 1 }, messages: [] }) };
+  await buttons[0].events.click();
+  const chats = calls.filter((c) => c.url === "/api/chat");
+  assert.deepEqual(JSON.parse(chats.at(-1).request.body), { caseId: "case1", message: "Default metrics are fine", action: "" });
+});
+
+test("the AI badge shows which assistant answers", async () => {
+  const on = await setup();
+  assert.equal(on.get("aiStatus").textContent, "AI: claude-sonnet-5.5");
+  assert.match(on.get("aiStatus").className, /ok/);
+  const off = await setup({ ai: { enabled: false, model: "claude-sonnet-5.5", lastError: "" } });
+  assert.match(off.get("aiStatus").textContent, /off/);
+  assert.match(off.get("aiStatus").className, /warn/);
+});
 
 test("case summary displays the detected Arc cluster ID", async () => {
   const { get, context } = await setup();

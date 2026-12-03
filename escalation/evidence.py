@@ -106,6 +106,11 @@ def _redact(text: str) -> str:
     return JWT.sub("***", SECRET.sub(lambda m: f"{m.group(1)}=***", text))
 
 
+def redact(text: str) -> str:
+    """Public wrapper: masks secrets (tokens, passwords, keys, JWTs) in text that leaves the application."""
+    return _redact(text)
+
+
 def _excerpt(line: str) -> str:
     line = _redact(ANSI.sub("", line).strip())
     return line if len(line) <= EXCERPT else line[:EXCERPT].rsplit(" ", 1)[0] + "..."

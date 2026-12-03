@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -6,6 +7,8 @@ import threading
 import unittest
 from pathlib import Path
 from urllib.request import Request, urlopen
+
+os.environ["PROMETHEUS_GUIDE_AI"] = "off"  # these tests use the built-in conversation and never call the model
 
 from escalation import analyzer, mdhtml, report, server
 from escalation.conversation import Case, Engine

@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import shutil
 import tarfile
 import tempfile
@@ -9,6 +10,8 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 from urllib.request import Request, urlopen
+
+os.environ["PROMETHEUS_GUIDE_AI"] = "off"  # the server test uses the built-in conversation and never calls the model
 
 from escalation import evidence, report, server
 from escalation.conversation import Case, Engine

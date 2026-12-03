@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import webbrowser
 
 from escalation import server, wiki
@@ -12,7 +13,10 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--sync-wiki", action="store_true", help="refresh the local cache of the internal wiki before starting (needs az login)")
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--no-ai", action="store_true", help="do not use Claude Sonnet 5.5 through the GitHub Copilot CLI; use the built-in rule-based conversation")
     args = parser.parse_args()
+    if args.no_ai:
+        os.environ["PROMETHEUS_GUIDE_AI"] = "off"
     if args.sync_wiki:
         print("Syncing the internal wiki with your Azure CLI identity (read-only)...")
         print(wiki.sync())

@@ -40,7 +40,7 @@ def build_markdown(case: Case) -> str:
     platform = {"aks": "AKS", "arc": "Azure Arc-enabled Kubernetes"}.get(case.facts.get("platform") or "", _("Not confirmed (AKS or Arc-enabled Kubernetes)"))
     add("| " + _("Platform") + f" | {platform} |")
     default_status = {"ok": _("Default metrics are being collected"), "none": _("No metrics are being collected at all (treated as a complete missing-metrics case)"),
-                      "partial": _("Only some metrics are being collected"), "unsure": _("Not known yet: ask the customer for `sum(up) by (cluster, job)`")}.get(case.facts.get("default_status") or "")
+                      "partial": _("Only some metrics are being collected"), "unsure": _("Not known yet: run `sum(up) by (cluster, job)` in ASC (Azure Monitor Workspace > Query Prometheus Endpoint)")}.get(case.facts.get("default_status") or "")
     if default_status:
         add("| " + _("Default and other metrics") + f" | {default_status} |")
     issue = DCR_ID.sub("[DCR ID]", AMW_ID.sub("[workspace ID]", ARC_ID.sub("[Arc ID]", AKS_ID.sub("[AKS ID]", " ".join(case.issue_texts)))))

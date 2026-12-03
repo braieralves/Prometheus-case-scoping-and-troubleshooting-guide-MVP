@@ -58,6 +58,7 @@ class Case:
     language: str = "en"
     language_asked: set[str] = field(default_factory=set)
     pending_language: dict | None = None
+    ai_notice: bool = False
 
     def to_dict(self) -> dict:
         data = dict(self.__dict__)
@@ -83,8 +84,9 @@ class Case:
 class Engine:
     """Stateless dialogue logic; all state lives in the Case."""
 
-    def __init__(self, report_builder=None):
+    def __init__(self, report_builder=None, brain=None):
         self.report_builder = report_builder
+        self.brain = brain
 
     # ------------------------------------------------------------------ helpers
     @staticmethod
@@ -151,10 +153,10 @@ class Engine:
     def start(self, case: Case) -> list[dict]:
         i18n.set_language(case.language)
         out = [
-            msg(_("This guide helps you **scope a Managed Prometheus missing-metrics case (AKS or Azure Arc-enabled Kubernetes)** and lists what to ask the customer, what to collect, and the troubleshooting steps to follow. "
-                  "At the end it produces a technical report you can use in the case. "
-                  "Support engineers don't have access to the customer's resources, so it lists what to request from the customer (resource IDs, screenshots, configuration) instead of asking you for it.")),
-            msg(_("**Start with the case.** What did the customer report? Describe what is missing, where they see it, and anything they've already tried. A few sentences is enough.")),
+            msg(_("Hi! I'm here to help you scope a Managed Prometheus missing-metrics case on AKS or Azure Arc-enabled Kubernetes. "
+                  "I'll work out what to ask the customer, what to collect and what to check first, and I can write the technical report at the end. "
+                  "You don't need resource IDs: you can't access the customer's resources, so I'll tell you what to request from them.\n\n"
+                  "What did the customer report? Tell me in your own words what is missing, where they see it, and anything they already tried.")),
         ]
         case.stage = "understanding"
         return self._record(case, out)
@@ -168,10 +170,22 @@ class Engine:
             return self._record(case, self._choose_language(case, action.split(":", 1)[1]))
         if case.pending_language:
             return self._record(case, self._answer_language(case, text, action))
+        notice: list[dict] = []
+        if self.brain and text and not action:
+            if self.brain.looks_like_evidence(text):
+                return self._record(case, self._analyze_report(case, text))
+            if not (RESTART.search(text) and len(text) < 40) and not REPORT.search(text):
+                out = self.brain.turn(self, case, text)
+                i18n.set_language(case.language)
+                if out is not None:
+                    return self._record(case, out)
+                if not case.ai_notice:
+                    case.ai_notice = True
+                    notice = [msg(_("I couldn't reach the AI assistant, so I'm using the built-in guide for now."))]
         asked = self._maybe_ask_language(case, text, action)
         if asked:
-            return self._record(case, asked)
-        return self._record(case, self._dispatch(case, text, action))
+            return self._record(case, notice + asked)
+        return self._record(case, notice + self._dispatch(case, text, action))
 
     def _dispatch(self, case: Case, text: str, action: str) -> list[dict]:
         if action == "restart" or (text and RESTART.search(text) and len(text) < 40):
@@ -285,7 +299,7 @@ class Engine:
         """The engineer cannot tell the scenario yet: say what to find out, and offer to continue with the best guess."""
         text = (_("No problem. To tell the scenarios apart, find out from the customer:") + "\n"
                 + "- " + _("Which metrics or jobs are missing, and which ones still arrive?") + "\n"
-                + "- " + _("What does `sum(up) by (cluster, job)` return for this cluster? No jobs at all means complete default metrics missing, some default jobs missing means partial, and only the customer's own jobs missing means custom metrics.") + "\n"
+                + "- " + _("You can check this one yourself: run `sum(up) by (cluster, job)` for this cluster in ASC (Azure Monitor Workspace > Query Prometheus Endpoint). No jobs at all means complete default metrics missing, some default jobs missing means partial, and only the customer's own jobs missing means custom metrics.") + "\n"
                 + "- " + _("When did it start, and what changed just before?"))
         replies: list[tuple[str, str]] = []
         if case.suggested:
@@ -418,10 +432,14 @@ class Engine:
         if known:
             out.append(msg(_("Before you spend time on a TSG, check whether this matches an **active known issue**:") + "\n" + "\n".join(
                 f"- [{k['title']}]({k['url']})" for k in known)))
-        out.append(msg(self._customer_questions(case) + "\n\n" + _("**Request from the customer**") + "\n" + customer_requests.render(case)
-                       + "\n\n" + _("When the customer replies, paste the results here, or generate the technical report now."),
-                       [(_("Generate the technical report"), "report"), (_("I have results to share"), "have_results")]))
+        out.extend(self.requests_messages(case))
         return out
+
+    def requests_messages(self, case: Case) -> list[dict]:
+        """The questions to ask the customer and the checklist of evidence to request."""
+        return [msg(self._customer_questions(case) + "\n\n" + _("**Request from the customer**") + "\n" + customer_requests.render(case)
+                    + "\n\n" + _("When the customer replies, paste the results here, or generate the technical report now."),
+                    [(_("Generate the technical report"), "report"), (_("I have results to share"), "have_results")])]
 
     @staticmethod
     def _first_sentence(text: str, limit: int = 220) -> str:

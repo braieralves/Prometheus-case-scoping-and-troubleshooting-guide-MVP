@@ -2,7 +2,7 @@
 
 > **Status: MVP.** This repository is the single MVP for accelerating troubleshooting of missing Prometheus metrics in Azure Monitor. It combines the guide and the optional evidence collector in one project.
 >
-> **MVP scope:** AKS and Azure Arc-enabled Kubernetes clusters with Azure Managed Prometheus where metrics are missing (complete default, partial default, or custom metrics). It is an internal tool for Microsoft support escalation engineers, who have no access to the customer's resources, so it tells the engineer what to ask the customer for. It is deterministic and rule based, and the output is a technical report with ranked hypotheses to test.
+> **MVP scope:** AKS and Azure Arc-enabled Kubernetes clusters with Azure Managed Prometheus where metrics are missing (complete default, partial default, or custom metrics). It is an internal tool for Microsoft support escalation engineers, who have no access to the customer's resources, so it tells the engineer what to ask the customer for. The conversation is written by Claude Sonnet 5.5 (through the GitHub Copilot CLI) when available, while the causes, checks, commands and links come from a deterministic, rule-based playbook; the output is a technical report with ranked hypotheses to test.
 
 The tool helps the engineer **scope the case** and lists **everything to collect and every step to follow** for troubleshooting a **missing Prometheus metrics (AKS or Arc-enabled Kubernetes)** case. It is a guide, not a replacement for the engineer: it asks a few questions about the case, then lists what to ask the customer and what to request from them (resource IDs, screenshots, ConfigMaps, PodMonitor/ServiceMonitor, DCR/DCE and other configuration), the probable causes to test in order, and the troubleshooting steps, using the internal Azure Monitor wiki (TSGs, how-tos, labs, known issues) and the public documentation. It writes a **technical report** for the case.
 
@@ -10,14 +10,24 @@ It includes its own diagnostic collector in [`tools/diagnostic-starter`](tools/d
 
 ## Quick start
 
-Requirements: Python 3.10+ (standard library only, nothing to install). For the internal wiki, Azure CLI signed in with your own account.
+Requirements: Python 3.10+ (standard library only, nothing to install). For the internal wiki, Azure CLI signed in with your own account. For the AI conversation, the GitHub Copilot CLI (`copilot`) signed in with an account that can use Claude Sonnet 5.5.
 
 ```powershell
 python app.py                # opens http://127.0.0.1:8765/
 python app.py --sync-wiki    # refresh the local wiki cache first (needs az login)
+python app.py --no-ai        # use only the built-in rule-based conversation
 ```
 
 You can also press **Sync wiki** in the UI. An indeterminate progress bar stays visible while synchronization runs (the API does not report a percentage); the result or any error appears in the conversation. Without a wiki cache the guide still works from its playbook and links; the cache adds wiki outlines and the known-issue text.
+
+## Conversation (AI)
+
+The engineer can describe the case in their own words, in any detail, and answer in free text at every step; the quick-reply buttons are only shortcuts. Claude Sonnet 5.5 understands each message (scenario, platform, whether default metrics work, metric and job names, signals), answers like a colleague (it answers questions directly, does not repeat canned phrases, replies in the engineer's language) and decides when to hand over the plan. When it does, the guide appends the ranked causes, known issues, customer questions and the evidence checklist from the playbook, so commands and links never come from the model. The sidebar and the report use what the model understood, validated against the playbook's scenarios and signals.
+
+- **How it runs:** the guide starts the GitHub Copilot CLI per message with `--model claude-sonnet-5.5`, with no tools, no custom instructions, no MCP servers or plugins, an empty working folder and its own configuration folder (`%TEMP%\prometheus-guide-copilot`), so nothing from your Copilot setup is loaded or changed. It uses your Copilot sign-in (no keys). A reply takes about 5 to 15 seconds; a typing indicator is shown meanwhile. The header badge shows whether the AI is on.
+- **What is sent:** the engineer's chat messages, the last few turns and a summary of the case state. Resource IDs are replaced by placeholders (for example `<AKS cluster resource ID>`) and secrets (tokens, passwords, keys, JWTs) are masked before sending. Uploaded files and archives are never sent; only the findings the guide derives from them are summarized. Use only for cases where sending the engineer's description to Copilot is allowed.
+- **Fallback:** if the Copilot CLI is missing, not signed in or does not answer, the guide says so once and continues with the built-in rule-based conversation (the buttons flow). `--no-ai` or `PROMETHEUS_GUIDE_AI=off` turns it off; `PROMETHEUS_GUIDE_MODEL` and `PROMETHEUS_GUIDE_EFFORT` (default `low`) override the model and reasoning effort.
+- **ASC:** wherever the guide suggests `sum(up) by (cluster, job)`, you can run it yourself in ASC: Azure Monitor Workspace > Query Prometheus Endpoint.
 
 ## How it works
 
@@ -37,7 +47,7 @@ The technical report is deliberately short (about one page) so a junior engineer
 
 ## How it reasons
 
-The guide is deterministic and rule based (no LLM, no external calls during the conversation), so the same input gives the same answer and it can be unit tested.
+The guide's facts are deterministic and rule based (the optional AI only writes the conversation, see above), so the same case state gives the same causes, checks and commands, and the playbook logic can be unit tested without the model.
 
 - `escalation/extract.py` reads the engineer's text: resource IDs, metric and job names, signals (private cluster, AMPLS, 403, OOMKilled, PodMonitor, and so on), with negation handling ("no AMPLS") and "working vs missing" metrics.
 - `knowledge/playbook.json` holds the scenarios, the hypotheses with scoring signals, the questions for the customer, the wiki and public documentation references, and the mapping from diagnostic findings to causes.
@@ -104,6 +114,7 @@ It asks you to confirm the Azure sign-in and the AKS credentials step (it overwr
 app.py                        entry point (python app.py)
 escalation/
   conversation.py             staged flow (scope, customer requests, troubleshooting steps)
+  brain.py, llm.py            AI conversation: prompt, validation of what the model understood; Copilot CLI runner (Claude Sonnet 5.5)
   extract.py, reasoning.py    understanding the engineer's text; ranking causes
   customer_requests.py        what to request from the customer (IDs, screenshots, configuration)
   i18n.py                     language detection, translations lookup, translation checks
@@ -125,9 +136,9 @@ tests/                        unit tests and a sample diagnostic report
 python -m unittest discover -s tests -v
 ```
 
-The tests cover the playbook references, extraction and negation, scenario classification, ranking, the analyzer, the full conversation flows (partial, custom, missing IDs, restart), report generation and the HTTP API. They do not need the wiki cache or network access.
+The tests cover the playbook references, extraction and negation, scenario classification, ranking, the analyzer, the full conversation flows (partial, custom, missing IDs, restart), the AI conversation layer (with a fake model: understanding, validation, plan hand-off, fallback, privacy, how the Copilot CLI is called), report generation and the HTTP API. They do not need the wiki cache, network access or the Copilot CLI, and they never call the real model.
 
-With Node.js installed, run `node --test tests/test_web.js` for the UI's wiki-sync progress, completion and error-handling tests (no packages to install).
+With Node.js installed, run `node --test tests/test_web.js` for the UI's wiki-sync progress, typing indicator, suggestion buttons, AI badge and error-handling tests (no packages to install).
 
 ## Notes
 

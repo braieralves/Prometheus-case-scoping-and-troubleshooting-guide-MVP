@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import report, wiki
+from . import brain, llm, report, wiki
 from .conversation import Case, Engine
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -21,7 +21,7 @@ MAX_UPLOAD = 100 * 1024 * 1024
 
 class AppState:
     def __init__(self) -> None:
-        self.engine = Engine(report_builder=report.build)
+        self.engine = Engine(report_builder=report.build, brain=brain.default())
         self.cases: dict[str, Case] = {}
         self.lock = threading.Lock()
 
@@ -76,6 +76,8 @@ def make_handler(state: AppState):
                 return self._json(HTTPStatus.NOT_FOUND, {"error": "Not found."})
             if parsed.path == "/api/wiki/status":
                 return self._json(HTTPStatus.OK, wiki.cache_status())
+            if parsed.path == "/api/ai/status":
+                return self._json(HTTPStatus.OK, {**llm.status(), "enabled": state.engine.brain is not None})
             if parsed.path == "/api/report":
                 case_id = (query.get("case") or [""])[0]
                 fmt = (query.get("format") or ["html"])[0]

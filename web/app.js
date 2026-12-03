@@ -79,10 +79,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function playMessages(messages) {
   quickEl.innerHTML = "";
   for (const m of messages) {
-    typingEl.hidden = false;
-    messagesEl.scrollTop = messagesEl.scrollHeight;
-    await sleep(Math.min(1400, 350 + m.text.length * 1.2));
-    typingEl.hidden = true;
+    if (!m.ai) {
+      typingEl.hidden = false;
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      await sleep(Math.min(1400, 350 + m.text.length * 1.2));
+      typingEl.hidden = true;
+    }
     addMessage("assistant", m.text);
   }
   const last = messages[messages.length - 1];
@@ -90,7 +92,11 @@ async function playMessages(messages) {
     last.quickReplies.forEach((q) => {
       const b = document.createElement("button");
       b.type = "button"; b.textContent = q.label;
-      b.addEventListener("click", () => { if (q.value === "restart") return startNewCase(); send("", q.value, q.label); });
+      b.addEventListener("click", () => {
+        if (q.value === "restart") return startNewCase();
+        if (q.value.startsWith("say:")) return send(q.value.slice(4), "", "");
+        send("", q.value, q.label);
+      });
       quickEl.appendChild(b);
     });
   }
@@ -124,7 +130,10 @@ async function send(text, action, label) {
     const shown = text || label;
     if (shown) addMessage("user", shown.length > 1500 ? shown.slice(0, 1500) + "\n" + t("characters_sent", "... ({n} characters sent)").replace("{n}", shown.length) : shown);
     quickEl.innerHTML = "";
+    typingEl.hidden = false;
+    messagesEl.scrollTop = messagesEl.scrollHeight;
     const data = await api({ caseId, message: text || "", action: action || "" });
+    typingEl.hidden = true;
     caseId = data.caseId; localStorage.setItem("escalationCaseId", caseId);
     renderSummary(data.summary);
     await playMessages(data.messages);
@@ -132,7 +141,7 @@ async function send(text, action, label) {
     typingEl.hidden = true;
     addMessage("assistant", t("error_prefix", "Something went wrong: ") + error.message);
   } finally {
-    busy = false; sendBtn.disabled = false; inputEl.focus();
+    busy = false; sendBtn.disabled = false; inputEl.focus(); aiStatus();
   }
 }
 
@@ -181,6 +190,15 @@ $("file").addEventListener("change", async (e) => {
 });
 $("newBtn").addEventListener("click", startNewCase);
 
+async function aiStatus() {
+  try {
+    const s = await (await fetch("/api/ai/status")).json();
+    const el = $("aiStatus");
+    el.textContent = s.enabled ? "AI: " + s.model : "AI: off (built-in guide)";
+    el.className = "badge " + (s.enabled && !s.lastError ? "ok" : "warn");
+    el.title = s.enabled ? (s.lastError || "Conversation by " + s.model + " through the GitHub Copilot CLI") : "The built-in rule-based conversation is used (the GitHub Copilot CLI was not found or AI is switched off)";
+  } catch (e) { $("aiStatus").textContent = "AI: unavailable"; }
+}
 async function wikiStatus() {
   try {
     const s = await (await fetch("/api/wiki/status")).json();
@@ -207,6 +225,7 @@ $("syncBtn").addEventListener("click", async () => {
 
 (async function init() {
   wikiStatus();
+  aiStatus();
   if (caseId) {
     try {
       const res = await fetch("/api/case?case=" + caseId);
