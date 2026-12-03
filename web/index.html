@@ -15,7 +15,10 @@
     <div class="top-actions">
       <span id="wikiStatus" class="badge" title="Internal wiki cache">wiki: checking...</span>
       <span id="aiStatus" class="badge" title="">AI: checking...</span>
-      <select id="aiModel" class="badge model" aria-label="AI model" hidden></select>
+      <div id="aiPicker" class="picker" hidden>
+        <button id="aiModel" type="button" class="picker-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="AI model"></button>
+        <div id="aiMenu" class="picker-menu" role="listbox" aria-label="AI model" hidden></div>
+      </div>
       <button id="syncBtn" class="ghost" data-i18n="sync_wiki" title="Refresh the local wiki cache using your Azure CLI identity (read-only)">Sync wiki</button>
       <button id="newBtn" class="ghost" data-i18n="new_case">New case</button>
       <div id="wikiSyncProgress" class="wiki-sync-progress" role="status" hidden>

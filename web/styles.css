@@ -8,7 +8,19 @@ body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:var(--bg);color:v
 .wiki-sync-progress progress{display:block;width:100%;height:8px;margin-top:4px;accent-color:var(--blue)}
 .badge{font-size:12px;padding:3px 9px;border-radius:12px;background:#e8eef6;color:var(--muted)}
 .badge.ok{background:#dff3e4;color:#14612c}.badge.warn{background:#fff1d6;color:#7a4b00}
-select.badge.model{border:0;cursor:pointer;font:inherit;font-size:12px;max-width:230px}
+.picker{position:relative}
+.picker-btn{font-size:12px;padding:3px 10px;border-radius:12px;background:#e8eef6;color:var(--ink);border:1px solid transparent}
+.picker-btn:hover,.picker-btn[aria-expanded=true]{background:#dbe6f3}
+.picker-btn.ok{background:#dff3e4;color:#14612c}.picker-btn.warn{background:#fff1d6;color:#7a4b00}
+.picker-btn::after{content:"\25BE";margin-left:6px}
+.picker-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:260px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:6px;max-height:70vh;overflow:auto}
+.picker-menu .group{padding:8px 10px 4px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.picker-menu .sep{height:1px;background:var(--line);margin:6px 4px}
+.picker-menu .item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:6px 10px;border-radius:6px;background:transparent;color:var(--ink);font-size:13px}
+.picker-menu .item:hover,.picker-menu .item:focus{background:#e9f3fb;outline:none}
+.picker-menu .item .check{width:14px;color:var(--blue);font-weight:700}
+.picker-menu .item.selected{font-weight:600}
+.picker-menu .note{padding:6px 10px 4px;font-size:11px;color:var(--muted)}
 button,.upload{font:inherit;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;background:var(--blue);color:#fff}
 button:hover{background:var(--blue-d)}button:disabled{opacity:.5;cursor:default}
 .ghost{background:#fff;color:var(--blue);border:1px solid var(--blue)}.ghost:hover{background:#e9f3fb}

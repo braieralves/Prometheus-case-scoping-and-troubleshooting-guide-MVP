@@ -12,6 +12,9 @@ async function setup(options = {}) {
       hidden: true, disabled: false, textContent: "", innerHTML: "", children: [], events: {},
       addEventListener(name, handler) { this.events[name] = handler; },
       querySelectorAll() { return []; },
+      querySelector() { return null; },
+      setAttribute() {},
+      contains() { return true; },
       appendChild(child) { this.children.push(child); },
       remove() { this.removed = true; },
       focus() {},
@@ -29,7 +32,7 @@ async function setup(options = {}) {
   const ai = options.ai || { enabled: true, available: true, off: false, model: "claude-sonnet-5.5", models, lastError: "" };
   const context = vm.createContext({
     document: {
-      getElementById: get, documentElement: {},
+      getElementById: get, documentElement: {}, addEventListener() {}, activeElement: null,
       querySelectorAll: () => [], createElement: element,
     },
     localStorage: { getItem: () => "existing-case", setItem() {}, removeItem() {} },
@@ -115,24 +118,32 @@ test("screenshots from the file picker and the clipboard are sent to the evidenc
   assert.equal(uploads().length, 2);
 });
 
-test("the AI menu lists the models, shows the one in use and switches it", async () => {
+test("the AI menu lists the models by provider, marks the one in use and switches it", async () => {
   const on = await setup();
-  const menu = on.get("aiModel");
-  assert.equal(menu.hidden, false);
+  const button = on.get("aiModel"), menu = on.get("aiMenu");
+  assert.equal(on.get("aiPicker").hidden, false);
   assert.equal(on.get("aiStatus").hidden, true);
-  assert.equal(menu.value, "claude-sonnet-5.5");
-  assert.deepEqual(menu.children.map((o) => o.textContent), ["AI: Claude Sonnet 5.5", "AI: GPT-5.6 Sol", "AI: off (built-in guide)"]);
-  assert.match(menu.className, /ok/);
-  menu.events.change({ target: { value: "gpt-5.6-sol" } });
+  assert.equal(button.textContent, "AI: Claude Sonnet 5.5");
+  assert.match(button.className, /ok/);
+  assert.equal(menu.hidden, true);
+  button.events.click();
+  assert.equal(menu.hidden, false);
+  assert.match(menu.innerHTML, /Anthropic/);
+  assert.match(menu.innerHTML, /OpenAI/);
+  assert.match(menu.innerHTML, /class="item selected" data-id="claude-sonnet-5.5"[^>]*><span class="check">\u2713<\/span>Claude Sonnet 5.5/);
+  assert.match(menu.innerHTML, /data-id="off"/);
+  menu.events.click({ target: { closest: () => ({ dataset: { id: "gpt-5.6-sol" } }) } });
   await new Promise(setImmediate);
+  assert.equal(menu.hidden, true);
   const post = on.calls.find((call) => call.url === "/api/ai/model");
   assert.equal(JSON.parse(post.request.body).model, "gpt-5.6-sol");
-  assert.equal(menu.value, "gpt-5.6-sol");
+  assert.equal(button.textContent, "AI: GPT-5.6 Sol");
+  assert.match(menu.innerHTML, /class="item selected" data-id="gpt-5.6-sol"/);
   const off = await setup({ ai: { enabled: false, available: false, off: false, model: "claude-sonnet-5.5", models: [], lastError: "" } });
   assert.match(off.get("aiStatus").textContent, /off/);
   assert.match(off.get("aiStatus").className, /warn/);
   assert.equal(off.get("aiStatus").hidden, false);
-  assert.equal(off.get("aiModel").hidden, true);
+  assert.equal(off.get("aiPicker").hidden, true);
 });
 
 test("case summary displays the detected Arc cluster ID", async () => {

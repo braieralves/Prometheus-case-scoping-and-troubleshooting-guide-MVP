@@ -231,29 +231,51 @@ async function aiStatus(restore = true) {
     const saved = restore && localStorage.getItem("aiModel");
     const wanted = saved && s.available && saved !== (s.off ? "off" : s.model) && (saved === "off" || s.models.some((m) => m.id === saved));
     if (wanted) await chooseModel(saved);
-  } catch (e) { $("aiStatus").hidden = false; $("aiModel").hidden = true; $("aiStatus").textContent = "AI: unavailable"; }
+  } catch (e) { $("aiStatus").hidden = false; $("aiPicker").hidden = true; $("aiStatus").textContent = "AI: unavailable"; }
 }
 function renderAi(s) {
-  const badge = $("aiStatus"), menu = $("aiModel");
+  const badge = $("aiStatus"), picker = $("aiPicker"), button = $("aiModel"), menu = $("aiMenu");
   const working = s.enabled && !s.lastError;
   badge.hidden = !!s.available;
-  menu.hidden = !s.available;
+  picker.hidden = !s.available;
   if (!s.available) {
+    closeAiMenu();
     badge.textContent = "AI: off (built-in guide)";
     badge.className = "badge warn";
     badge.title = "The built-in rule-based conversation is used (the GitHub Copilot CLI was not found or AI is switched off)";
     return;
   }
-  menu.innerHTML = "";
-  for (const m of s.models.concat([{ id: "off", label: "off (built-in guide)" }])) {
-    const option = document.createElement("option");
-    option.value = m.id;
-    option.textContent = "AI: " + m.label;
-    menu.appendChild(option);
+  const current = s.models.find((m) => m.id === s.model);
+  button.textContent = s.off ? "AI: off (built-in guide)" : "AI: " + (current ? current.label : s.model);
+  button.className = "picker-btn " + (working || s.off ? "ok" : "warn");
+  button.title = s.off ? "The built-in rule-based conversation is used" : (s.lastError || "Conversation by " + s.model + " through the GitHub Copilot CLI. Choose another model.");
+  const families = new Map();
+  for (const m of s.models) {
+    const family = aiFamily(m.id);
+    if (!families.has(family)) families.set(family, []);
+    families.get(family).push(m);
   }
-  menu.value = s.off ? "off" : s.model;
-  menu.className = "badge model " + (working || s.off ? "ok" : "warn");
-  menu.title = s.off ? "The built-in rule-based conversation is used" : (s.lastError || "Conversation by " + s.model + " through the GitHub Copilot CLI. Choose another model here.");
+  let html = "";
+  for (const [family, models] of families) {
+    html += '<div class="group">' + esc(family) + "</div>" + models.map((m) => aiItem(m.id, m.label, !s.off && m.id === s.model)).join("");
+  }
+  html += '<div class="sep"></div>' + aiItem("off", "Off (built-in guide)", s.off);
+  if (s.lastError) html += '<div class="note">' + esc(s.lastError) + "</div>";
+  menu.innerHTML = html;
+}
+function aiFamily(id) { return id.startsWith("claude") ? "Anthropic" : id.startsWith("gpt") ? "OpenAI" : id.startsWith("gemini") ? "Google" : "Other"; }
+function aiItem(id, label, selected) {
+  return '<button type="button" role="option" class="item' + (selected ? " selected" : "") + '" data-id="' + esc(id) + '" aria-selected="' + selected + '"><span class="check">' + (selected ? "\u2713" : "") + "</span>" + esc(label) + "</button>";
+}
+function closeAiMenu() {
+  $("aiMenu").hidden = true;
+  $("aiModel").setAttribute("aria-expanded", "false");
+}
+function toggleAiMenu() {
+  const opening = $("aiMenu").hidden;
+  $("aiMenu").hidden = !opening;
+  $("aiModel").setAttribute("aria-expanded", String(opening));
+  if (opening) { const first = $("aiMenu").querySelector(".item.selected") || $("aiMenu").querySelector(".item"); if (first) first.focus(); }
 }
 async function chooseModel(id) {
   try {
@@ -261,7 +283,22 @@ async function chooseModel(id) {
     if (response.ok) { localStorage.setItem("aiModel", id); renderAi(await response.json()); } else { await aiStatus(false); }
   } catch (e) { await aiStatus(false); }
 }
-$("aiModel").addEventListener("change", (e) => chooseModel(e.target.value));
+$("aiModel").addEventListener("click", toggleAiMenu);
+$("aiMenu").addEventListener("click", (e) => {
+  const item = e.target.closest("[data-id]");
+  if (item) { closeAiMenu(); $("aiModel").focus(); chooseModel(item.dataset.id); }
+});
+$("aiPicker").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeAiMenu(); $("aiModel").focus(); return; }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  e.preventDefault();
+  if ($("aiMenu").hidden) { toggleAiMenu(); return; }
+  const items = Array.from($("aiMenu").querySelectorAll(".item"));
+  const at = items.indexOf(document.activeElement);
+  const next = items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
+  if (next) next.focus();
+});
+document.addEventListener("click", (e) => { if (!$("aiPicker").contains(e.target)) closeAiMenu(); });
 async function wikiStatus() {
   try {
     const s = await (await fetch("/api/wiki/status")).json();
