@@ -15,10 +15,11 @@ Requirements: Python 3.10+ (standard library only, nothing to install). For the 
 ```powershell
 python app.py                # opens http://127.0.0.1:8765/
 python app.py --sync-wiki    # refresh the local wiki cache first (needs az login)
+python app.py --sync-docs    # refresh the local cache of the public documentation first
 python app.py --no-ai        # use only the built-in rule-based conversation
 ```
 
-You can also press **Sync wiki** in the UI. An indeterminate progress bar stays visible while synchronization runs (the API does not report a percentage); the result or any error appears in the conversation. Without a wiki cache the guide still works from its playbook and links; the cache adds wiki outlines and the known-issue text.
+You can also press **Sync wiki** in the UI. An indeterminate progress bar stays visible while synchronization runs (the API does not report a percentage); the result or any error appears in the conversation. Without a wiki cache the guide still works from its playbook and links; the cache adds wiki outlines, the known-issue text and the wiki excerpts of the deeper look (see below). The public documentation cache is downloaded in the background on the first run and refreshed when it is older than two weeks (no sign-in needed).
 
 ## Conversation (AI)
 
@@ -38,10 +39,22 @@ The sidebar shows the case at a glance. The flow is short on purpose:
 | 1. Describe | The engineer says what the customer reported. The guide extracts the scenario (**complete default metrics missing**, **partial default metrics missing**, **custom metrics missing**), the platform (AKS or Arc-enabled Kubernetes, also detected from resource IDs), metric and job names and signals. It never asks for resource IDs, because the engineer has no access to the customer's resources. |
 | 2. Plan | One message with the **scenario and how to start** (for example, run `sum(up) by (cluster, job)` in ASC), the **three most likely causes** each with its first check and its internal wiki and public documentation links, plus the two wiki pages on network causes (firewall rules and AMPLS), which are suggested in every case. For custom metrics, checking that default metrics flow is part of the start. |
 | 3. Customer | A **draft first message for the customer**, ready to copy: the essential questions (what is missing and where, since when and what changed, network posture when relevant) and the evidence to send (cluster and workspace resource IDs, the **public troubleshooting script** output for AKS or the equivalent `kubectl` outputs for Arc, a screenshot, and for custom metrics the scrape configuration and `/metrics` output). The button **Show the full evidence checklist** lists every question and command from the playbook for the engineer who needs more. |
-| 4. Results | When the customer replies, the engineer pastes or uploads what they send: text (for example `TroubleshootDump.txt` or `technical-report.txt` from the bundled collector) or a **zip / tar.gz archive** such as `debugLogs.zip`; the guide explains each Critical/Warning finding, links the wiki article, and re-ranks the causes. |
-| 5. Report | Generates the **technical report** (HTML and Markdown) at any time. |
+| 4. Deeper look | Right after the plan, a second message adds **a deeper look at this case** (see below): analysis from the public documentation and suggestions to scope the case from the wiki, tailored to what the engineer described. The plan and its buttons are usable while it is being written. |
+| 5. Results | When the customer replies, the engineer pastes or uploads what they send: text (for example `TroubleshootDump.txt` or `technical-report.txt` from the bundled collector) or a **zip / tar.gz archive** such as `debugLogs.zip`; the guide explains each Critical/Warning finding, links the wiki article, and re-ranks the causes. |
+| 6. Report | Generates the **technical report** (HTML and Markdown) at any time. |
 
-The technical report is about one page: the **case summary**, the **most likely causes** (with how to start, the first check and the wiki and public documentation links), the two network wiki pages, the evidence reviewed (when results were provided), and the **draft message to the customer**. Less important items in the playbook are marked `"extra": true` and left out of the lists.
+The technical report is about one page: the **case summary**, the **most likely causes** (with how to start, the first check and the wiki and public documentation links), the deeper look (when available), the two network wiki pages, the evidence reviewed (when results were provided), and the **draft message to the customer**. Less important items in the playbook are marked `"extra": true` and left out of the lists.
+
+## Deeper look (public documentation and wiki)
+
+The analysis is not limited to the wiki. `escalation/research.py` searches **both** sources for what the engineer described (the words of the description, metric and job names, the scenario, the likely causes and the screenshot descriptions) and Claude writes the findings from the retrieved excerpts only:
+
+- **What the public documentation says**: up to 4 points specific to the case (what is supported, required or limited for the workload the customer described, with its own names).
+- **Suggestions to scope the case (wiki)**: up to 3 points about what to ask the customer or which wiki guide to start from.
+- Every point cites the excerpt it comes from and links the page; points without a valid citation are dropped, and the model is told not to invent commands, settings or links. This is still the first analysis: it scopes the case, it does not walk through troubleshooting.
+- Without the AI (or if it does not answer) the step lists the pages that match the case as plain links.
+
+The public documentation comes from `escalation/docs.py`: the Microsoft Learn pages of the playbook plus a few more and the pages they link to inside the Azure Monitor Prometheus, metrics, data collection and AKS egress areas (about 45 pages), cached under `knowledge/docs_cache/` (git-ignored). The excerpts sent to the model are public documentation and internal wiki text; the case description is masked as for the conversation. `PROMETHEUS_GUIDE_DOCS_SYNC=off` disables the background download.
 
 ## How it reasons
 
@@ -129,6 +142,7 @@ escalation/
   evidence.py                 reads uploaded archives (zip/tar/gz) in memory and finds problems in their files
   report.py, mdhtml.py        technical report (Markdown and HTML)
   wiki.py, knowledge.py       wiki sync/search and playbook access
+  docs.py, research.py        cache of the public documentation; the deeper look (search of docs and wiki, cited suggestions)
   server.py                   local HTTP server and JSON API
 knowledge/playbook.json       scenarios, hypotheses, references (committed)
 knowledge/i18n/               translations (pt, es, fr, de, it, ar) and the English UI labels
@@ -143,7 +157,7 @@ tests/                        unit tests and a sample diagnostic report
 python -m unittest discover -s tests -v
 ```
 
-The tests cover the playbook references, extraction and negation, scenario classification, ranking, the analyzer, the full conversation flows (partial, custom, missing IDs, restart), the AI conversation layer (with a fake model: understanding, validation, plan hand-off, fallback, privacy, how the Copilot CLI is called), report generation and the HTTP API. They do not need the wiki cache, network access or the Copilot CLI, and they never call the real model.
+The tests cover the playbook references, extraction and negation, scenario classification, ranking, the analyzer, the full conversation flows (partial, custom, missing IDs, restart), the AI conversation layer (with a fake model: understanding, validation, plan hand-off, fallback, privacy, how the Copilot CLI is called), the deeper look (page parsing, retrieval, citation checks, flow, report and API), report generation and the HTTP API. They do not need the wiki cache, network access or the Copilot CLI, and they never call the real model.
 
 With Node.js installed, run `node --test tests/test_web.js` for the UI's wiki-sync progress, typing indicator, suggestion buttons, AI badge and error-handling tests (no packages to install).
 

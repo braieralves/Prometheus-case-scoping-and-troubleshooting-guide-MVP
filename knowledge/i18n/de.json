@@ -62,6 +62,9 @@
   "job name(s) {names}": "Job-Namen {names}",
   "working metric name(s) {names}": "Namen funktionierender Metriken {names}",
   "I couldn't reach the AI assistant, so I'm using the built-in guide for now.": "Ich konnte den KI-Assistenten nicht erreichen und verwende vorerst den integrierten Leitfaden.",
+  "A deeper look at this case": "Ein genauerer Blick auf diesen Fall",
+  "Also worth reading:": "Auch lesenswert:",
+  "Pages that match what you described:": "Seiten, die zu Ihrer Beschreibung passen:",
   "Draft message to the customer": "Nachrichtenentwurf an den Kunden",
   "**Request from the customer**": "**Vom Kunden anfordern**",
   "The new information changes the order. **{cause}** now comes first. Updated order:": "Die neuen Informationen ändern die Reihenfolge. **{cause}** steht jetzt an erster Stelle. Aktualisierte Reihenfolge:",
@@ -69,6 +72,8 @@
   "The archive could not be analyzed: {reason}": "Das Archiv konnte nicht analysiert werden: {reason}",
   "Open technical report (HTML)": "Technischen Bericht öffnen (HTML)",
   "Download Markdown": "Markdown herunterladen",
+  "What the public documentation says": "Was die öffentliche Dokumentation sagt",
+  "Suggestions to scope the case (wiki)": "Vorschläge zur Eingrenzung des Falls (Wiki)",
   "With that evidence, the updated order of causes:": "Mit diesen Nachweisen ergibt sich folgende aktualisierte Reihenfolge der Ursachen:",
   "Which metrics or jobs are missing, and which ones still arrive?": "Welche Metriken oder Jobs fehlen, und welche kommen noch an?",
   "No problem. To tell the scenarios apart, find out from the customer:": "Kein Problem. Um die Szenarien zu unterscheiden, beim Kunden klären:",
@@ -170,7 +175,8 @@
   "label_metrics": "Metriken",
   "label_jobs": "Jobs",
   "label_findings": "Analysierte Befunde",
-  "characters_sent": "... ({n} Zeichen gesendet)"
+  "characters_sent": "... ({n} Zeichen gesendet)",
+  "researching": "Die öffentliche Dokumentation und das Wiki werden für diesen Fall durchsucht..."
  },
  "playbook": {
   "Complete default metrics missing": "Standardmetriken fehlen vollständig",

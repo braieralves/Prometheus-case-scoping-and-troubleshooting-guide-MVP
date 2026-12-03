@@ -62,6 +62,9 @@
   "job name(s) {names}": "nombre(s) de job {names}",
   "working metric name(s) {names}": "nombre(s) de métrica operativa(s) {names}",
   "I couldn't reach the AI assistant, so I'm using the built-in guide for now.": "No he podido conectar con el asistente de IA, así que por ahora uso la guía integrada.",
+  "A deeper look at this case": "Un análisis más detallado de este caso",
+  "Also worth reading:": "También vale la pena leer:",
+  "Pages that match what you described:": "Páginas que coinciden con lo que describió:",
   "Draft message to the customer": "Borrador de mensaje para el cliente",
   "**Request from the customer**": "**Solicitar al cliente**",
   "The new information changes the order. **{cause}** now comes first. Updated order:": "La nueva información cambia el orden. Ahora **{cause}** pasa a ser la primera. Orden actualizado:",
@@ -69,6 +72,8 @@
   "The archive could not be analyzed: {reason}": "No se pudo analizar el archivo: {reason}",
   "Open technical report (HTML)": "Abrir informe técnico (HTML)",
   "Download Markdown": "Descargar Markdown",
+  "What the public documentation says": "Lo que dice la documentación pública",
+  "Suggestions to scope the case (wiki)": "Sugerencias para delimitar el caso (wiki)",
   "With that evidence, the updated order of causes:": "Con esa evidencia, el orden actualizado de las causas:",
   "Which metrics or jobs are missing, and which ones still arrive?": "¿Qué métricas o jobs faltan y cuáles siguen llegando?",
   "No problem. To tell the scenarios apart, find out from the customer:": "Sin problema. Para distinguir los escenarios, averigüe con el cliente:",
@@ -170,7 +175,8 @@
   "label_metrics": "Métricas",
   "label_jobs": "Jobs",
   "label_findings": "Hallazgos analizados",
-  "characters_sent": "... ({n} caracteres enviados)"
+  "characters_sent": "... ({n} caracteres enviados)",
+  "researching": "Consultando la documentación pública y la wiki para este caso..."
  },
  "playbook": {
   "Complete default metrics missing": "Métricas predeterminadas ausentes (todas)",

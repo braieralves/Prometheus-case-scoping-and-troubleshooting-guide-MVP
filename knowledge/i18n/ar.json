@@ -62,6 +62,9 @@
   "job name(s) {names}": "أسماء jobs {names}",
   "working metric name(s) {names}": "أسماء المقاييس العاملة {names}",
   "I couldn't reach the AI assistant, so I'm using the built-in guide for now.": "تعذّر الوصول إلى مساعد الذكاء الاصطناعي، لذلك أستخدم الدليل المدمج في الوقت الحالي.",
+  "A deeper look at this case": "نظرة أعمق على هذه الحالة",
+  "Also worth reading:": "يستحق القراءة أيضًا:",
+  "Pages that match what you described:": "الصفحات المطابقة لما وصفته:",
   "Draft message to the customer": "مسودة رسالة إلى العميل",
   "**Request from the customer**": "**المطلوب من العميل**",
   "The new information changes the order. **{cause}** now comes first. Updated order:": "تغيّر المعلومات الجديدة الترتيب. أصبح **{cause}** الآن في المقدمة. الترتيب المحدَّث:",
@@ -69,6 +72,8 @@
   "The archive could not be analyzed: {reason}": "تعذّر تحليل الأرشيف: {reason}",
   "Open technical report (HTML)": "فتح التقرير التقني (HTML)",
   "Download Markdown": "تنزيل Markdown",
+  "What the public documentation says": "ما تقوله الوثائق العامة",
+  "Suggestions to scope the case (wiki)": "اقتراحات لتحديد نطاق الحالة (الويكي)",
   "With that evidence, the updated order of causes:": "مع هذه الأدلة، يصبح الترتيب المحدَّث للأسباب:",
   "Which metrics or jobs are missing, and which ones still arrive?": "ما المقاييس أو الـ jobs المفقودة، وأيها ما يزال يصل؟",
   "No problem. To tell the scenarios apart, find out from the customer:": "لا مشكلة. للتمييز بين السيناريوهات، اعرف من العميل ما يلي:",
@@ -170,7 +175,8 @@
   "label_metrics": "المقاييس",
   "label_jobs": "Jobs",
   "label_findings": "النتائج التي تم تحليلها",
-  "characters_sent": "... (تم إرسال {n} حرفًا)"
+  "characters_sent": "... (تم إرسال {n} حرفًا)",
+  "researching": "جارٍ الاطلاع على الوثائق العامة والويكي لهذه الحالة..."
  },
  "playbook": {
   "Complete default metrics missing": "غياب كامل للمقاييس الافتراضية",

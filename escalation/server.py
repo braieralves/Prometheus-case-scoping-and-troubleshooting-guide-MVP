@@ -128,10 +128,22 @@ def make_handler(state: AppState):
                 with state.lock:
                     messages = state.engine.analyze_archive(case, name, data)
                     state.save(case)
-                return self._json(HTTPStatus.OK, {"caseId": case.id, "stage": case.stage, "messages": messages, "summary": state.engine.summary(case)})
+                return self._json(HTTPStatus.OK, {"caseId": case.id, "stage": case.stage, "messages": messages, "summary": state.engine.summary(case), "research": case.research_pending})
             payload = self._read_json()
             if payload is None:
                 return self._json(HTTPStatus.BAD_REQUEST, {"error": "Invalid or too large JSON body."})
+            if parsed.path == "/api/research":
+                case_id = str(payload.get("caseId", ""))
+                if not CASE_ID.match(case_id) or case_id not in state.cases:
+                    return self._json(HTTPStatus.BAD_REQUEST, {"error": "Invalid or unknown case."})
+                case = state.cases[case_id]
+                if not case.research_pending:
+                    return self._json(HTTPStatus.OK, {"caseId": case.id, "messages": []})
+                case.research_pending = False  # the model call can take a while; it must not hold the lock
+                messages = state.engine.research(case)
+                with state.lock:
+                    state.save(case)
+                return self._json(HTTPStatus.OK, {"caseId": case.id, "messages": messages})
             if parsed.path == "/api/chat":
                 case_id = payload.get("caseId")
                 if case_id is not None and not CASE_ID.match(str(case_id)):
@@ -143,7 +155,7 @@ def make_handler(state: AppState):
                     else:
                         messages = state.engine.reply(case, str(payload.get("message", "")), str(payload.get("action", "")))
                     state.save(case)
-                return self._json(HTTPStatus.OK, {"caseId": case.id, "stage": case.stage, "messages": messages, "summary": state.engine.summary(case)})
+                return self._json(HTTPStatus.OK, {"caseId": case.id, "stage": case.stage, "messages": messages, "summary": state.engine.summary(case), "research": case.research_pending})
             if parsed.path == "/api/wiki/sync":
                 try:
                     return self._json(HTTPStatus.OK, wiki.sync(log=lambda *_: None))

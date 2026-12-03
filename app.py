@@ -5,13 +5,14 @@ import argparse
 import os
 import webbrowser
 
-from escalation import server, wiki
+from escalation import docs, server, wiki
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Case scoping and troubleshooting guide for missing Prometheus metrics (AKS and Arc-enabled Kubernetes)")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--sync-wiki", action="store_true", help="refresh the local cache of the internal wiki before starting (needs az login)")
+    parser.add_argument("--sync-docs", action="store_true", help="refresh the local cache of the public Azure Monitor documentation before starting")
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--no-ai", action="store_true", help="do not use Claude Sonnet 5.5 through the GitHub Copilot CLI; use the built-in rule-based conversation")
     args = parser.parse_args()
@@ -20,6 +21,11 @@ def main() -> None:
     if args.sync_wiki:
         print("Syncing the internal wiki with your Azure CLI identity (read-only)...")
         print(wiki.sync())
+    if args.sync_docs:
+        print("Syncing the public Azure Monitor documentation...")
+        print(docs.sync())
+    else:
+        docs.ensure_async()  # first run or a cache older than two weeks: refreshed in the background
     status = wiki.cache_status()
     if not status["pages"]:
         print("Note: the internal wiki cache is empty. Run with --sync-wiki (az login required) to include wiki excerpts and known issues.")

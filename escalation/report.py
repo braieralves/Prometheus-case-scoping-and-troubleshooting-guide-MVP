@@ -81,6 +81,16 @@ def build_markdown(case: Case) -> str:
         lines.extend(engine.cause_lines(item))
         add("")
 
+    research = case.research if case.research and case.research.get("ai") else None
+    if research:
+        add("## " + _("A deeper look at this case"))
+        if research["summary"]:
+            add(research["summary"])
+            add("")
+        for item in research["analysis"][:3] + research["scoping"][:2]:
+            add(f"- {engine._first_sentence(item['point'], 220)} ([{item['title']}]({item['url']}))")
+        add("")
+
     findings = [f for f in case.findings if f["severity"] in ("CRITICAL", "WARNING")]
     if findings:
         add("## " + _("Evidence reviewed"))

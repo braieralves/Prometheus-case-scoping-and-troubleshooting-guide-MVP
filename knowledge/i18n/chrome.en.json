@@ -16,6 +16,7 @@
   "copy": "Copy",
   "copied": "Copied",
   "error_prefix": "Something went wrong: ",
+  "researching": "Looking into the public documentation and the wiki for this case...",
   "glance": "Case at a glance",
   "step_issue": "Issue",
   "step_scenario": "Scenario",

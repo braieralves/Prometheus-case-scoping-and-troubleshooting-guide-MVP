@@ -76,8 +76,8 @@ function addMessage(role, text) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function playMessages(messages) {
-  quickEl.innerHTML = "";
+async function playMessages(messages, keepReplies) {
+  if (!keepReplies) quickEl.innerHTML = "";
   for (const m of messages) {
     if (!m.ai) {
       typingEl.hidden = false;
@@ -123,9 +123,31 @@ async function api(payload) {
   return data;
 }
 
+let researchToken = 0;
+
+// Second step of the first analysis: the plan is already on screen; the deeper look (public docs and wiki) is added when ready.
+async function runResearch() {
+  const token = ++researchToken, id = caseId;
+  const note = document.createElement("div");
+  note.className = "msg assistant working";
+  note.textContent = t("researching", "Looking into the public documentation and the wiki for this case...");
+  messagesEl.appendChild(note);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  try {
+    const res = await fetch("/api/research", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caseId: id }) });
+    const data = await res.json();
+    note.remove();
+    if (!res.ok || token !== researchToken || id !== caseId) return;
+    await playMessages(data.messages, true);
+  } catch (error) {
+    note.remove();
+  }
+}
+
 async function send(text, action, label) {
   if (busy) return;
   busy = true; sendBtn.disabled = true;
+  let research = false;
   try {
     const shown = text || label;
     if (shown) addMessage("user", shown.length > 1500 ? shown.slice(0, 1500) + "\n" + t("characters_sent", "... ({n} characters sent)").replace("{n}", shown.length) : shown);
@@ -137,15 +159,18 @@ async function send(text, action, label) {
     caseId = data.caseId; localStorage.setItem("escalationCaseId", caseId);
     renderSummary(data.summary);
     await playMessages(data.messages);
+    research = !!data.research;
   } catch (error) {
     typingEl.hidden = true;
     addMessage("assistant", t("error_prefix", "Something went wrong: ") + error.message);
   } finally {
     busy = false; sendBtn.disabled = false; inputEl.focus(); aiStatus();
   }
+  if (research) runResearch();
 }
 
 async function startNewCase() {
+  researchToken++;
   caseId = null; localStorage.removeItem("escalationCaseId");
   messagesEl.innerHTML = ""; quickEl.innerHTML = "";
   await send("", "", "");
@@ -162,6 +187,7 @@ inputEl.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKe
 async function uploadArchive(file) {
   if (busy || !caseId) return;
   busy = true; sendBtn.disabled = true;
+  let research = false;
   try {
     addMessage("user", file.name + " (" + Math.max(1, Math.round(file.size / 1024)) + " KB)");
     quickEl.innerHTML = "";
@@ -173,12 +199,14 @@ async function uploadArchive(file) {
     if (!res.ok) throw new Error(data.error || "Upload failed");
     renderSummary(data.summary);
     await playMessages(data.messages);
+    research = !!data.research;
   } catch (error) {
     typingEl.hidden = true;
     addMessage("assistant", t("error_prefix", "Something went wrong: ") + error.message);
   } finally {
     busy = false; sendBtn.disabled = false; inputEl.focus();
   }
+  if (research) runResearch();
 }
 
 $("file").addEventListener("change", async (e) => {

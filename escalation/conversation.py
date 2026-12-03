@@ -6,7 +6,8 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
-from . import analyzer, customer_requests, evidence, i18n, wiki
+from . import analyzer, customer_requests, evidence, i18n, research as lookup, wiki
+from .brain import _mask, _short
 from .extract import AKS_ID, AMW_ID, ARC_ID, DCR_ID, RESOURCE_ID, classify, extract, find_resource_ids
 from .i18n import _
 from .knowledge import _english_playbook, playbook, public_doc, wiki_entry
@@ -61,6 +62,8 @@ class Case:
     ai_notice: bool = False
     guessed: bool = False
     images: list[dict] = field(default_factory=list)
+    research_pending: bool = False
+    research: dict | None = None
 
     def to_dict(self) -> dict:
         data = dict(self.__dict__)
@@ -313,9 +316,69 @@ class Engine:
     def _deliver_plan(self, case: Case) -> list[dict]:
         case.stage = "analysis"
         case.optional_asked = True
+        case.research_pending = lookup.available()
         ranking = self._ranking(case)
         text = self.scope_text(case, ranking) + "\n\n" + "\n".join(self.network_pages())
         return [msg(text)] + self.requests_messages(case)
+
+    # ------------------------------------------------------------------ deeper look (public documentation and wiki)
+    def _research_inputs(self, case: Case) -> tuple[dict[str, float], str]:
+        """The weighted search terms and the case description for the research step; resource IDs are masked."""
+        facts = case.facts
+        ranking = self._ranking(case)[:3]
+        scenario = playbook()["scenarios"][case.scenario]
+        labels = [flag_label(flag) for flag in sorted(case.ranking_flags())]
+        images = [image["summary"] for image in case.images if image.get("status") == "analyzed"][:3]
+        query = lookup.build_query(
+            [_mask(case.all_text())[:3000]] + images, facts["metrics"] + facts["jobs"],
+            [scenario["label"], scenario["summary"]] + [item.title for item in ranking] + labels)
+        lines = [f"What the engineer reported: {_short(_mask(case.issue_text), 1800)}", f"Scenario: {scenario['label']}. {_short(scenario['summary'], 240)}"]
+        if facts.get("platform"):
+            lines.append("Platform: " + {"aks": "AKS", "arc": "Azure Arc-enabled Kubernetes"}.get(facts["platform"], facts["platform"]))
+        if facts["metrics"] or facts["jobs"]:
+            lines.append("Missing metrics / jobs named: " + ", ".join(facts["metrics"] + facts["jobs"]))
+        if labels:
+            lines.append("Signals: " + ", ".join(labels))
+        if images:
+            lines.append("Customer screenshots show: " + " | ".join(_short(text, 240) for text in images))
+        if case.findings:
+            lines.append("Diagnostic findings: " + "; ".join(f["title"] for f in case.findings[:5]))
+        lines.append("Most likely causes found so far: " + "; ".join(item.title for item in ranking))
+        return query, "\n".join(lines)
+
+    def research(self, case: Case) -> list[dict]:
+        """The deeper look: public documentation and wiki excerpts matched to this case, as cited suggestions."""
+        i18n.set_language(case.language)
+        case.research_pending = False
+        if not case.scenario:
+            return []
+        query, summary = self._research_inputs(case)
+        scenario = case.scenario
+        result = lookup.run(query, summary, case.language, self.brain.complete if self.brain else None)
+        if not result or case.scenario != scenario:  # the engineer switched scenario meanwhile; the new plan starts its own research
+            return []
+        case.research = result
+        reply = msg(self.research_text(result))
+        reply["ai"] = True  # shown at once, without the typing pause
+        return self._record(case, [reply])
+
+    @staticmethod
+    def research_text(result: dict) -> str:
+        def bullet(item: dict) -> str:
+            return f"- {item['point']} ([{item['title']}]({item['url']}))" if "point" in item else f"- [{item['title']}]({item['url']})"
+
+        parts: list[str] = []
+        if result["ai"]:
+            parts.append("**" + _("A deeper look at this case") + "**" + (("\n\n" + result["summary"]) if result["summary"] else ""))
+            if result["analysis"]:
+                parts.append("**" + _("What the public documentation says") + "**\n" + "\n".join(bullet(i) for i in result["analysis"]))
+            if result["scoping"]:
+                parts.append("**" + _("Suggestions to scope the case (wiki)") + "**\n" + "\n".join(bullet(i) for i in result["scoping"]))
+            if result["links"]:
+                parts.append(_("Also worth reading:") + "\n" + "\n".join(bullet(i) for i in result["links"]))
+        else:
+            parts.append("**" + _("A deeper look at this case") + "**\n" + _("Pages that match what you described:") + "\n" + "\n".join(bullet(i) for i in result["links"]))
+        return "\n\n".join(parts)
 
     @staticmethod
     def network_pages() -> list[str]:

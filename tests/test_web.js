@@ -13,6 +13,7 @@ async function setup(options = {}) {
       addEventListener(name, handler) { this.events[name] = handler; },
       querySelectorAll() { return []; },
       appendChild(child) { this.children.push(child); },
+      remove() { this.removed = true; },
       focus() {},
     };
   }
@@ -23,7 +24,7 @@ async function setup(options = {}) {
   let resolveSync, rejectSync;
   const pending = new Promise((resolve, reject) => { resolveSync = resolve; rejectSync = reject; });
   const calls = [];
-  const holder = { chat: null };
+  const holder = { chat: null, research: null };
   const ai = options.ai || { enabled: true, model: "claude-sonnet-5.5", lastError: "" };
   const context = vm.createContext({
     document: {
@@ -35,6 +36,7 @@ async function setup(options = {}) {
       calls.push({ url, request });
       if (url === "/api/wiki/sync") return pending;
       if (url === "/api/chat") return holder.chat;
+      if (url === "/api/research") return holder.research;
       if (url.startsWith("/api/upload")) return { ok: true, json: async () => ({ summary: { progress: 0 }, messages: [] }) };
       if (url === "/api/ai/status") return { ok: true, json: async () => ai };
       return { ok: true, json: async () => ({ transcript: [], pages: 2, knownIssues: 1 }) };
@@ -64,6 +66,34 @@ test("the typing indicator shows while the assistant thinks, AI replies appear a
   await buttons[0].events.click();
   const chats = calls.filter((c) => c.url === "/api/chat");
   assert.deepEqual(JSON.parse(chats.at(-1).request.body), { caseId: "case1", message: "Default metrics are fine", action: "" });
+});
+
+test("the deeper look is added after the plan without blocking the buttons, and is dropped when a new case starts", async () => {
+  const { get, context, holder, calls } = await setup();
+  holder.chat = { ok: true, json: async () => ({ caseId: "case1", research: true, summary: { progress: 1 },
+    messages: [{ text: "Plan", ai: true, quickReplies: [{ label: "Report", value: "report" }] }] }) };
+  let finish;
+  holder.research = new Promise((resolve) => { finish = resolve; });
+  await vm.runInContext('send("redis", "", "")', context);
+  const notes = get("messages").children;
+  assert.equal(notes.at(-1).className, "msg assistant working");
+  assert.equal(get("quick").children.length, 1, "the buttons stay usable while the search runs");
+  assert.deepEqual(JSON.parse(calls.find((c) => c.url === "/api/research").request.body), { caseId: "case1" });
+  finish({ ok: true, json: async () => ({ messages: [{ text: "**A deeper look at this case**", ai: true, quickReplies: [] }] }) });
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.equal(notes.find((n) => n.className === "msg assistant working").removed, true);
+  assert.match(notes.at(-1).innerHTML, /A deeper look/);
+  assert.equal(get("quick").children.length, 1);
+
+  holder.research = new Promise((resolve) => { finish = resolve; });
+  await vm.runInContext('send("redis again", "", "")', context);
+  const before = get("messages").children.length;
+  vm.runInContext("researchToken++", context);
+  finish({ ok: true, json: async () => ({ messages: [{ text: "late result", ai: true }] }) });
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.ok(!get("messages").children.slice(before).some((c) => /late result/.test(c.innerHTML || "")));
 });
 
 test("screenshots from the file picker and the clipboard are sent to the evidence upload", async () => {
