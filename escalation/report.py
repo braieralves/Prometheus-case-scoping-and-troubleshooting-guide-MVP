@@ -92,13 +92,6 @@ def build_markdown(case: Case) -> str:
             add(line)
         add("")
 
-    known_issues = engine._known_issues(case, ranking)[:2]
-    if known_issues:
-        add("## " + _("Known issues to rule out"))
-        for known in known_issues:
-            add(f"- [{known['title']}]({known['url']})")
-        add("")
-
     add("## " + _("Draft message to the customer"))
     add("```text")
     add(customer_requests.first_message(case))

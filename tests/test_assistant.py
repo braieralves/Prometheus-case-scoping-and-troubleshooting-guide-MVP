@@ -263,13 +263,12 @@ class ConversationTests(unittest.TestCase):
         self.assertIn("Default metrics are flowing", text)
         self.assertNotIn("can't be ruled out", text)
 
-    def test_known_issues_for_the_other_platform_are_not_suggested(self):
+    def test_known_issues_are_not_part_of_the_first_analysis(self):
         self.engine.start(self.case)
         text = texts(self.engine.reply(self.case, "Our custom redis metrics are missing on an AKS cluster, scraped with a PodMonitor"))
-        self.assertIn("active known issue", text)
-        self.assertNotIn("Arc Enabled Kubernetes", text)
+        self.assertNotIn("known issue", text.lower())
         self.engine.reply(self.case, action="report")
-        self.assertNotIn("Arc Enabled Kubernetes", (self.tmp / self.case.id / "technical-report.md").read_text(encoding="utf-8"))
+        self.assertNotIn("Known issues", (self.tmp / self.case.id / "technical-report.md").read_text(encoding="utf-8"))
 
     def test_custom_case_and_report_analysis(self):
         self.engine.start(self.case)

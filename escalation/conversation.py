@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from . import analyzer, customer_requests, evidence, i18n, wiki
 from .extract import AKS_ID, AMW_ID, ARC_ID, DCR_ID, RESOURCE_ID, classify, extract, find_resource_ids
 from .i18n import _
-from .knowledge import _english_playbook, known_issue, playbook, public_doc, wiki_entry
+from .knowledge import _english_playbook, playbook, public_doc, wiki_entry
 from .reasoning import FLAG_LABELS, Ranked, flag_label, rank
 
 
@@ -315,10 +315,6 @@ class Engine:
         case.optional_asked = True
         ranking = self._ranking(case)
         text = self.scope_text(case, ranking)
-        known = self._known_issues(case, ranking)[:2]
-        if known:
-            text += "\n\n" + _("Before you spend time on a TSG, check whether this matches an **active known issue**:") + "\n" + "\n".join(
-                f"- [{k['title']}]({k['url']})" for k in known)
         return [msg(text)] + self.requests_messages(case)
 
     def requests_messages(self, case: Case) -> list[dict]:
@@ -369,26 +365,6 @@ class Engine:
             lines.append(f"\n**{index}. {item.title}**")
             lines.extend(self.cause_lines(item))
         return "\n".join(lines)
-
-    def _known_issues(self, case: Case, ranking: list[Ranked]) -> list[dict]:
-        ids: list[str] = []
-        for item in ranking[:4]:
-            ids.extend(item.data.get("known_issues", []))
-        found = [known_issue(i) for i in dict.fromkeys(ids)]
-        words = {w for w in re.findall(r"[a-z]{5,}", case.all_text().lower())}
-        scored = []
-        for issue in wiki.known_issues():
-            if str(issue["id"]) in {k["id"] for k in found}:
-                continue
-            overlap = len(words & set(re.findall(r"[a-z]{5,}", (issue["title"] + " " + issue["text"]).lower())))
-            if overlap >= 6:
-                scored.append((overlap, known_issue(issue["id"])))
-        found += [k for _score, k in sorted(scored, key=lambda s: s[0], reverse=True)[:2]]
-        platform = case.facts.get("platform")
-        other = {"aks": r"\bArc\b", "arc": r"\bAKS\b"}.get(platform or "")
-        if other:
-            found = [k for k in found if not re.search(other, k["title"])]
-        return found[:5]
 
     def questions_for(self, case: Case) -> list[dict]:
         """The questions that still matter for this case (already answered or irrelevant ones are skipped)."""

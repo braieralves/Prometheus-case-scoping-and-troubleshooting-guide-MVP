@@ -36,12 +36,12 @@ The sidebar shows the case at a glance. The flow is short on purpose:
 | Step | What happens |
 |---|---|
 | 1. Describe | The engineer says what the customer reported. The guide extracts the scenario (**complete default metrics missing**, **partial default metrics missing**, **custom metrics missing**), the platform (AKS or Arc-enabled Kubernetes, also detected from resource IDs), metric and job names and signals. It never asks for resource IDs, because the engineer has no access to the customer's resources. |
-| 2. Plan | One message with the **scenario and how to start** (for example, run `sum(up) by (cluster, job)` in ASC), the **three most likely causes** each with its first check and its internal wiki and public documentation links, and up to two matching **known issues**. For custom metrics, checking that default metrics flow is part of the start. |
+| 2. Plan | One message with the **scenario and how to start** (for example, run `sum(up) by (cluster, job)` in ASC), the **three most likely causes** each with its first check and its internal wiki and public documentation links. For custom metrics, checking that default metrics flow is part of the start. |
 | 3. Customer | A **draft first message for the customer**, ready to copy: the essential questions (what is missing and where, since when and what changed, network posture when relevant) and the evidence to send (cluster and workspace resource IDs, the **public troubleshooting script** output for AKS or the equivalent `kubectl` outputs for Arc, a screenshot, and for custom metrics the scrape configuration and `/metrics` output). The button **Show the full evidence checklist** lists every question and command from the playbook for the engineer who needs more. |
 | 4. Results | When the customer replies, the engineer pastes or uploads what they send: text (for example `TroubleshootDump.txt` or `technical-report.txt` from the bundled collector) or a **zip / tar.gz archive** such as `debugLogs.zip`; the guide explains each Critical/Warning finding, links the wiki article, and re-ranks the causes. |
 | 5. Report | Generates the **technical report** (HTML and Markdown) at any time. |
 
-The technical report is about one page: the **case summary**, the **most likely causes** (with how to start, the first check and the wiki and public documentation links), the evidence reviewed (when results were provided), up to two known issues to rule out, and the **draft message to the customer**. Less important items in the playbook are marked `"extra": true` and left out of the lists.
+The technical report is about one page: the **case summary**, the **most likely causes** (with how to start, the first check and the wiki and public documentation links), the evidence reviewed (when results were provided), and the **draft message to the customer**. Less important items in the playbook are marked `"extra": true` and left out of the lists.
 
 ## How it reasons
 
