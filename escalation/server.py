@@ -157,10 +157,9 @@ def make_handler(state: AppState):
                         messages = state.engine.reply(case, str(payload.get("message", "")), str(payload.get("action", "")))
                     state.save(case)
                 return self._json(HTTPStatus.OK, {"caseId": case.id, "stage": case.stage, "messages": messages, "summary": state.engine.summary(case), "research": case.research_pending})
-            if parsed.path == "/api/ai/switch":
-                if not llm.available():
-                    return self._json(HTTPStatus.BAD_REQUEST, {"error": "The AI is not available."})
-                llm.switch(bool(payload.get("on")))
+            if parsed.path == "/api/ai/model":
+                if not llm.available() or not llm.select(str(payload.get("model", ""))):
+                    return self._json(HTTPStatus.BAD_REQUEST, {"error": "That model is not available."})
                 with state.lock:
                     state.engine.brain = brain.default()
                 return self._json(HTTPStatus.OK, {**llm.status(), "enabled": state.engine.brain is not None})

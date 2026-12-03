@@ -8,7 +8,7 @@ body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:var(--bg);color:v
 .wiki-sync-progress progress{display:block;width:100%;height:8px;margin-top:4px;accent-color:var(--blue)}
 .badge{font-size:12px;padding:3px 9px;border-radius:12px;background:#e8eef6;color:var(--muted)}
 .badge.ok{background:#dff3e4;color:#14612c}.badge.warn{background:#fff1d6;color:#7a4b00}
-.badge.model{border:0;cursor:pointer;font:inherit;font-size:12px}
+select.badge.model{border:0;cursor:pointer;font:inherit;font-size:12px;max-width:230px}
 button,.upload{font:inherit;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;background:var(--blue);color:#fff}
 button:hover{background:var(--blue-d)}button:disabled{opacity:.5;cursor:default}
 .ghost{background:#fff;color:var(--blue);border:1px solid var(--blue)}.ghost:hover{background:#e9f3fb}

@@ -231,12 +231,13 @@ class RunnerTests(unittest.TestCase):
 
 class StatusEndpointTests(unittest.TestCase):
     def tearDown(self):
-        llm._off = False
+        llm._selected, llm._off = "", False
 
-    def test_the_model_is_always_sonnet_and_the_ai_can_be_switched_off_and_on(self):
-        with patch.object(llm, "_executable", return_value="C:\\tools\\copilot.exe"), patch.dict(os.environ, {"PROMETHEUS_GUIDE_AI": "", "PROMETHEUS_GUIDE_MODEL": "gpt-5.6-sol"}):
-            self.assertEqual(llm.status()["model"], "claude-sonnet-5.5")
-            self.assertNotIn("models", llm.status())
+    def test_the_model_can_be_chosen_from_the_menu_and_the_choice_is_used(self):
+        with patch.object(llm, "_executable", return_value="C:\\tools\\copilot.exe"), patch.dict(os.environ, {"PROMETHEUS_GUIDE_AI": ""}):
+            self.assertIn("gpt-5.6-sol", [item["id"] for item in llm.status()["models"]])
+            self.assertFalse(llm.select("not-a-model"))
+            self.assertTrue(llm.select("gpt-5.6-sol"))
             seen = {}
 
             def run(command, **kwargs):
@@ -245,21 +246,19 @@ class StatusEndpointTests(unittest.TestCase):
 
             with patch("subprocess.run", run):
                 llm.complete("the prompt")
-            self.assertEqual(seen["command"][seen["command"].index("--model") + 1], "claude-sonnet-5.5")
-            llm.switch(False)
+            self.assertEqual(seen["command"][seen["command"].index("--model") + 1], "gpt-5.6-sol")
+            self.assertTrue(llm.select("off"))
             self.assertFalse(llm.enabled())
             self.assertIsNone(brain.default())
             self.assertTrue(llm.status()["off"])
-            llm.switch(True)
-            self.assertTrue(llm.enabled())
 
-    def test_the_ui_can_switch_the_ai_off_and_on(self):
+    def test_the_ui_can_switch_the_model_and_unknown_models_are_refused(self):
         httpd = server.serve(port=0)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{httpd.server_address[1]}"
 
-        def post(on):
-            request = Request(base + "/api/ai/switch", data=json.dumps({"on": on}).encode(), headers={"Content-Type": "application/json"})
+        def post(model):
+            request = Request(base + "/api/ai/model", data=json.dumps({"model": model}).encode(), headers={"Content-Type": "application/json"})
             try:
                 with urlopen(request, timeout=10) as response:
                     return response.status, json.load(response)
@@ -268,11 +267,11 @@ class StatusEndpointTests(unittest.TestCase):
 
         try:
             with patch.object(llm, "_executable", return_value="C:\\tools\\copilot.exe"), patch.dict(os.environ, {"PROMETHEUS_GUIDE_AI": ""}):
-                status, body = post(False)
-                self.assertEqual((status, body["enabled"], body["off"], body["model"]), (200, False, True, "claude-sonnet-5.5"))
-                status, body = post(True)
-                self.assertEqual((status, body["enabled"], body["model"]), (200, True, "claude-sonnet-5.5"))
-            self.assertEqual(post(True)[0], 400)  # the AI is not available at all (AI switched off in these tests)
+                self.assertEqual(post("not-a-model")[0], 400)
+                status, body = post("gpt-5.6-sol")
+                self.assertEqual((status, body["model"], body["enabled"]), (200, "gpt-5.6-sol", True))
+                self.assertEqual(post("off")[1]["enabled"], False)
+            self.assertEqual(post("gpt-5.6-sol")[0], 400)  # the AI is not available at all (AI switched off in these tests)
         finally:
             httpd.shutdown()
             httpd.server_close()

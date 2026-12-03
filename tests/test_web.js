@@ -9,7 +9,7 @@ async function setup(options = {}) {
   const elements = new Map();
   function element() {
     return {
-      hidden: true, disabled: false, textContent: "", innerHTML: "", children: [], events: {}, dataset: {},
+      hidden: true, disabled: false, textContent: "", innerHTML: "", children: [], events: {},
       addEventListener(name, handler) { this.events[name] = handler; },
       querySelectorAll() { return []; },
       appendChild(child) { this.children.push(child); },
@@ -25,7 +25,8 @@ async function setup(options = {}) {
   const pending = new Promise((resolve, reject) => { resolveSync = resolve; rejectSync = reject; });
   const calls = [];
   const holder = { chat: null, research: null };
-  const ai = options.ai || { enabled: true, available: true, off: false, model: "claude-sonnet-5.5", lastError: "" };
+  const models = [{ id: "claude-sonnet-5.5", label: "Claude Sonnet 5.5" }, { id: "gpt-5.6-sol", label: "GPT-5.6 Sol" }];
+  const ai = options.ai || { enabled: true, available: true, off: false, model: "claude-sonnet-5.5", models, lastError: "" };
   const context = vm.createContext({
     document: {
       getElementById: get, documentElement: {},
@@ -39,7 +40,7 @@ async function setup(options = {}) {
       if (url === "/api/research") return holder.research;
       if (url.startsWith("/api/upload")) return { ok: true, json: async () => ({ summary: { progress: 0 }, messages: [] }) };
       if (url === "/api/ai/status") return { ok: true, json: async () => ai };
-      if (url === "/api/ai/switch") return { ok: true, json: async () => ({ ...ai, off: !JSON.parse(request.body).on }) };
+      if (url === "/api/ai/model") return { ok: true, json: async () => ({ ...ai, model: JSON.parse(request.body).model }) };
       return { ok: true, json: async () => ({ transcript: [], pages: 2, knownIssues: 1 }) };
     },
   });
@@ -114,22 +115,24 @@ test("screenshots from the file picker and the clipboard are sent to the evidenc
   assert.equal(uploads().length, 2);
 });
 
-test("the AI button shows the fixed model and switches the AI off and on", async () => {
+test("the AI menu lists the models, shows the one in use and switches it", async () => {
   const on = await setup();
-  const toggle = on.get("aiToggle");
-  assert.equal(toggle.hidden, false);
+  const menu = on.get("aiModel");
+  assert.equal(menu.hidden, false);
   assert.equal(on.get("aiStatus").hidden, true);
-  assert.equal(toggle.textContent, "AI: Claude Sonnet 5.5");
-  assert.match(toggle.className, /ok/);
-  toggle.events.click();
+  assert.equal(menu.value, "claude-sonnet-5.5");
+  assert.deepEqual(menu.children.map((o) => o.textContent), ["AI: claude-sonnet-5.5", "AI: gpt-5.6-sol", "AI: off (built-in guide)"]);
+  assert.match(menu.className, /ok/);
+  menu.events.change({ target: { value: "gpt-5.6-sol" } });
   await new Promise(setImmediate);
-  const post = on.calls.find((call) => call.url === "/api/ai/switch");
-  assert.deepEqual(JSON.parse(post.request.body), { on: false });
-  const off = await setup({ ai: { enabled: false, available: false, off: false, model: "claude-sonnet-5.5", lastError: "" } });
+  const post = on.calls.find((call) => call.url === "/api/ai/model");
+  assert.equal(JSON.parse(post.request.body).model, "gpt-5.6-sol");
+  assert.equal(menu.value, "gpt-5.6-sol");
+  const off = await setup({ ai: { enabled: false, available: false, off: false, model: "claude-sonnet-5.5", models: [], lastError: "" } });
   assert.match(off.get("aiStatus").textContent, /off/);
   assert.match(off.get("aiStatus").className, /warn/);
   assert.equal(off.get("aiStatus").hidden, false);
-  assert.equal(off.get("aiToggle").hidden, true);
+  assert.equal(off.get("aiModel").hidden, true);
 });
 
 test("case summary displays the detected Arc cluster ID", async () => {
