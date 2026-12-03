@@ -12,9 +12,8 @@ from urllib.parse import parse_qs, urlparse
 
 from . import brain, llm, report, wiki
 from .conversation import Case, Engine
-from .paths import BUNDLE_DIR
 
-WEB_DIR = BUNDLE_DIR / "web"
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 CASE_ID = re.compile(r"^[a-f0-9]{10}$")
 MAX_BODY = 2_000_000
 MAX_UPLOAD = 100 * 1024 * 1024

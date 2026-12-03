@@ -4,11 +4,11 @@ from __future__ import annotations
 import json
 import re
 from functools import lru_cache
+from pathlib import Path
 
 from . import i18n, wiki
-from .paths import BUNDLE_DIR
 
-PLAYBOOK_FILE = BUNDLE_DIR / "knowledge" / "playbook.json"
+PLAYBOOK_FILE = Path(__file__).resolve().parent.parent / "knowledge" / "playbook.json"
 WIKI_BASE = "https://dev.azure.com/supportability/AzureMonitor/_wiki/wikis/AzureMonitor.wiki"
 
 

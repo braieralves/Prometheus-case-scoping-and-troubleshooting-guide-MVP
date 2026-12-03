@@ -19,17 +19,6 @@ python app.py --no-ai        # use only the built-in rule-based conversation
 
 You can also press **Sync wiki** in the UI. An indeterminate progress bar stays visible while synchronization runs (the API does not report a percentage); the result or any error appears in the conversation. Without a wiki cache the guide still works from its playbook and links; the cache adds wiki outlines, the known-issue text and the wiki excerpts of the deeper look (see below). The public documentation cache is downloaded in the background on the first run and refreshed when it is older than two weeks (no sign-in needed).
 
-## Run without installing Python (Windows exe)
-
-Build once with `.\build_exe.ps1` (installs PyInstaller; add `-OneFile` for a single exe). The result is the folder `dist\PrometheusCaseGuide\`: zip it, share it, unzip it anywhere and run `PrometheusCaseGuide.exe` (same flags as `app.py`, for example `--no-ai`). No clone and no Python are needed on the target machine.
-
-- The default build is a **folder**, not a single file. A one-file exe unpacks its runtime to `%TEMP%` at start, and Windows Application Control policies can block that (it does on the author's machine). The folder build avoids it.
-- Cases, the wiki cache and the documentation cache are written to `%LOCALAPPDATA%\PrometheusGuide` (override with `PROMETHEUS_GUIDE_HOME`), not next to the exe. The wiki cache is never bundled.
-- The exe does not bundle the Copilot CLI (`copilot`, needed for the AI conversation; without it the rule-based conversation is used) or the Azure CLI (`az login`, needed only for Sync wiki).
-- The exe is not code-signed, so SmartScreen or antivirus may warn.
-
-Without building anything you can also use GitHub's **Code > Download ZIP** and run `python app.py` (Python 3.10+).
-
 ## Conversation (AI)
 
 The engineer describes the case in their own words, in any detail, and gets the plan right away: the guide asks **no questions** by default (at most one when the description does not allow picking any scenario). Claude Sonnet 5.5 understands the message (scenario, platform, whether default metrics work, metric and job names, signals), states its assumptions in a short, natural reply (in the engineer's language), and hands over the plan. If the engineer asks something afterwards it answers briefly and points to the wiki or documentation instead of guiding the investigation. The guide appends the plan from the playbook, so commands and links never come from the model. The sidebar and the report use what the model understood, validated against the playbook's scenarios and signals.

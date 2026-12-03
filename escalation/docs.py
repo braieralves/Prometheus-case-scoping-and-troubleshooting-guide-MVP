@@ -13,12 +13,12 @@ import threading
 import time
 import urllib.request
 from html.parser import HTMLParser
+from pathlib import Path
 from urllib.parse import urldefrag, urljoin
 
 from .knowledge import _english_playbook
-from .paths import DATA_DIR
 
-CACHE_DIR = DATA_DIR / "knowledge" / "docs_cache"
+CACHE_DIR = Path(__file__).resolve().parent.parent / "knowledge" / "docs_cache"
 INDEX_FILE = CACHE_DIR / "index.json"
 MAX_PAGES = 70
 MAX_AGE_DAYS = 14

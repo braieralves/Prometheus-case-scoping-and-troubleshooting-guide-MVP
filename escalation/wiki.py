@@ -16,8 +16,6 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-from .paths import DATA_DIR
-
 ORGANIZATION = "supportability"
 PROJECT = "AzureMonitor"
 WIKI_ID = "bebfc12e-d2ce-4ed1-8a64-d64c20264fd2"
@@ -27,7 +25,8 @@ AZURE_DEVOPS_RESOURCE = "499b84ac-1321-427f-aa17-267ca6975798"
 CORP_TENANT = "72f988bf-86f1-41af-91ab-2d7cd011db47"
 API = f"https://{ORGANIZATION}.visualstudio.com/{PROJECT}/_apis/wiki/wikis/{WIKI_ID}"
 
-CACHE_DIR = DATA_DIR / "knowledge" / "wiki_cache"
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+CACHE_DIR = PROJECT_DIR / "knowledge" / "wiki_cache"
 INDEX_FILE = CACHE_DIR / "index.json"
 KNOWN_ISSUES_FILE = CACHE_DIR / "known_issues.json"
 
