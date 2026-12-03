@@ -1,12 +1,10 @@
 # Prometheus Case Scoping and Troubleshooting Guide (MVP)
 
-> **Status: MVP.** This repository is the single MVP for accelerating troubleshooting of missing Prometheus metrics in Azure Monitor. It combines the guide and the optional evidence collector in one project.
+> **Status: MVP.** This repository is the single MVP for accelerating troubleshooting of missing Prometheus metrics in Azure Monitor.
 >
 > **MVP scope:** AKS and Azure Arc-enabled Kubernetes clusters with Azure Managed Prometheus where metrics are missing (complete default, partial default, or custom metrics). It is an internal tool for Microsoft support escalation engineers, who have no access to the customer's resources, so it tells the engineer what to ask the customer for. The conversation is written by Claude Sonnet 5.5 (through the GitHub Copilot CLI) when available, while the causes, checks, commands and links come from a deterministic, rule-based playbook; the output is a technical report with ranked hypotheses to test.
 
 The tool does the **first analysis** of a **missing Prometheus metrics (AKS or Arc-enabled Kubernetes)** case, and nothing more: it identifies the issue, **scopes the case**, suggests **how to start the troubleshooting**, and writes **the first message for the customer** with everything needed to start (resource IDs, the troubleshooting script output, screenshots, ConfigMaps, PodMonitor/ServiceMonitor and so on). It is not a troubleshooting consultant and does not guide the investigation: for that it links the internal Azure Monitor wiki (TSGs, how-tos, labs, known issues) and the public documentation that everything it says is based on. It writes a short **technical report** for the case.
-
-It includes its own diagnostic collector in [`tools/diagnostic-starter`](tools/diagnostic-starter) (AKS only), an optional one-pass script the customer can run; the guide can read the technical report it produces and interpret it.
 
 ## Quick start
 
@@ -40,7 +38,7 @@ The sidebar shows the case at a glance. The flow is short on purpose:
 | 2. Plan | One message with the **scenario and how to start** (for example, run `sum(up) by (cluster, job)` in ASC), the **three most likely causes** each with its first check and its internal wiki and public documentation links, plus the two wiki pages on network causes (firewall rules and AMPLS), which are suggested in every case. For custom metrics, checking that default metrics flow is part of the start. |
 | 3. Customer | A **draft first message for the customer**, ready to copy: the essential questions (what is missing and where, since when and what changed, network posture when relevant) and the evidence to send (cluster and workspace resource IDs, the **public troubleshooting script** output for AKS or the equivalent `kubectl` outputs for Arc, a screenshot, and for custom metrics the scrape configuration and `/metrics` output). The button **Show the full evidence checklist** lists every question and command from the playbook for the engineer who needs more. |
 | 4. Deeper look | Right after the plan, a second message adds **a deeper look at this case** (see below): analysis from the public documentation and suggestions to scope the case from the wiki, tailored to what the engineer described. The plan and its buttons are usable while it is being written. |
-| 5. Results | When the customer replies, the engineer pastes or uploads what they send: text (for example `TroubleshootDump.txt` or `technical-report.txt` from the bundled collector) or a **zip / tar.gz archive** such as `debugLogs.zip`; the guide explains each Critical/Warning finding, links the wiki article, and re-ranks the causes. |
+| 5. Results | When the customer replies, the engineer pastes or uploads what they send: text (for example `TroubleshootDump.txt`) or a **zip / tar.gz archive** such as `debugLogs.zip`; the guide explains each Critical/Warning finding, links the wiki article, and re-ranks the causes. |
 | 6. Report | Generates the **technical report** (HTML and Markdown) at any time. |
 
 The technical report is about one page: the **case summary**, the **most likely causes** (with how to start, the first check and the wiki and public documentation links), the deeper look (when available), the two network wiki pages, the evidence reviewed (when results were provided), and the **draft message to the customer**. Less important items in the playbook are marked `"extra": true` and left out of the lists.
@@ -63,10 +61,44 @@ The guide's facts are deterministic and rule based (the optional AI only writes 
 - `escalation/extract.py` reads the engineer's text: resource IDs, metric and job names, signals (private cluster, AMPLS, 403, OOMKilled, PodMonitor, and so on), with negation handling ("no AMPLS") and "working vs missing" metrics.
 - `knowledge/playbook.json` holds the scenarios, the hypotheses with scoring signals, the questions for the customer, the wiki and public documentation references, and the mapping from diagnostic findings to causes. The first message for the customer is assembled from it: the questions `which_metrics`, `onset` and `network` plus every request item that has a `msg` field (optionally limited with `msg_platforms`); the other items only appear in the full checklist.
 - `escalation/reasoning.py` ranks the hypotheses from scenario weights, signals and evidence. If default metrics are flowing, pipeline causes (DCR, network, AMPLS, auth) are demoted for custom-metric cases.
-- `escalation/analyzer.py` reads two kinds of results: the bundled collector's `technical-report.txt` (findings, severities, evidence, resource IDs) and the output of the public [troubleshooting script](https://github.com/Azure/prometheus-collector/tree/main/internal/scripts/troubleshoot) (`TroubleshootDump.txt`), mapped with the `script_rules` of the playbook.
+- `escalation/analyzer.py` reads the output of the public [troubleshooting script](https://github.com/Azure/prometheus-collector/tree/main/internal/scripts/troubleshoot) (`TroubleshootDump.txt`), mapped with the `script_rules` of the playbook, and any pasted report that lists `[CRITICAL]`, `[WARNING]` and `[INFO]` findings.
 - Guidance from the **public documentation** is part of the playbook (`public` fields, shown as "Public docs:" lines with a link) next to the internal wiki references, so the scope and the report use both.
 
 Treat the output as hypotheses to test, not conclusions.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  E[Support engineer] -->|case description, screenshots, logs| UI[Local web UI, 127.0.0.1]
+  UI --> ENG[Engine: extract signals, rank causes]
+  ENG --> PB[(Playbook: wiki + public docs)]
+  ENG -->|masked text| LLM[Claude Sonnet 5.5 via Copilot CLI]
+  ENG --> RS[Deeper look: search wiki and docs caches]
+  WIKI[(Internal wiki cache, git-ignored)] --> RS
+  DOCS[(Public docs cache)] --> RS
+  RS -->|cited excerpts only| LLM
+  ENG --> OUT[Plan, first customer message, technical report]
+  OUT --> E
+```
+
+Where the AI sits and where the human stays in control:
+
+- The model writes the conversation and the deeper look; the playbook supplies every command, check and link.
+- Every point of the deeper look must cite a retrieved excerpt, or it is dropped.
+- Resource IDs and secrets are masked before anything goes to the model; uploaded files are never sent.
+- The engineer reads, edits and sends the customer message; nothing is sent to the customer by the tool.
+
+## AI evaluation (method)
+
+The automated tests use a fake model, so they prove the logic around the model (validation, citations, masking, fallback) but not how good the real model's output is. That quality is measured with a small evaluation set of real, anonymized cases:
+
+1. Collect a set of past missing-Prometheus-metrics cases with a known root cause (set size chosen by the owner).
+2. Run each case description through the tool and record the output.
+3. An engineer who knows the cases rates each output on four yes/no criteria: the scenario is right; the real root cause is among the top three causes; the first customer message contains every item needed to start; no statement is wrong or unsupported.
+4. Report the share of cases that pass each criterion, and compare the time to the first complete customer message with the same cases done without the tool (same stopwatch, same engineer where possible).
+
+Already checked automatically, without a rater: commands and links come only from the playbook, and every point of the deeper look cites a retrieved excerpt. Results belong in the pitch only as measured; no figures are stated in this repository.
 
 ## Languages
 
@@ -110,23 +142,6 @@ The engineer has no access to the customer's resources, so everything is collect
 
 **If the customer cannot run the script** (and for Arc-enabled Kubernetes), the guide lists the commands that collect the most important information: `az aks show` / `az k8s-extension show`, the DCR associations and the DCR, `kubectl get` of the ama-metrics deployment, HPA and DaemonSets, `kubectl describe`, the container logs, `kubectl cp` of `mdsd.err` and the other collector logs, and the ConfigMaps.
 
-### Bundled collector (AKS, optional)
-
-This repository also contains its own collector, an alternative to the public script. It is an optional shortcut to the same evidence. The collector lives in [`tools/diagnostic-starter`](tools/diagnostic-starter) (full documentation in its [README](tools/diagnostic-starter/README.md)). It is read-only: it gathers DCR/DCE/AMPLS associations, ama-metrics pod health and logs, scrape ConfigMaps and monitors, and the workspace ingestion limits, then writes a technical report.
-
-Prerequisites: PowerShell 5.1+ or 7+, Azure CLI (`az`), `kubectl` (and `kubelogin` for Entra-enabled clusters), and read access to the AKS cluster, the Azure Monitor workspace and the linked DCR/DCE resources.
-
-Run from the repository root, using the IDs the customer gave you:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\diagnostic-starter\03-prometheus-evidence-collection.ps1 `
-  -AksResourceId "/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.ContainerService/managedClusters/<aks>" `
-  -MonitorWorkspaceResourceId "/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Monitor/accounts/<workspace>" `
-  -ExpectedMetricName "<optional-metric-name>"
-```
-
-It asks you to confirm the Azure sign-in and the AKS credentials step (it overwrites the local kubeconfig entry for the cluster). Results go to `output\prom-missing-metrics-<timestamp>\` (git-ignored). Upload or paste `technical-report.txt` from that folder into the guide (step 6). A form-based alternative is `python tools/diagnostic-starter/mvp_UI/v2_runbook_web_gui.py` (opens on `http://127.0.0.1:8750`; run it from `tools/diagnostic-starter`).
-
 ## Project layout
 
 ```
@@ -138,7 +153,7 @@ escalation/
   extract.py, reasoning.py    understanding the engineer's text; ranking causes
   customer_requests.py        what to request from the customer (IDs, screenshots, configuration)
   i18n.py                     language detection, translations lookup, translation checks
-  analyzer.py                 reads the bundled collector's report and the public script's output
+  analyzer.py                 reads the public script's output and pasted findings
   evidence.py                 reads uploaded archives (zip/tar/gz) in memory and finds problems in their files
   report.py, mdhtml.py        technical report (Markdown and HTML)
   wiki.py, knowledge.py       wiki sync/search and playbook access
@@ -146,7 +161,6 @@ escalation/
   server.py                   local HTTP server and JSON API
 knowledge/playbook.json       scenarios, hypotheses, references (committed)
 knowledge/i18n/               translations (pt, es, fr, de, it, ar) and the English UI labels
-tools/diagnostic-starter/     evidence collector (PowerShell), web GUIs, prompt, checklist, its own tests
 web/                          chat UI
 tests/                        unit tests and a sample diagnostic report
 ```
