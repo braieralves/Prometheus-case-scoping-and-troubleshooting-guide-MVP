@@ -224,15 +224,44 @@ inputEl.addEventListener("paste", (e) => {
 });
 $("newBtn").addEventListener("click", startNewCase);
 
-async function aiStatus() {
+async function aiStatus(restore = true) {
   try {
     const s = await (await fetch("/api/ai/status")).json();
-    const el = $("aiStatus");
-    el.textContent = s.enabled ? "AI: " + s.model : "AI: off (built-in guide)";
-    el.className = "badge " + (s.enabled && !s.lastError ? "ok" : "warn");
-    el.title = s.enabled ? (s.lastError || "Conversation by " + s.model + " through the GitHub Copilot CLI") : "The built-in rule-based conversation is used (the GitHub Copilot CLI was not found or AI is switched off)";
-  } catch (e) { $("aiStatus").textContent = "AI: unavailable"; }
+    renderAi(s);
+    const saved = restore && localStorage.getItem("aiModel");
+    const wanted = saved && s.available && saved !== (s.off ? "off" : s.model) && (saved === "off" || s.models.some((m) => m.id === saved));
+    if (wanted) await chooseModel(saved);
+  } catch (e) { $("aiStatus").hidden = false; $("aiModel").hidden = true; $("aiStatus").textContent = "AI: unavailable"; }
 }
+function renderAi(s) {
+  const badge = $("aiStatus"), menu = $("aiModel");
+  const working = s.enabled && !s.lastError;
+  badge.hidden = !!s.available;
+  menu.hidden = !s.available;
+  if (!s.available) {
+    badge.textContent = "AI: off (built-in guide)";
+    badge.className = "badge warn";
+    badge.title = "The built-in rule-based conversation is used (the GitHub Copilot CLI was not found or AI is switched off)";
+    return;
+  }
+  menu.innerHTML = "";
+  for (const m of s.models.concat([{ id: "off", label: "off (built-in guide)" }])) {
+    const option = document.createElement("option");
+    option.value = m.id;
+    option.textContent = "AI: " + m.label;
+    menu.appendChild(option);
+  }
+  menu.value = s.off ? "off" : s.model;
+  menu.className = "badge model " + (working || s.off ? "ok" : "warn");
+  menu.title = s.off ? "The built-in rule-based conversation is used" : (s.lastError || "Conversation by " + s.model + " through the GitHub Copilot CLI. Choose another model here.");
+}
+async function chooseModel(id) {
+  try {
+    const response = await fetch("/api/ai/model", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: id }) });
+    if (response.ok) { localStorage.setItem("aiModel", id); renderAi(await response.json()); } else { await aiStatus(false); }
+  } catch (e) { await aiStatus(false); }
+}
+$("aiModel").addEventListener("change", (e) => chooseModel(e.target.value));
 async function wikiStatus() {
   try {
     const s = await (await fetch("/api/wiki/status")).json();
