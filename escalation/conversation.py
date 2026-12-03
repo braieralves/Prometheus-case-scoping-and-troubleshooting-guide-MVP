@@ -314,8 +314,14 @@ class Engine:
         case.stage = "analysis"
         case.optional_asked = True
         ranking = self._ranking(case)
-        text = self.scope_text(case, ranking)
+        text = self.scope_text(case, ranking) + "\n\n" + "\n".join(self.network_pages())
         return [msg(text)] + self.requests_messages(case)
+
+    @staticmethod
+    def network_pages() -> list[str]:
+        """The two wiki pages on network causes (firewall rules and AMPLS), suggested in every first analysis."""
+        links = [wiki_entry(key) for key in ("tsgFirewall", "tsgAmpls")]
+        return [_("Network paths (firewall, proxy, Private Link) are a common cause of missing data. See the wiki:")] + [f"- [{e['title']}]({e['url']})" for e in links]
 
     def requests_messages(self, case: Case) -> list[dict]:
         """The first message for the customer, ready to copy."""

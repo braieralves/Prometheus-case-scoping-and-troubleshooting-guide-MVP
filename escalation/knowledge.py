@@ -34,8 +34,10 @@ def _normalize(text: str) -> str:
 def wiki_entry(key: str) -> dict:
     """Return {title, url, kind, why} for a playbook wiki key, preferring the exact URL from the local cache."""
     entry = dict(playbook()["wiki"][key])
-    url = None
-    if entry.get("id"):
+    url = entry.get("url")
+    if url:
+        pass  # an explicit URL in the playbook wins
+    elif entry.get("id"):
         url = f"{WIKI_BASE}/{entry['id']}"
     else:
         needle = _normalize(entry.get("match", entry["title"]))

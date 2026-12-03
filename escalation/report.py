@@ -92,6 +92,9 @@ def build_markdown(case: Case) -> str:
             add(line)
         add("")
 
+    lines.extend(engine.network_pages())
+    add("")
+
     add("## " + _("Draft message to the customer"))
     add("```text")
     add(customer_requests.first_message(case))
