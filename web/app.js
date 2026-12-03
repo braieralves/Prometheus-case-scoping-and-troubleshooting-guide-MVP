@@ -228,40 +228,32 @@ async function aiStatus(restore = true) {
   try {
     const s = await (await fetch("/api/ai/status")).json();
     renderAi(s);
-    const saved = restore && localStorage.getItem("aiModel");
-    const wanted = saved && s.available && saved !== (s.off ? "off" : s.model) && (saved === "off" || s.models.some((m) => m.id === saved));
-    if (wanted) await chooseModel(saved);
-  } catch (e) { $("aiStatus").hidden = false; $("aiModel").hidden = true; $("aiStatus").textContent = "AI: unavailable"; }
+    if (restore && s.available && localStorage.getItem("aiOff") === "1" && !s.off) await switchAi(false);
+  } catch (e) { $("aiStatus").hidden = false; $("aiToggle").hidden = true; $("aiStatus").textContent = "AI: unavailable"; }
 }
 function renderAi(s) {
-  const badge = $("aiStatus"), menu = $("aiModel");
+  const badge = $("aiStatus"), toggle = $("aiToggle");
   const working = s.enabled && !s.lastError;
   badge.hidden = !!s.available;
-  menu.hidden = !s.available;
+  toggle.hidden = !s.available;
   if (!s.available) {
     badge.textContent = "AI: off (built-in guide)";
     badge.className = "badge warn";
     badge.title = "The built-in rule-based conversation is used (the GitHub Copilot CLI was not found or AI is switched off)";
     return;
   }
-  menu.innerHTML = "";
-  for (const m of s.models.concat([{ id: "off", label: "off (built-in guide)" }])) {
-    const option = document.createElement("option");
-    option.value = m.id;
-    option.textContent = "AI: " + m.label;
-    menu.appendChild(option);
-  }
-  menu.value = s.off ? "off" : s.model;
-  menu.className = "badge model " + (working || s.off ? "ok" : "warn");
-  menu.title = s.off ? "The built-in rule-based conversation is used" : (s.lastError || "Conversation by " + s.model + " through the GitHub Copilot CLI. Choose another model here.");
+  toggle.dataset.on = s.off ? "0" : "1";
+  toggle.textContent = s.off ? "AI: off (built-in guide)" : "AI: Claude Sonnet 5.5";
+  toggle.className = "badge model " + (s.off || working ? "ok" : "warn");
+  toggle.title = s.off ? "The built-in rule-based conversation is used. Click to turn the AI on." : (s.lastError || "Conversation by Claude Sonnet 5.5 through the GitHub Copilot CLI. Click to turn the AI off.");
 }
-async function chooseModel(id) {
+async function switchAi(on) {
   try {
-    const response = await fetch("/api/ai/model", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: id }) });
-    if (response.ok) { localStorage.setItem("aiModel", id); renderAi(await response.json()); } else { await aiStatus(false); }
+    const response = await fetch("/api/ai/switch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+    if (response.ok) { localStorage.setItem("aiOff", on ? "0" : "1"); renderAi(await response.json()); } else { await aiStatus(false); }
   } catch (e) { await aiStatus(false); }
 }
-$("aiModel").addEventListener("change", (e) => chooseModel(e.target.value));
+$("aiToggle").addEventListener("click", () => switchAi($("aiToggle").dataset.on !== "1"));
 async function wikiStatus() {
   try {
     const s = await (await fetch("/api/wiki/status")).json();
