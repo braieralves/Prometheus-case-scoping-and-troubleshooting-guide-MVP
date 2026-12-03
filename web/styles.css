@@ -21,7 +21,7 @@ button:hover{background:var(--blue-d)}button:disabled{opacity:.5;cursor:default}
 .msg p{margin:0 0 8px}.msg p:last-child{margin-bottom:0}.msg ul,.msg ol{margin:4px 0 8px;padding-left:22px}
 .msg a{color:var(--blue-d)}.msg.user a{color:#fff}
 .msg code{font-family:Consolas,monospace;background:rgba(0,0,0,.07);padding:1px 5px;border-radius:4px;font-size:13px}
-.codewrap{position:relative;margin:8px 0}.codewrap pre{margin:0;background:#1f2933;color:#e8eef6;padding:12px;border-radius:8px;overflow:auto;font-size:12.5px}
+.codewrap{position:relative;margin:8px 0}.codewrap pre{margin:0;background:#1f2933;color:#e8eef6;padding:12px;border-radius:8px;overflow:auto;font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere}
 .codewrap pre code{background:none;padding:0;color:inherit}
 .copy{position:absolute;top:6px;right:6px;padding:2px 8px;font-size:12px;background:#3b4856}
 .typing{padding:0 18px 6px;display:flex;gap:4px}.typing[hidden]{display:none}.typing span{width:7px;height:7px;border-radius:50%;background:#9fb3c8;animation:b 1s infinite}

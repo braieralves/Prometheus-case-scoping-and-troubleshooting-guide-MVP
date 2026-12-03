@@ -64,6 +64,7 @@ class Case:
     images: list[dict] = field(default_factory=list)
     research_pending: bool = False
     research: dict | None = None
+    scope: dict | None = None
 
     def to_dict(self) -> dict:
         data = dict(self.__dict__)
@@ -388,7 +389,9 @@ class Engine:
 
     def requests_messages(self, case: Case) -> list[dict]:
         """The first message for the customer, ready to copy."""
-        text = ("**" + _("Draft message to the customer") + "**\n\n```text\n" + customer_requests.first_message(case) + "\n```\n\n"
+        text = ("**" + _("Draft message to the customer") + "**\n\n"
+                + (_("It quotes the log messages that were found and asks only for what the evidence calls for.") + "\n\n" if case.findings else "")
+                + "```text\n" + customer_requests.first_message(case) + "\n```\n\n"
                 + _("When the customer replies, paste the results here, or generate the technical report now."))
         buttons = [(_("Generate the technical report"), "report"), (_("I have results to share"), "have_results"), (_("Show the full evidence checklist"), "checklist")]
         if case.guessed:
@@ -513,7 +516,7 @@ class Engine:
         ranking = self._ranking(case)
         out.append(msg(_("With that evidence, the updated order of causes:") + "\n" + self._ranking_lines(ranking[:3])
                        + "\n\n" + _("Start with: **{cause}**.", cause=ranking[0].title), [(_("Generate the technical report"), "report")]))
-        return out
+        return out + self.scope_messages(case) + self.requests_messages(case)
 
     def _search(self, text: str) -> str:
         hits = wiki.search(text, limit=3)
@@ -549,13 +552,14 @@ class Engine:
         if result.unreadable:
             header += " " + _("{count} files could not be read (binary or too large).", count=result.unreadable)
         if result.key_files:
-            header += "\n" + _("Key files found: {items}.", items=", ".join(f"`{f}`" for f in result.key_files))
+            shown_files = ", ".join(f"`{f}`" for f in result.key_files[:8])
+            header += "\n" + _("Key files found: {items}.", items=shown_files + (" " + _("(+{count} more)", count=len(result.key_files) - 8) if len(result.key_files) > 8 else ""))
         header += self._image_notes(result.images)
         problems = [f for f in result.findings if f.severity in ("CRITICAL", "WARNING")] or result.findings
         seen: set[str] = set()
-        lines = [self._finding_block(f, seen) for f in problems[:6]]
-        if len(problems) > 6:
-            lines.append(_("{count} more findings are in the technical report.", count=len(problems) - 6))
+        lines = [self._finding_block(f, seen) for f in problems[:8]]
+        if len(problems) > 8:
+            lines.append(_("{count} more findings are in the technical report.", count=len(problems) - 8))
         if lines:
             body = "\n\n" + "\n\n".join(lines)
         elif analyzed:
@@ -567,10 +571,13 @@ class Engine:
         if result.findings:
             case.findings = [f.__dict__ for f in result.findings]
             case.evidence = analyzer.evidence_by_hypothesis(analyzer.ParsedReport(result.findings, None, None, None, True))
+            case.scope = {"components": result.components, "pods": result.pods, "files": result.files}
             ranking = self._ranking(case)
             if not plan_follows:
                 out.append(msg(_("With that evidence, the updated order of causes:") + "\n" + self._ranking_lines(ranking[:3])
                                + "\n\n" + _("Start with: **{cause}**.", cause=ranking[0].title), [(_("Generate the technical report"), "report")]))
+                if result.files > len(result.images):
+                    out += self.scope_messages(case) + self.requests_messages(case)
         elif result.resource_ids or analyzed:
             out[-1]["quickReplies"] = [{"label": _("Generate the technical report"), "value": "report"}]
         if analyzed:
@@ -608,14 +615,20 @@ class Engine:
     def _finding_block(self, finding, seen: set[str]) -> str:
         lines = [f"**[{finding.severity}] {finding.title}**"]
         if finding.meaning:
-            lines.append(self._first_sentence(finding.meaning, 200))
+            lines.append(finding.meaning)
+        if finding.count:
+            lines.append(_("Seen {count} time(s) in {files} file(s).", count=finding.count, files=len(finding.files) or 1)
+                         + (" " + _("First seen {first}, last seen {last} (as logged).", first=finding.first_seen, last=finding.last_seen) if finding.first_seen else ""))
+        samples = [e for e in finding.evidence if not e.startswith("+")]
+        if samples:
+            lines.append("```text")
+            for number, item in enumerate(samples):
+                path, _sep, excerpt = item.partition(": ")
+                lines += ([""] if number else []) + [f"# {path}", excerpt or path]
+            lines.append("```")
         extra = next((e for e in finding.evidence if e.startswith("+")), None)
-        shown = [e for e in finding.evidence if not e.startswith("+")][:2]
-        for item in shown:
-            path, _sep, excerpt = item.partition(": ")
-            lines.append(f"- `{path}`: {excerpt}")
         if extra:
-            lines.append("  " + _("(+{count} more)", count=extra[1:]))
+            lines.append(_("(+{count} more)", count=extra[1:]))
         if finding.next_steps:
             lines.append(f"- {_('Fix:')} {finding.next_steps[0]}")
         hypothesis = next((h for h in playbook()["hypotheses"] if h["id"] == finding.hypothesis), None)
@@ -628,6 +641,68 @@ class Engine:
                 entry = wiki_entry(hypothesis["wiki"][0])
                 lines.append(f"- {_('Internal wiki:')} [{entry['title']}]({entry['url']})")
         return "\n".join(lines)
+
+    def evidence_scope(self, case: Case, focus: bool = True) -> str:
+        """The troubleshooting scope the evidence supports: what is affected, where along the data path it fails, and what to check first."""
+        components = {"token_adapter": _("Token adapter (gets the token that authorizes the data)"), "mdsd": _("mdsd (downloads the configuration and sends the data)"),
+                      "metrics_extension": _("Metrics Extension (receives the scraped data and publishes it)"), "collector": _("Collector (scrapes the targets)"),
+                      "script": _("Troubleshooting script output")}
+        kinds = {"replicaset": _("ama-metrics replicaset pods"), "node": _("ama-metrics-node DaemonSet pods (Linux nodes)"),
+                 "windows": _("ama-metrics-win-node DaemonSet pods (Windows nodes)"), "ksm": _("ama-metrics-ksm pods"), "operator": _("ama-metrics-operator-targets pods")}
+        problems = [f for f in case.findings if f["severity"] in ("CRITICAL", "WARNING")]
+        minor = [f for f in case.findings if f["severity"] == "INFO"]
+        scope = case.scope or {}
+        lines: list[str] = []
+        cluster = case.facts.get("aks_id") or case.facts.get("arc_id")
+        if cluster:
+            platform = _("AKS cluster") if case.facts.get("aks_id") else _("Azure Arc-enabled Kubernetes cluster")
+            lines.append(f"- {platform}: `{cluster}`")
+        if scope.get("pods"):
+            counts: dict[str, int] = {}
+            for kind in scope["pods"].values():
+                counts[kind] = counts.get(kind, 0) + 1
+            lines.append("- " + _("Collected from: {items}.", items=", ".join(f"{number} {kinds[kind]}" for kind, number in counts.items())))
+        first = min((f["first_seen"] for f in problems if f.get("first_seen")), default="")
+        last = max((f["last_seen"] for f in problems if f.get("last_seen")), default="")
+        if first:
+            lines.append("- " + _("Problems logged between {first} and {last} (as logged).", first=first, last=last))
+        path_lines = []
+        for key, label in components.items():
+            seen_pods = scope.get("components", {}).get(key)
+            if seen_pods is None:
+                continue
+            titles = []
+            for finding in problems:
+                affected = {pod for path in finding.get("files", []) for comp, pod in [evidence.classify(path)] if comp == key}
+                if affected or (key == "script" and any(evidence.classify(p)[0] == "script" for p in finding.get("files", []))):
+                    share = f" ({_('{count} of {total} pods', count=len(affected), total=len(seen_pods))})" if seen_pods and affected else ""
+                    titles.append(f"[{finding['severity']}] {finding['title']}{share}")
+            path_lines.append(f"  - **{label}**: " + ("; ".join(titles) if titles else _("no known problem pattern in its logs")))
+        if path_lines:
+            lines.append("- " + _("What each component's logs show, in start-up order:"))
+            lines += path_lines
+            missing = [label for key, label in components.items() if key not in scope.get("components", {}) and key != "script"]
+            if missing:
+                lines.append("- " + _("Not in the evidence yet: {items}.", items="; ".join(missing)))
+        if customer_requests.config_unreachable(case) and "dcr" in case.evidence:
+            lines.append("- " + _("The collector reports that it has no configuration, but mdsd also cannot download it from Azure Monitor, so check the network path before the DCR itself."))
+        if minor:
+            lines.append("- " + _("Also seen, probably not the cause: {items}.", items="; ".join(f["title"] for f in minor[:3])))
+        if focus:
+            ranking = self._ranking(case)[:3]
+            lines.append("\n**" + _("Focus the troubleshooting on") + "**")
+            for index, item in enumerate(ranking, 1):
+                lines.append(f"\n**{index}. {item.title}**")
+                support = list(dict.fromkeys(note.split("] ", 1)[-1] for note in item.evidence))
+                if support:
+                    lines.append("- " + _("Supported by: {items}.", items="; ".join(support[:3])))
+                lines.extend(self.cause_lines(item))
+        return "\n".join(lines)
+
+    def scope_messages(self, case: Case) -> list[dict]:
+        if not case.findings:
+            return []
+        return [msg("**" + _("Troubleshooting scope (from the evidence)") + "**\n" + self.evidence_scope(case))]
 
     # ------------------------------------------------------------------ report
     def _report(self, case: Case) -> list[dict]:

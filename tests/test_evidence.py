@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 os.environ["PROMETHEUS_GUIDE_AI"] = "off"  # the server test uses the built-in conversation and never calls the model
 
-from escalation import evidence, report, server
+from escalation import customer_requests, evidence, report, server
 from escalation.conversation import Case, Engine
 
 POD = "ama-metrics-5c6d7f8b9-abcde"
@@ -197,6 +197,51 @@ class ConversationTests(unittest.TestCase):
     def test_clean_archive_says_so(self):
         out = self.engine.analyze_archive(self.case, "ok.zip", build_zip({"logs/a.log": "all good\n"}))
         self.assertIn("No known problem pattern", out[0]["text"])
+
+    def test_log_messages_are_kept_complete_and_local_or_in_cluster_errors_do_not_look_like_network_problems(self):
+        long_error = '{"level":"error","msg":"Exporting failed","error":"dial tcp 127.0.0.1:55680: connect: connection refused","stacktrace":"%s"}' % ("frame\\n\\t" * 120)
+        files = {
+            "debuglogs/ama-metrics-node-aaaaa_promcollector.log": long_error + "\nFailed to reach Target Allocator endpoint with HTTPS, retrying in 30s (1/2) - Get \"https://ama-metrics-operator-targets.kube-system.svc.cluster.local:443/scrape_configs\": tls: failed to verify certificate: x509: certificate signed by unknown authority\n",
+            "debuglogs/mdsd_info_ama-metrics-node-aaaaa.log": "2026-12-03T16:07:06.5Z: Failed from MCS path [https://global.handler.control.monitor.azure.com][locations/canadacentral/subscriptions/s/resourcegroups/rg/providers/Microsoft.ContainerService/managedClusters/c/agentConfigurations], error from Mcs [Error in SSL handshake]\n",
+        }
+        out = self.engine.analyze_archive(self.case, "debuglogs.zip", build_zip(files))
+        text = "\n".join(m["text"] for m in out)
+        self.assertIn(long_error, text)
+        titles = {f["title"] for f in self.case.findings}
+        self.assertIn("A TLS error blocks the connection to Azure Monitor", titles)
+        self.assertIn("The collector cannot hand its data to the Metrics Extension", titles)
+        self.assertNotIn("The agent cannot reach the Azure Monitor endpoints", titles)
+        self.assertNotIn("Scrape targets are failing", titles)
+        self.assertIn("Troubleshooting scope (from the evidence)", text)
+        self.assertIn("mdsd (downloads the configuration and sends the data)", text)
+
+    def test_follow_up_message_quotes_the_evidence_and_asks_for_what_that_cause_needs(self):
+        files = {
+            "debuglogs/ama-metrics-node-aaaaa_promcollector.log": "2026/12/03 16:08:45 2026-12-03T16:08:45 No configuration present for the AKS resource\n",
+            "debuglogs/mdsd_info_ama-metrics-node-aaaaa.log": "2026-12-03T16:07:06.5Z: Failed from MCS path [https://global.handler.control.monitor.azure.com][locations/canadacentral/subscriptions/s/resourcegroups/rg/providers/Microsoft.ContainerService/managedClusters/c/agentConfigurations], error from Mcs [Error in SSL handshake]\n",
+            "debuglogs/mdsd_warn_ama-metrics-node-aaaaa.log": "2026-12-03T16:09:26.5Z: Could not obtain configuration from https://global.handler.control.monitor.azure.com after first round of tries. ErrorCode:1310977\n",
+        }
+        self.engine.analyze_archive(self.case, "debuglogs.zip", build_zip(files))
+        message = customer_requests.first_message(self.case)
+        self.assertIn("error from Mcs [Error in SSL handshake]", message)
+        self.assertIn("expected while the agent cannot download it", message)
+        self.assertIn("curl -v https://canadacentral.handler.control.monitor.azure.com", message)
+        self.assertIn("TLS inspection", message)
+        self.assertNotIn("az monitor data-collection rule association list", message)
+        self.assertNotIn("Run the public troubleshooting script", message)
+
+    def test_first_message_before_any_evidence_depends_on_the_likely_causes(self):
+        def draft(text):
+            case = Case()
+            self.engine.start(case)
+            self.engine.reply(case, text)
+            return customer_requests.first_message(case)
+
+        custom = draft("Custom redis metrics are missing on AKS but the default metrics work")
+        everything = draft("No Prometheus data at all in the workspace on AKS, it never worked since we enabled it")
+        self.assertNotEqual(custom, everything)
+        self.assertIn("please also send", everything)
+        self.assertIn("please also send", custom)
 
 
 class ServerTests(unittest.TestCase):

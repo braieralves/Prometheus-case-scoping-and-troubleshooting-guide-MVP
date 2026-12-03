@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import re
+from pathlib import PurePosixPath
 
+from . import evidence
 from .i18n import _
 from .knowledge import playbook, public_doc
+from .reasoning import rank
 
 CUSTOM_FLAGS = {"custom_cfg", "podmonitor", "servicemonitor"}
+REGION = re.compile(r"locations/([a-z0-9]+)/|https://(?!global\b)([a-z0-9]+)\.handler\.control\.monitor|customRegion=([a-z0-9]+)", re.I)
 
 
 def _wants_custom(case) -> bool:
@@ -54,11 +58,99 @@ def first_sentence(text: str, limit: int = 220) -> str:
     return sentence[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "..."
 
 
+def _ranked(case, limit: int | None = None):
+    return rank(case.scenario or "all_default", case.ranking_flags(), case.evidence, limit=limit)
+
+
+def _region(case) -> str:
+    """The Azure region seen in the evidence (for example in the configuration endpoint URL), or a placeholder."""
+    for finding in case.findings:
+        for line in finding.get("evidence", []):
+            found = REGION.search(line)
+            if found:
+                return next(group for group in found.groups() if group).lower()
+    return "<region>"
+
+
+def _identifier_lines(case, platform: str | None) -> list[str]:
+    """Requests for the resource IDs that the evidence did not already contain."""
+    known = case.facts
+    lines = []
+    for item in next(group for group in playbook()["customer_requests"] if group["id"] == "identifiers")["items"]:
+        text = item.get("msg")
+        platforms = item.get("platforms")
+        if not text or (platforms and platform and platform not in platforms):
+            continue
+        if platforms and (known.get("aks_id") or known.get("arc_id")):
+            continue
+        if not platforms and known.get("amw_id"):
+            continue
+        lines.append(text)
+    return lines
+
+
+def _sample(finding: dict) -> tuple[str, str]:
+    """File and complete log message of the first sample kept for a finding."""
+    for item in finding.get("evidence", []):
+        if not item.startswith("+"):
+            path, _sep, line = item.partition(": ")
+            return PurePosixPath(path).name, line
+    return "", ""
+
+
+def _finding_paragraph(number: int, finding: dict) -> str:
+    lines = [f"{number}. {finding['title']}"]
+    if finding.get("meaning"):
+        lines.append(_("What it means: {meaning}", meaning=finding["meaning"]))
+    if finding.get("count"):
+        seen = _("Seen {count} time(s) in {files} file(s).", count=finding["count"], files=len(finding.get("files", [])) or 1)
+        if finding.get("first_seen"):
+            seen += " " + _("First seen {first}, last seen {last} (as logged).", first=finding["first_seen"], last=finding["last_seen"])
+        lines.append(seen)
+    name, message = _sample(finding)
+    if message:
+        lines.append(_("Log message from {file}:", file=name))
+        lines.append(message)
+    return "\n".join(lines)
+
+
+def config_unreachable(case) -> bool:
+    """True when mdsd itself cannot reach Azure Monitor: the 'no configuration' messages are then a consequence, not a DCR problem."""
+    return any(f.get("hypothesis") == "network" and f["severity"] in ("CRITICAL", "WARNING") and any(evidence.classify(path)[0] == "mdsd" for path in f.get("files", []))
+               for f in case.findings)
+
+
+def _evidence_message(case, platform: str | None, questions: dict) -> str:
+    """The follow-up message once the evidence was analyzed: what the logs show, verbatim, and what to send for each likely cause."""
+    explained = config_unreachable(case)
+    focus = [item for item in _ranked(case) if item.id in case.evidence and not (explained and item.id == "dcr")][:3] or _ranked(case, 2)
+    region = _region(case)
+    problems = [f for f in case.findings if f["severity"] in ("CRITICAL", "WARNING")]
+    shown: list[dict] = []
+    for item in focus:
+        shown += [f for f in problems if f.get("hypothesis") == item.id][:2]
+    parts = [_("Hello, thank you for the logs and files you sent. We reviewed them and found the following:")]
+    parts += [_finding_paragraph(number, finding) for number, finding in enumerate(shown[:5], 1)]
+    if explained and "dcr" in case.evidence:
+        parts.append(_("The messages about a missing configuration are expected while the agent cannot download it, so we are checking the network path first."))
+    asks = [questions["onset"]]
+    asks += _identifier_lines(case, platform)
+    for item in focus:
+        specific = [ask for finding in shown if finding.get("hypothesis") == item.id for ask in finding.get("ask", [])]
+        asks += [ask for ask in dict.fromkeys(specific + item.data.get("ask", [])[:2]) if ask not in asks][:3]
+    numbered = "\n".join(f"{number}. {ask.replace('{region}', region)}" for number, ask in enumerate(asks, 1))
+    parts += [_("To continue the investigation, could you please answer and send us:") + "\n" + numbered,
+              _("Please review the files for sensitive names or credentials before sending them. Thank you!")]
+    return "\n\n".join(parts)
+
+
 def first_message(case) -> str:
-    """The first message for the customer: a few essential questions and the evidence to send, taken from the playbook."""
+    """The message for the customer: the evidence analysis when there is one, otherwise the essential questions plus what to send for the most likely causes."""
     book = playbook()
     platform = case.facts.get("platform")
     questions = {q["id"]: q["q"] for q in book["customer_questions"]}
+    if case.findings:
+        return _evidence_message(case, platform, questions)
     lines = [questions["which_metrics"], questions["onset"]]
     if case.scenario != "custom" and not ({"private_network", "ampls", "firewall_proxy"} & case.flags):
         lines.append(questions["network"])
@@ -72,8 +164,13 @@ def first_message(case) -> str:
                 continue
             lines.append(text)
     numbered = "\n".join(f"{number}. {line}" for number, line in enumerate(lines, 1))
-    return "\n\n".join([_("Hello, thank you for the details. To start investigating why the Prometheus metrics are missing, could you please answer and send us:"),
-                        numbered, _("Please review the files for sensitive names or credentials before sending them. Thank you!")])
+    parts = [_("Hello, thank you for the details. To start investigating why the Prometheus metrics are missing, could you please answer and send us:"), numbered]
+    for item in _ranked(case, 2):
+        specific = [ask.replace("{region}", "<region>") for ask in item.data.get("ask", [])[:2] if ask not in lines]
+        if specific:
+            parts.append(_("Because we are first checking \"{cause}\", please also send:", cause=item.title) + "\n" + "\n".join(f"- {ask}" for ask in specific))
+    parts.append(_("Please review the files for sensitive names or credentials before sending them. Thank you!"))
+    return "\n\n".join(parts)
 
 
 def render(case) -> str:

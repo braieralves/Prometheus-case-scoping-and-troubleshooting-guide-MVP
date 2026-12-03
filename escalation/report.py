@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import customer_requests, i18n, mdhtml
+from .analyzer import Finding
 from .conversation import Case, Engine
 from .extract import AKS_ID, AMW_ID, ARC_ID, DCR_ID
 from .i18n import _
@@ -70,6 +71,11 @@ def build_markdown(case: Case) -> str:
             add(f"- **{image['path']}**: {engine._first_sentence(' '.join(image['summary'].split()), 300)}")
         add("")
 
+    if case.findings:
+        add("## " + _("Troubleshooting scope (from the evidence)"))
+        lines.extend(engine.evidence_scope(case, focus=False).splitlines())
+        add("")
+
     add("## " + _("Most likely causes"))
     if scenario["decision_hint"]:
         add(scenario["decision_hint"])
@@ -95,12 +101,11 @@ def build_markdown(case: Case) -> str:
     if findings:
         add("## " + _("Evidence reviewed"))
         add(_("Collection status: **{status}**. Unknown is not healthy.", status=case.report_status or _("unknown")))
-        for f in findings[:4]:
-            line = f"- **[{f['severity']}] {f['title']}**"
-            if f.get("next_steps"):
-                line += f": {engine._first_sentence(f['next_steps'][0], 140)}"
-            add(line)
         add("")
+        seen: set[str] = set()
+        for f in findings:
+            add(engine._finding_block(Finding(**f), seen))
+            add("")
 
     lines.extend(engine.network_pages())
     add("")

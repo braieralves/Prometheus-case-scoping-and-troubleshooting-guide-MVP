@@ -25,14 +25,19 @@ MAX_FILES = 3000
 MAX_RAW = 8 * 1024 * 1024
 KEEP_TAIL = 2 * 1024 * 1024
 MAX_TOTAL_READ = 80 * 1024 * 1024
-SAMPLES_PER_RULE = 3
-EXCERPT = 180
+MAX_SAMPLES = 4
+MAX_LINE = 20000
 
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 SECRET = re.compile(r"(?i)\b(authorization|bearer|password|passwd|pwd|secret|token|sig|accountkey|client_secret|apikey|api-key)\b(\s*[=:]\s*|\s+)\S+")
 JWT = re.compile(r"eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}")
+TIMESTAMP = re.compile(r"(\d{4})[-/](\d{2})[-/](\d{2})[T ](\d{2}:\d{2}:\d{2})")
+POD_NAME = re.compile(r"(ama-metrics[a-z0-9-]*)", re.I)
+COMPONENT_FILES = (("token_adapter", re.compile(r"addontokenadapter|addon-token", re.I)), ("mdsd", re.compile(r"mdsd", re.I)),
+                   ("metrics_extension", re.compile(r"metricsextension", re.I)), ("collector", re.compile(r"promcollector|prometheus-collector", re.I)),
+                   ("script", re.compile(r"troubleshootdump|technical-report", re.I)))
 SEVERITY_ORDER = {"CRITICAL": 0, "WARNING": 1, "INFO": 2}
-KEY_FILES = re.compile(r"(mdsd\.(err|warn|info|qos)|metricsextensionconsoledebuglog\.log|promcollector\.log|addontokenadapter\.log|troubleshootdump\.txt|technical-report\.txt)$", re.I)
+KEY_FILES = re.compile(r"(mdsd[._](err|warn|info|qos)[\w.-]*|metricsextension[\w.-]*\.log|promcollector\.log|addontokenadapter\.log|troubleshootdump\.txt|technical-report\.txt)$", re.I)
 
 
 class EvidenceError(Exception):
@@ -56,6 +61,23 @@ class Result:
     findings: list[Finding] = field(default_factory=list)
     resource_ids: list[str] = field(default_factory=list)
     images: list[vision.ImageResult] = field(default_factory=list)
+    components: dict[str, list[str]] = field(default_factory=dict)
+    pods: dict[str, str] = field(default_factory=dict)
+
+
+def classify(path: str) -> tuple[str | None, str | None]:
+    """The agent component a log file belongs to (token_adapter, mdsd, metrics_extension, collector, script) and the ama-metrics pod it came from."""
+    name = PurePosixPath(path).name
+    component = next((key for key, pattern in COMPONENT_FILES if pattern.search(name)), None)
+    pod = POD_NAME.search(name)
+    return component, pod.group(1).lower() if pod else None
+
+
+def pod_kind(pod: str) -> str:
+    for marker, kind in (("ama-metrics-win-node", "windows"), ("ama-metrics-node", "node"), ("ama-metrics-ksm", "ksm"), ("ama-metrics-operator-targets", "operator")):
+        if pod.startswith(marker):
+            return kind
+    return "replicaset"
 
 
 def _clean_path(path: str) -> str:
@@ -116,7 +138,12 @@ def redact(text: str) -> str:
 
 def _excerpt(line: str) -> str:
     line = _redact(ANSI.sub("", line).strip())
-    return line if len(line) <= EXCERPT else line[:EXCERPT].rsplit(" ", 1)[0] + "..."
+    return line if len(line) <= MAX_LINE else line[:MAX_LINE] + f" [... {len(line) - MAX_LINE} more characters]"
+
+
+def _timestamp(line: str) -> str:
+    found = TIMESTAMP.search(line)
+    return f"{found.group(1)}-{found.group(2)}-{found.group(3)} {found.group(4)}" if found else ""
 
 
 @lru_cache(maxsize=None)
@@ -173,10 +200,18 @@ def analyze(name: str, data: bytes) -> Result:
         base = PurePosixPath(entry.path).name
         if KEY_FILES.search(entry.path):
             result.key_files.append(base)
+        component, pod = classify(entry.path)
+        if component:
+            pods = result.components.setdefault(component, [])
+            if pod and pod not in pods:
+                pods.append(pod)
+        if pod:
+            result.pods.setdefault(pod, pod_kind(pod))
         lowered = entry.path.lower()
         if "troubleshootdump" in lowered or analyzer.looks_like_troubleshoot_dump(text):
             for finding in analyzer.parse_troubleshoot(text).findings:
                 finding.evidence = [f"{entry.path}: {finding.evidence[0]}" if finding.evidence else entry.path]
+                finding.files, finding.count = [entry.path], 1
                 dump_findings.setdefault(finding.title, finding)
         _scan_rules(rules, hits, entry.path, text)
     for image in vision.analyze_images(images):
@@ -194,10 +229,11 @@ def analyze(name: str, data: bytes) -> Result:
         evidence = [f"{path}: {_excerpt(line)}" for path, line in hit["samples"]]
         if extra > 0:
             evidence.append(f"+{extra}")
-        findings.append(Finding(rule["severity"], rule["title"], evidence, rule["hypothesis"], rule["meaning"], [rule["fix"]]))
+        findings.append(Finding(rule["severity"], rule["title"], evidence, rule["hypothesis"], rule["meaning"], [rule["fix"]],
+                                list(rule.get("ask", [])), list(hit["files"]), hit["count"], hit["first"], hit["last"]))
     findings.sort(key=lambda f: (SEVERITY_ORDER.get(f.severity, 3), f.title))
     result.findings = findings
-    result.key_files = sorted(set(result.key_files))
+    result.key_files = sorted(set(result.key_files), key=str.lower)
     result.resource_ids = list(resource_ids.values())
     return result
 
@@ -213,13 +249,19 @@ def _scan_rules(rules: list, hits: dict, path: str, text: str) -> None:
             if found and not (rule.get("unless") and _compile(rule["unless"]).search(text)):
                 _record(hits, index, path, text[max(0, found.start() - 20):found.end() + 60].replace("\n", " "))
             continue
+        exclude = _compile(rule.get("exclude"))
         for line in text.splitlines():
-            if pattern.search(line):
+            if pattern.search(line) and not (exclude and exclude.search(line)):
                 _record(hits, index, path, line)
 
 
 def _record(hits: dict, index: int, path: str, line: str) -> None:
-    hit = hits.setdefault(index, {"count": 0, "samples": []})
+    hit = hits.setdefault(index, {"count": 0, "samples": [], "files": {}, "first": "", "last": ""})
     hit["count"] += 1
-    if len(hit["samples"]) < SAMPLES_PER_RULE and (path, line) not in hit["samples"]:
+    hit["files"][path] = hit["files"].get(path, 0) + 1
+    stamp = _timestamp(line)
+    if stamp:
+        hit["first"] = min(hit["first"] or stamp, stamp)
+        hit["last"] = max(hit["last"], stamp)
+    if len(hit["samples"]) < MAX_SAMPLES and all(sample[0] != path for sample in hit["samples"]):
         hit["samples"].append((path, line))

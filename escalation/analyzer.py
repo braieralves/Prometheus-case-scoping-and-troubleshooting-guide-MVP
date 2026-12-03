@@ -19,6 +19,11 @@ class Finding:
     hypothesis: str = ""
     meaning: str = ""
     next_steps: list[str] = field(default_factory=list)
+    ask: list[str] = field(default_factory=list)
+    files: list[str] = field(default_factory=list)
+    count: int = 0
+    first_seen: str = ""
+    last_seen: str = ""
 
 
 @dataclass
@@ -91,7 +96,7 @@ def parse_troubleshoot(text: str) -> ParsedReport:
         for index, rule in enumerate(rules):
             if index not in seen and re.search(rule["match"], line, re.I):
                 seen.add(index)
-                findings.append(Finding(rule["severity"], rule["title"], [line.strip()[:200]], rule["hypothesis"], rule["meaning"], list(rule["next"])))
+                findings.append(Finding(rule["severity"], rule["title"], [line.strip()], rule["hypothesis"], rule["meaning"], list(rule["next"])))
                 break
     aks = AKS_ID.search(text)
     amw = AMW_ID.search(text)
