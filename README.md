@@ -14,7 +14,7 @@ Requirements: Python 3.10+ (standard library only, nothing to install). For the 
 
 ```powershell
 python app.py                # opens http://127.0.0.1:8765/
-python app.py --sync-wiki    # refresh the local wiki cache first (needs az login)
+python app.py --sync-wiki    # refresh the local wiki cache first
 python app.py --sync-docs    # refresh the local cache of the public documentation first
 python app.py --no-ai        # use only the built-in rule-based conversation
 ```
