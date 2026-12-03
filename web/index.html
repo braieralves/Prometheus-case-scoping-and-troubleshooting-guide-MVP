@@ -16,6 +16,10 @@
       <span id="wikiStatus" class="badge" title="Internal wiki cache">wiki: checking...</span>
       <button id="syncBtn" class="ghost" data-i18n="sync_wiki" title="Refresh the local wiki cache using your Azure CLI identity (read-only)">Sync wiki</button>
       <button id="newBtn" class="ghost" data-i18n="new_case">New case</button>
+      <div id="wikiSyncProgress" class="wiki-sync-progress" role="status" hidden>
+        <span id="wikiSyncLabel" data-i18n="syncing">Syncing...</span>
+        <progress aria-labelledby="wikiSyncLabel"></progress>
+      </div>
     </div>
   </header>
 

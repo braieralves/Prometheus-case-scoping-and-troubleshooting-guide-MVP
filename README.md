@@ -17,7 +17,7 @@ python app.py                # opens http://127.0.0.1:8765/
 python app.py --sync-wiki    # refresh the local wiki cache first (needs az login)
 ```
 
-You can also press **Sync wiki** in the UI. Without a wiki cache the guide still works from its playbook and links; the cache adds wiki outlines and the known-issue text.
+You can also press **Sync wiki** in the UI. An indeterminate progress bar stays visible while synchronization runs (the API does not report a percentage); the result or any error appears in the conversation. Without a wiki cache the guide still works from its playbook and links; the cache adds wiki outlines and the known-issue text.
 
 ## How it works
 
@@ -124,6 +124,8 @@ python -m unittest discover -s tests -v
 ```
 
 The tests cover the playbook references, extraction and negation, scenario classification, ranking, the analyzer, the full conversation flows (partial, custom, missing IDs, restart), report generation and the HTTP API. They do not need the wiki cache or network access.
+
+With Node.js installed, run `node --test tests/test_web.js` for the UI's wiki-sync progress, completion and error-handling tests (no packages to install).
 
 ## Notes
 

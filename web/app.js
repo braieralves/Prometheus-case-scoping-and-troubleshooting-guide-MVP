@@ -15,6 +15,7 @@ function applyChrome(summary) {
   document.querySelectorAll("[data-i18n]").forEach((el) => { if (ui[el.dataset.i18n]) el.textContent = ui[el.dataset.i18n]; });
   document.querySelectorAll("[data-i18n-title]").forEach((el) => { if (ui[el.dataset.i18nTitle]) el.title = ui[el.dataset.i18nTitle]; });
   document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => { if (ui[el.dataset.i18nPlaceholder]) el.placeholder = ui[el.dataset.i18nPlaceholder]; });
+  if ($("syncBtn").disabled) $("syncBtn").textContent = t("syncing", "Syncing...");
 }
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -190,11 +191,18 @@ async function wikiStatus() {
 }
 $("syncBtn").addEventListener("click", async () => {
   const btn = $("syncBtn"); btn.disabled = true; btn.textContent = t("syncing", "Syncing...");
+  $("wikiSyncProgress").hidden = false;
   try {
     const res = await fetch("/api/wiki/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     const data = await res.json();
-    addMessage("assistant", res.ok ? t("wiki_refreshed", "Wiki cache refreshed: {pages} pages and {issues} known issues.").replace("{pages}", data.pages).replace("{issues}", data.knownIssues) : data.error);
-  } finally { btn.disabled = false; btn.textContent = t("sync_wiki", "Sync wiki"); wikiStatus(); }
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    addMessage("assistant", t("wiki_refreshed", "Wiki cache refreshed: {pages} pages and {issues} known issues.").replace("{pages}", data.pages).replace("{issues}", data.knownIssues));
+  } catch (error) {
+    addMessage("assistant", t("error_prefix", "Something went wrong: ") + error.message);
+  } finally {
+    $("wikiSyncProgress").hidden = true;
+    btn.disabled = false; btn.textContent = t("sync_wiki", "Sync wiki"); wikiStatus();
+  }
 });
 
 (async function init() {
