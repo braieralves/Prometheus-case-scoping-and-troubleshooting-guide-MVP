@@ -12,3 +12,8 @@ __pycache__/
 .venv/
 *.log
 knowledge/docs_cache/
+
+# Packaged exe build output
+build/
+dist/
+*.spec

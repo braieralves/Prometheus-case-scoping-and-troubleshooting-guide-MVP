@@ -14,7 +14,9 @@ import threading
 from functools import lru_cache
 from pathlib import Path
 
-I18N_DIR = Path(__file__).resolve().parent.parent / "knowledge" / "i18n"
+from .paths import BUNDLE_DIR
+
+I18N_DIR = BUNDLE_DIR / "knowledge" / "i18n"
 SOURCE_DIR = Path(__file__).resolve().parent
 
 LANGUAGES = {"en": "English", "pt": "Português", "es": "Español", "fr": "Français", "de": "Deutsch", "it": "Italiano", "ar": "العربية"}

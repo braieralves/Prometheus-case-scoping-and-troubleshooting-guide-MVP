@@ -2,16 +2,16 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from pathlib import Path
 
 from . import customer_requests, i18n, mdhtml
 from .conversation import Case, Engine
 from .extract import AKS_ID, AMW_ID, ARC_ID, DCR_ID
 from .i18n import _
 from .knowledge import playbook
+from .paths import DATA_DIR
 from .reasoning import FLAG_LABELS, flag_label, rank
 
-CASES_DIR = Path(__file__).resolve().parent.parent / "cases"
+CASES_DIR = DATA_DIR / "cases"
 
 
 def _now() -> str:
