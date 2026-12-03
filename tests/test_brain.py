@@ -277,6 +277,14 @@ class StatusEndpointTests(unittest.TestCase):
             httpd.shutdown()
             httpd.server_close()
 
+    def test_a_second_copy_cannot_share_the_port_with_a_running_one(self):
+        first = server.serve(port=0)
+        try:
+            with self.assertRaises(OSError):
+                server.serve(port=first.server_address[1])
+        finally:
+            first.server_close()
+
     def test_the_ui_can_ask_whether_ai_is_on(self):
         httpd = server.serve(port=0)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()

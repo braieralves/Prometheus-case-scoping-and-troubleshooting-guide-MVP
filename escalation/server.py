@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 import re
 import threading
 from http import HTTPStatus
@@ -176,6 +177,12 @@ def make_handler(state: AppState):
     return Handler
 
 
+class _Server(ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR lets a second copy bind the same port while the first one is still running, and the old copy
+    # (with old code) keeps answering. Without it a second start fails with a clear error instead.
+    allow_reuse_address = os.name != "nt"
+
+
 def serve(host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:
-    server = ThreadingHTTPServer((host, port), make_handler(AppState()))
+    server = _Server((host, port), make_handler(AppState()))
     return server

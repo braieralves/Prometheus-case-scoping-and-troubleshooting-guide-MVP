@@ -29,7 +29,11 @@ def main() -> None:
     status = wiki.cache_status()
     if not status["pages"]:
         print("Note: the internal wiki cache is empty. Run with --sync-wiki (az login required) to include wiki excerpts and known issues.")
-    httpd = server.serve(port=args.port)
+    try:
+        httpd = server.serve(port=args.port)
+    except OSError:
+        raise SystemExit(f"Port {args.port} is already in use, probably by another copy of this guide that is still running. "
+                         f"Close it (or use --port with another number) and start again.")
     url = f"http://127.0.0.1:{args.port}/"
     print(f"Prometheus Case Scoping and Troubleshooting Guide running at {url}  (Ctrl+C to stop)")
     if not args.no_browser:
