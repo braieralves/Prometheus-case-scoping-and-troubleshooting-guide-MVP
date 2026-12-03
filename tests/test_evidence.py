@@ -7,12 +7,19 @@ import threading
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 from urllib.request import Request, urlopen
 
 from escalation import evidence, report, server
 from escalation.conversation import Case, Engine
 
 POD = "ama-metrics-5c6d7f8b9-abcde"
+RESOURCE_ROOT = "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/evidence"
+AKS = RESOURCE_ROOT + "/providers/Microsoft.ContainerService/managedClusters/cluster-one"
+ARC = RESOURCE_ROOT + "/providers/microsoft.kubernetes/connectedclusters/cluster-two"
+AMW = RESOURCE_ROOT + "/providers/Microsoft.Monitor/accounts/workspace-one"
+DCR = RESOURCE_ROOT + "/providers/Microsoft.Insights/dataCollectionRules/rule-one"
+DCE = RESOURCE_ROOT + "/providers/Microsoft.Insights/dataCollectionEndpoints/endpoint-one"
 FILES = {
     "debugLogs/mdsd_err_%s.log" % POD: "2026-12-01 10:00:00 Response Code: 403 InvalidAccess token=abc123SECRET value\n2026-12-01 10:01:00 ok\n" * 2,
     "debugLogs/%s_addontokenadapter.log" % POD: "time=1 level=info msg=started\nImdsAuthClient failed: 401 Unauthorized\n",
@@ -37,6 +44,20 @@ def build_zip(files: dict) -> bytes:
 
 
 class AnalyzeTests(unittest.TestCase):
+    def test_collects_resource_ids_from_every_text_file_before_trimming_logs(self):
+        storage = RESOURCE_ROOT + "/providers/Microsoft.Storage/storageAccounts/store/blobServices/default/containers/logs"
+        files = {
+            "a/cluster.log": AKS + "\n" + "healthy\n" * 100 + "Reason: OOMKilled\n",
+            "b/config.json": json.dumps({"workspace": AMW, "endpoint": DCE}).replace("/", "\\/"),
+            "c/utf16.txt": ARC.upper().encode("utf-16"),
+            "d/duplicate.txt": AKS.lower(),
+            "e/other.log": f"GET https://management.azure.com{storage}?api-version=2023-01-01\n",
+        }
+        with patch.object(evidence, "KEEP_TAIL", 64):
+            result = evidence.analyze("resources.zip", build_zip(files))
+        self.assertEqual(result.resource_ids, [AKS, AMW, DCE, ARC.upper(), storage])
+        self.assertTrue(any(f.hypothesis == "pods" for f in result.findings))
+
     def test_finds_problems_in_folders_subfolders_and_files(self):
         result = evidence.analyze("debugLogs.zip", build_zip(FILES))
         self.assertEqual(result.files, len(FILES))
@@ -61,15 +82,17 @@ class AnalyzeTests(unittest.TestCase):
     def test_tar_gz_and_single_gz(self):
         buffer = io.BytesIO()
         with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
-            data = b"Reason: OOMKilled\n"
+            data = (ARC + "\nReason: OOMKilled\n").encode()
             info = tarfile.TarInfo("logs/describe.txt")
             info.size = len(data)
             archive.addfile(info, io.BytesIO(data))
         result = evidence.analyze("logs.tar.gz", buffer.getvalue())
         self.assertEqual([f.hypothesis for f in result.findings], ["pods"])
+        self.assertEqual(result.resource_ids, [ARC])
         import gzip
-        single = evidence.analyze("describe.txt.gz", gzip.compress(b"Back-off restarting failed container\n"))
+        single = evidence.analyze("describe.txt.gz", gzip.compress((ARC + "\nBack-off restarting failed container\n").encode()))
         self.assertEqual(single.findings[0].title, "A collector pod is in CrashLoopBackOff")
+        self.assertEqual(single.resource_ids, [ARC])
 
     def test_unsupported_and_oversized_archives_are_rejected(self):
         with self.assertRaises(evidence.EvidenceError):
@@ -101,6 +124,49 @@ class ConversationTests(unittest.TestCase):
     def tearDown(self):
         report.CASES_DIR = self.original
         shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_uploaded_ids_detect_platform_and_persist_in_both_report_formats(self):
+        for cluster, platform, label in ((AKS, "aks", "AKS"), (ARC.upper(), "arc", "Azure Arc-enabled Kubernetes")):
+            with self.subTest(platform=platform):
+                case = Case()
+                self.engine.start(case)
+                out = self.engine.analyze_archive(case, "resources.zip", build_zip({
+                    "nested/cluster.txt": cluster,
+                    "azure/resources.json": json.dumps([AMW, DCR, DCE]),
+                }))
+                self.assertEqual(case.facts["platform"], platform)
+                self.assertEqual(case.facts["amw_id"], AMW)
+                self.assertEqual(case.facts["dcr_id"], DCR)
+                self.assertIn("report", [q["value"] for message in out for q in message["quickReplies"]])
+                self.assertEqual(self.engine.summary(case)["clusterId"], cluster)
+                self.engine.reply(case, action="report")
+                for fmt in ("md", "html"):
+                    text = (self.tmp / case.id / f"technical-report.{fmt}").read_text(encoding="utf-8")
+                    self.assertIn(label, text)
+                    for resource_id in (cluster, AMW, DCR, DCE):
+                        self.assertIn(resource_id, text)
+                self.assertCountEqual(case.to_dict()["facts"]["resource_ids"], [cluster, AMW, DCR, DCE])
+
+    def test_multiple_uploads_keep_all_ids_without_duplicates(self):
+        self.engine.analyze_archive(self.case, "cluster.zip", build_zip({"cluster.txt": AKS}))
+        self.engine.analyze_archive(self.case, "monitor.zip", build_zip({"resources.txt": AKS.lower() + "\n" + AMW + "\n" + DCE}))
+        self.assertEqual(self.case.facts["resource_ids"], [AKS, AMW, DCE])
+
+    def test_mixed_cluster_types_are_reported_without_guessing_a_platform(self):
+        self.engine.analyze_archive(self.case, "mixed.zip", build_zip({"clusters.txt": AKS + "\n" + ARC}))
+        self.assertIsNone(self.case.facts["platform"])
+        markdown = report.build_markdown(self.case)
+        self.assertIn(AKS, markdown)
+        self.assertIn(ARC, markdown)
+
+    def test_text_uploads_and_structured_reports_capture_arc_and_other_ids(self):
+        for text in (ARC + "\n" + DCE, "TECHNICAL REPORT\n" + ARC + "\n" + DCE + "\n[WARNING] Collector restarted"):
+            with self.subTest(text=text):
+                case = Case(stage="analysis")
+                self.engine.reply(case, text)
+                self.assertEqual(case.facts["platform"], "arc")
+                self.assertEqual(self.engine.summary(case)["clusterId"], ARC)
+                self.assertIn(DCE, report.build_markdown(case))
 
     def test_upload_gives_findings_fixes_wiki_and_public_docs(self):
         self.engine.reply(self.case, "No prometheus data at all on the AKS cluster")
@@ -153,6 +219,11 @@ class ServerTests(unittest.TestCase):
             status, answer = post(f"/api/upload?case={case_id}&name=debugLogs.zip", build_zip(FILES))
             self.assertEqual(status, 200)
             self.assertIn("Evidence analyzed", answer["messages"][0]["text"])
+            cluster_id = "/subscriptions/x/resourceGroups/rg/providers/Microsoft.ContainerService/managedClusters/aks1"
+            self.assertEqual(answer["summary"]["platform"], "AKS")
+            self.assertEqual(answer["summary"]["clusterId"], cluster_id)
+            saved_case = json.loads((tmp / case_id / "case.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved_case["facts"]["resource_ids"], [cluster_id])
             self.assertEqual(post("/api/upload?case=../../x&name=a.zip", b"x")[0], 400)
             self.assertEqual(post(f"/api/upload?case={case_id}&name=a.zip", b"")[0], 400)
         finally:

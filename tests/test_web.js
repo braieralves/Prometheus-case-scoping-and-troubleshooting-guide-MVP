@@ -37,6 +37,13 @@ async function setup() {
   return { get, context, resolveSync, rejectSync };
 }
 
+test("case summary displays the detected Arc cluster ID", async () => {
+  const { get, context } = await setup();
+  vm.runInContext('renderSummary({ platform: "Arc-enabled Kubernetes", clusterId: "/subscriptions/test/resourceGroups/group/providers/Microsoft.Kubernetes/connectedClusters/cluster" })', context);
+  assert.match(get("facts").innerHTML, /Arc-enabled Kubernetes/);
+  assert.match(get("facts").innerHTML, /Microsoft.Kubernetes\/connectedClusters\/cluster/);
+});
+
 test("wiki sync shows progress while pending and restores controls on success", async () => {
   const { get, context, resolveSync } = await setup();
   assert.equal(get("wikiSyncProgress").hidden, true);

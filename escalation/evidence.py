@@ -1,7 +1,7 @@
 """Reads an uploaded archive (zip, tar, tar.gz or a single .gz) of collected evidence in memory, finds known problems in its
 folders and files, and maps them to causes and fixes from the playbook (wiki and public documentation).
 
-Nothing is extracted to disk and nothing from the files is stored except short excerpts of the matching lines.
+Nothing is extracted to disk; only resource IDs and short excerpts of matching lines are retained.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from pathlib import PurePosixPath
 
 from . import analyzer
 from .analyzer import Finding
+from .extract import find_resource_ids
 from .knowledge import playbook
 
 MAX_ARCHIVE = 100 * 1024 * 1024
@@ -53,6 +54,7 @@ class Result:
     unreadable: int = 0
     key_files: list[str] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
+    resource_ids: list[str] = field(default_factory=list)
 
 
 def _clean_path(path: str) -> str:
@@ -125,6 +127,7 @@ def analyze(name: str, data: bytes) -> Result:
     rules = playbook().get("log_rules", [])
     hits: dict[int, dict] = {}
     dump_findings: dict[str, Finding] = {}
+    resource_ids: dict[str, str] = {}
     budget = MAX_TOTAL_READ
     for entry in sorted(entries, key=lambda e: (not KEY_FILES.search(e.path), e.path)):
         if budget <= 0:
@@ -136,9 +139,17 @@ def analyze(name: str, data: bytes) -> Result:
             result.unreadable += 1
             continue
         budget -= len(raw)
+        resource_text = _decode(raw)
+        if resource_text is None:
+            result.unreadable += 1
+            continue
+        for resource_id in find_resource_ids(ANSI.sub("", resource_text)):
+            resource_ids.setdefault(resource_id.casefold(), resource_id)
         if entry.size > KEEP_TAIL and len(raw) > KEEP_TAIL:
             raw = raw[-KEEP_TAIL:]
-        text = _decode(raw)
+            text = _decode(raw)
+        else:
+            text = resource_text
         if text is None:
             result.unreadable += 1
             continue
@@ -174,6 +185,7 @@ def analyze(name: str, data: bytes) -> Result:
     findings.sort(key=lambda f: (SEVERITY_ORDER.get(f.severity, 3), f.title))
     result.findings = findings
     result.key_files = sorted(set(result.key_files))
+    result.resource_ids = list(resource_ids.values())
     return result
 
 

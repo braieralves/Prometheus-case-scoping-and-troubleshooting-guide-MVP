@@ -102,7 +102,7 @@ function renderSummary(s) {
     li.className = i < s.progress ? "done" : i === s.progress ? "now" : "";
   });
   const rows = [[t("label_scenario", "Scenario"), s.scenario], [t("label_platform", "Platform"), s.platform], [t("label_default_metrics", "Default metrics"), s.defaultMetrics],
-    [t("label_cluster_id", "Cluster ID"), s.aksId], [t("label_workspace", "Workspace"), s.amwId],
+    [t("label_cluster_id", "Cluster ID"), s.clusterId || s.aksId], [t("label_workspace", "Workspace"), s.amwId],
     [t("label_metrics", "Metrics"), (s.metrics || []).join(", ")], [t("label_jobs", "Jobs"), (s.jobs || []).join(", ")], [t("label_findings", "Findings analyzed"), s.findings ? String(s.findings) : ""]];
   $("facts").innerHTML = rows.filter((r) => r[1]).map((r) => "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>").join("");
   $("causes").innerHTML = (s.topCauses || []).length

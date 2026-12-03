@@ -7,7 +7,7 @@ import uuid
 from dataclasses import dataclass, field
 
 from . import analyzer, customer_requests, evidence, i18n, wiki
-from .extract import classify, extract
+from .extract import AKS_ID, AMW_ID, ARC_ID, DCR_ID, RESOURCE_ID, classify, extract, find_resource_ids
 from .i18n import _
 from .knowledge import _english_playbook, known_issue, playbook, wiki_entry
 from .reasoning import FLAG_LABELS, Ranked, flag_label, rank
@@ -46,7 +46,7 @@ class Case:
     issue_texts: list[str] = field(default_factory=list)
     suggested: str | None = None
     scenario: str | None = None
-    facts: dict = field(default_factory=lambda: {"aks_id": None, "amw_id": None, "dcr_id": None, "platform": None, "default_status": None, "metrics": [], "jobs": [], "notes": []})
+    facts: dict = field(default_factory=lambda: {"aks_id": None, "arc_id": None, "amw_id": None, "dcr_id": None, "resource_ids": [], "platform": None, "default_status": None, "metrics": [], "jobs": [], "notes": []})
     flags: set[str] = field(default_factory=set)
     skipped: set[str] = field(default_factory=set)
     optional_asked: bool = False
@@ -94,11 +94,7 @@ class Engine:
     def _merge(self, case: Case, text: str) -> list[str]:
         """Merge extracted entities into the case and return short acknowledgements of what was new."""
         found = extract(text)
-        notes: list[str] = []
-        for key, value, label in (("aks_id", found.aks_id, _("cluster resource ID")), ("amw_id", found.amw_id, _("Azure Monitor workspace ID")), ("dcr_id", found.dcr_id, _("DCR ID"))):
-            if value and not case.facts[key]:
-                case.facts[key] = value
-                notes.append(label)
+        notes = self._merge_resource_ids(case, find_resource_ids(text))
         for key in ("metrics", "jobs", "healthy_metrics"):
             fresh = [v for v in getattr(found, key) if v not in case.facts.setdefault(key, [])]
             if fresh:
@@ -109,16 +105,43 @@ class Engine:
         new_flags = found.flags - case.flags
         case.flags |= found.flags
         if not case.facts.get("platform"):
-            if ARC_WORD.search(text):
+            platform_text = RESOURCE_ID.sub(" ", text.replace("\\/", "/"))
+            if ARC_WORD.search(platform_text):
                 case.facts["platform"] = "arc"
                 notes.append(_("platform (Arc-enabled Kubernetes)"))
-            elif AKS_WORD.search(text):
+            elif AKS_WORD.search(platform_text):
                 case.facts["platform"] = "aks"
                 notes.append(_("platform (AKS)"))
         if "default_ok" in found.flags and not case.facts.get("default_status"):
             case.facts["default_status"] = "ok"
         if new_flags:
             case.facts["notes"].append(text.strip())
+        return notes
+
+    @staticmethod
+    def _merge_resource_ids(case: Case, resource_ids: list[str]) -> list[str]:
+        stored = case.facts.setdefault("resource_ids", [])
+        seen = {value.casefold() for value in stored}
+        notes: list[str] = []
+        for resource_id in resource_ids:
+            if resource_id.casefold() not in seen:
+                stored.append(resource_id)
+                seen.add(resource_id.casefold())
+        text = "\n".join(stored)
+        for key, pattern, label in (
+            ("aks_id", AKS_ID, _("cluster resource ID")),
+            ("arc_id", ARC_ID, _("cluster resource ID")),
+            ("amw_id", AMW_ID, _("Azure Monitor workspace ID")),
+            ("dcr_id", DCR_ID, _("DCR ID")),
+        ):
+            match = pattern.search(text)
+            if match and not case.facts.get(key):
+                case.facts[key] = match.group(0)
+                notes.append(label)
+        platforms = [platform for platform, pattern in (("aks", AKS_ID), ("arc", ARC_ID)) if pattern.search(text)]
+        if len(platforms) == 1 and case.facts.get("platform") != platforms[0]:
+            case.facts["platform"] = platforms[0]
+            notes.append(_("platform (AKS)") if platforms[0] == "aks" else _("platform (Arc-enabled Kubernetes)"))
         return notes
 
     def _ranking(self, case: Case) -> list[Ranked]:
@@ -224,7 +247,8 @@ class Engine:
         platform = {"aks": "AKS", "arc": "Arc-enabled Kubernetes"}.get(case.facts.get("platform") or "")
         default_status = {"ok": _("Flowing"), "none": _("Not collected"), "partial": _("Partly collected"), "unsure": _("Unknown, ask the customer")}.get(case.facts.get("default_status") or "")
         return {"progress": progress, "scenario": self._scenario_label(case.scenario) if case.scenario else None, "platform": platform, "defaultMetrics": default_status,
-                "aksId": case.facts["aks_id"], "amwId": case.facts["amw_id"], "metrics": case.facts["metrics"], "jobs": case.facts["jobs"],
+                "aksId": case.facts["aks_id"], "clusterId": case.facts.get("arc_id") if case.facts.get("platform") == "arc" else case.facts["aks_id"],
+                "amwId": case.facts["amw_id"], "metrics": case.facts["metrics"], "jobs": case.facts["jobs"],
                 "topCauses": top, "findings": len(case.findings), "reported": case.reported,
                 "language": case.language, "rtl": case.language in i18n.RTL, "chrome": i18n.chrome(case.language)}
 
@@ -487,10 +511,7 @@ class Engine:
 
     def _analyze_report(self, case: Case, text: str) -> list[dict]:
         parsed = analyzer.parse_any(text)
-        if parsed.aks_id and not case.facts["aks_id"]:
-            case.facts["aks_id"] = parsed.aks_id
-        if parsed.amw_id and not case.facts["amw_id"]:
-            case.facts["amw_id"] = parsed.amw_id
+        self._merge_resource_ids(case, find_resource_ids(text))
         case.report_status = parsed.status
         case.findings = [f.__dict__ for f in parsed.findings]
         case.evidence = analyzer.evidence_by_hypothesis(parsed)
@@ -543,7 +564,13 @@ class Engine:
             result = evidence.analyze(name, data)
         except evidence.EvidenceError as error:
             return self._record(case, [msg(_("The archive could not be analyzed: {reason}", reason=str(error)))])
+        self._merge_resource_ids(case, result.resource_ids)
         header = _("**Evidence analyzed: {name}.** {files} files in {folders} folders.", name=name, files=result.files, folders=result.folders)
+        if result.resource_ids:
+            header += "\n" + _("Resource IDs") + f": {len(result.resource_ids)}."
+            platform = {"aks": _("AKS cluster"), "arc": _("Azure Arc-enabled Kubernetes cluster")}.get(case.facts.get("platform"))
+            if platform:
+                header += " " + _("Platform") + f": **{platform}**."
         if result.unreadable:
             header += " " + _("{count} files could not be read (binary or too large).", count=result.unreadable)
         if result.key_files:
@@ -560,6 +587,8 @@ class Engine:
             ranking = self._ranking(case)
             out.append(msg(_("With that evidence, the updated order of causes:") + "\n" + self._ranking_lines(ranking[:3])
                            + "\n\n" + _("Start with: **{cause}**.", cause=ranking[0].title), [(_("Generate the technical report"), "report")]))
+        elif result.resource_ids:
+            out[-1]["quickReplies"] = [{"label": _("Generate the technical report"), "value": "report"}]
         return self._record(case, out)
 
     def _finding_block(self, finding, seen: set[str]) -> str:
@@ -593,7 +622,7 @@ class Engine:
         paths = self.report_builder(case)
         case.reported = True
         links = " | ".join(f"[{label}](/api/report?case={case.id}&format={fmt})" for label, fmt in ((_("Open technical report (HTML)"), "html"), (_("Download Markdown"), "md")))
-        missing = [label for key, label in (("aks_id", _("cluster resource ID")), ("amw_id", _("workspace ID"))) if not case.facts[key]]
+        missing = [label for value, label in ((case.facts["aks_id"] or case.facts.get("arc_id"), _("cluster resource ID")), (case.facts["amw_id"], _("workspace ID"))) if not value]
         note = " " + _("Note: it uses placeholders for the {items} until the customer sends them.", items=", ".join(missing)) if missing else ""
         return [msg(_("Your technical report is ready. It has the case summary, probable causes, what to ask and request from the customer, how to analyze the results, "
                       "matching known issues, internal wiki and public documentation, and escalation guidance.") + f"{note}\n\n{links}",

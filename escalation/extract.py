@@ -9,8 +9,12 @@ from . import i18n
 
 _ID_TAIL = r"[^/\s'\"`,;)\]]+"
 AKS_ID = re.compile(rf"/subscriptions/[^/\s]+/resourcegroups/[^/\s]+/providers/microsoft\.containerservice/managedclusters/{_ID_TAIL}", re.I)
+ARC_ID = re.compile(rf"/subscriptions/[^/\s]+/resourcegroups/[^/\s]+/providers/microsoft\.kubernetes/connectedclusters/{_ID_TAIL}", re.I)
 AMW_ID = re.compile(rf"/subscriptions/[^/\s]+/resourcegroups/[^/\s]+/providers/microsoft\.monitor/accounts/{_ID_TAIL}", re.I)
 DCR_ID = re.compile(rf"/subscriptions/[^/\s]+/resourcegroups/[^/\s]+/providers/microsoft\.insights/datacollectionrules/{_ID_TAIL}", re.I)
+_RESOURCE_SEGMENT = r"[^/\s'\"`,;()\[\]{}<>\\|?#:]+"
+_PROVIDER_PATH = rf"/providers/{_RESOURCE_SEGMENT}(?:/{_RESOURCE_SEGMENT}/{_RESOURCE_SEGMENT})+"
+RESOURCE_ID = re.compile(rf"/subscriptions/{_RESOURCE_SEGMENT}(?:/resourcegroups/{_RESOURCE_SEGMENT})?(?:{_PROVIDER_PATH})?|{_PROVIDER_PATH}", re.I)
 GUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I)
 METRIC_NAME = re.compile(r"(?<![\w/.-])([a-z][a-z0-9]*(?:_[a-z0-9]+){1,}|[a-z][a-z0-9]*:[a-z0-9_:]+)(?![\w/.-])")
 BACKTICKED = re.compile(r"`([A-Za-z_:][\w:]{3,})`")
@@ -131,6 +135,14 @@ def _clause_of(text: str, position: int, rules: _Rules) -> str:
     return text[lo:hi]
 
 
+def find_resource_ids(text: str) -> list[str]:
+    found: dict[str, str] = {}
+    for match in RESOURCE_ID.finditer(text.replace("\\/", "/")):
+        resource_id = match.group(0).rstrip(".")
+        found.setdefault(resource_id.casefold(), resource_id)
+    return list(found.values())
+
+
 def extract(text: str) -> Extracted:
     rules = rules_for(i18n.language_of(text))
     result = Extracted()
@@ -141,7 +153,7 @@ def extract(text: str) -> Extracted:
     result.amw_id = amw.group(0).rstrip(".") if amw else None
     result.dcr_id = dcr.group(0).rstrip(".") if dcr else None
     result.subscription_ids = sorted({g.lower() for g in GUID.findall(text)})
-    stripped = AKS_ID.sub(" ", AMW_ID.sub(" ", DCR_ID.sub(" ", text)))
+    stripped = RESOURCE_ID.sub(" ", text.replace("\\/", "/"))
     metrics: list[str] = []
     healthy: list[str] = []
     for match in list(BACKTICKED.finditer(stripped)) + list(METRIC_NAME.finditer(stripped)):

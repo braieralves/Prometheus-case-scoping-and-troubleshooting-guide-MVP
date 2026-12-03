@@ -6,6 +6,7 @@ from pathlib import Path
 
 from . import customer_requests, i18n, mdhtml
 from .conversation import Case, Engine
+from .extract import AKS_ID, AMW_ID, ARC_ID, DCR_ID
 from .i18n import _
 from .knowledge import known_issue, playbook, public_doc, wiki_entry
 from .reasoning import FLAG_LABELS, flag_label, rank
@@ -42,8 +43,7 @@ def build_markdown(case: Case) -> str:
                       "partial": _("Only some metrics are being collected"), "unsure": _("Not known yet: ask the customer for `sum(up) by (cluster, job)`")}.get(case.facts.get("default_status") or "")
     if default_status:
         add("| " + _("Default and other metrics") + f" | {default_status} |")
-    from .extract import AKS_ID, AMW_ID, DCR_ID
-    issue = DCR_ID.sub("[DCR ID]", AMW_ID.sub("[workspace ID]", AKS_ID.sub("[AKS ID]", " ".join(case.issue_texts))))
+    issue = DCR_ID.sub("[DCR ID]", AMW_ID.sub("[workspace ID]", ARC_ID.sub("[Arc ID]", AKS_ID.sub("[AKS ID]", " ".join(case.issue_texts)))))
     understood = issue[:400].replace("|", "/").replace("\n", " ") or _("Not provided")
     add("| " + _("Issue as understood") + f" | {understood} |")
     named = ", ".join(f"`{m}`" for m in case.facts["metrics"] + case.facts["jobs"])
@@ -53,6 +53,16 @@ def build_markdown(case: Case) -> str:
     if signals:
         add("| " + _("Signals mentioned") + f" | {signals} |")
     add("")
+
+    resource_ids = dict.fromkeys(case.facts.get("resource_ids", []) + [
+        case.facts[key] for key in ("aks_id", "arc_id", "amw_id", "dcr_id") if case.facts.get(key)
+    ])
+    if resource_ids:
+        add("## " + _("Resource IDs"))
+        for resource_id in resource_ids:
+            label = "AKS" if AKS_ID.match(resource_id) else "Azure Arc-enabled Kubernetes" if ARC_ID.match(resource_id) else ""
+            add(f"- **{label}**: `{resource_id}`" if label else f"- `{resource_id}`")
+        add("")
 
     add("## " + _("Scope"))
     add(f"{scenario['summary']} {scenario['decision_hint']}")

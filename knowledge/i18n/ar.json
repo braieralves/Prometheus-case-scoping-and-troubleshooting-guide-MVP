@@ -121,6 +121,7 @@
   "Detail": "التفاصيل",
   "Scenario": "السيناريو",
   "Platform": "المنصة",
+  "Resource IDs": "معرّفات الموارد",
   "Default metrics are being collected": "يتم جمع المقاييس الافتراضية",
   "No metrics are being collected at all (treated as a complete missing-metrics case)": "لا يتم جمع أي مقاييس إطلاقًا (تُعامل كحالة فقدان كامل للمقاييس)",
   "Only some metrics are being collected": "يتم جمع بعض المقاييس فقط",

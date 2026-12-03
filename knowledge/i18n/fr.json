@@ -121,6 +121,7 @@
   "Detail": "Détail",
   "Scenario": "Scénario",
   "Platform": "Plateforme",
+  "Resource IDs": "ID de ressources",
   "Default metrics are being collected": "Les métriques par défaut sont collectées",
   "No metrics are being collected at all (treated as a complete missing-metrics case)": "Aucune métrique n'est collectée (traité comme un cas complet de métriques manquantes)",
   "Only some metrics are being collected": "Seules certaines métriques sont collectées",
