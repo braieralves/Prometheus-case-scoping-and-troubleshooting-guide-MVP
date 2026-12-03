@@ -271,7 +271,12 @@ class StatusEndpointTests(unittest.TestCase):
                 status, body = post("gpt-5.6-sol")
                 self.assertEqual((status, body["model"], body["enabled"]), (200, "gpt-5.6-sol", True))
                 self.assertEqual(post("off")[1]["enabled"], False)
-            self.assertEqual(post("gpt-5.6-sol")[0], 400)  # the AI is not available at all (AI switched off in these tests)
+                self.assertEqual(post("claude-sonnet-5.5")[1]["enabled"], True)
+                self.assertEqual(post("gpt-5.6-sol")[1]["model"], "gpt-5.6-sol")
+                with patch.object(llm, "_executable", return_value=None):
+                    body = json.load(urlopen(base + "/api/ai/status", timeout=10))
+                    self.assertEqual((body["enabled"], body["available"], body["reason"]), (False, False, "the GitHub Copilot CLI was not found"))
+                    self.assertIn("gpt-5.6-sol", [item["id"] for item in body["models"]])  # the menu is still offered
         finally:
             httpd.shutdown()
             httpd.server_close()

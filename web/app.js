@@ -234,21 +234,16 @@ async function aiStatus(restore = true) {
   } catch (e) { $("aiStatus").hidden = false; $("aiPicker").hidden = true; $("aiStatus").textContent = "AI: unavailable"; }
 }
 function renderAi(s) {
-  const badge = $("aiStatus"), picker = $("aiPicker"), button = $("aiModel"), menu = $("aiMenu");
+  const badge = $("aiStatus"), button = $("aiModel"), menu = $("aiMenu");
   const working = s.enabled && !s.lastError;
-  badge.hidden = !!s.available;
-  picker.hidden = !s.available;
-  if (!s.available) {
-    closeAiMenu();
-    badge.textContent = "AI: off (built-in guide)";
-    badge.className = "badge warn";
-    badge.title = "The built-in rule-based conversation is used (the GitHub Copilot CLI was not found or AI is switched off)";
-    return;
-  }
+  const off = s.off || !s.available;
+  badge.hidden = true;
+  $("aiPicker").hidden = false;
   const current = s.models.find((m) => m.id === s.model);
-  button.textContent = s.off ? "AI: off (built-in guide)" : "AI: " + (current ? current.label : s.model);
-  button.className = "picker-btn " + (working || s.off ? "ok" : "warn");
-  button.title = s.off ? "The built-in rule-based conversation is used" : (s.lastError || "Conversation by " + s.model + " through the GitHub Copilot CLI. Choose another model.");
+  button.textContent = off ? "AI: off (built-in guide)" : "AI: " + (current ? current.label : s.model);
+  button.className = "picker-btn " + (working ? "ok" : s.available && s.off ? "ok" : "warn");
+  button.title = !s.available ? "The built-in rule-based conversation is used: " + s.reason
+    : s.off ? "The built-in rule-based conversation is used" : (s.lastError || "Conversation by " + s.model + " through the GitHub Copilot CLI. Choose another model.");
   const families = new Map();
   for (const m of s.models) {
     const family = aiFamily(m.id);
@@ -257,10 +252,11 @@ function renderAi(s) {
   }
   let html = "";
   for (const [family, models] of families) {
-    html += '<div class="group">' + esc(family) + "</div>" + models.map((m) => aiItem(m.id, m.label, !s.off && m.id === s.model)).join("");
+    html += '<div class="group">' + esc(family) + "</div>" + models.map((m) => aiItem(m.id, m.label, !off && m.id === s.model)).join("");
   }
-  html += '<div class="sep"></div>' + aiItem("off", "Off (built-in guide)", s.off);
-  if (s.lastError) html += '<div class="note">' + esc(s.lastError) + "</div>";
+  html += '<div class="sep"></div>' + aiItem("off", "Off (built-in guide)", off);
+  if (!s.available) html += '<div class="note">' + esc("The built-in guide is used because " + s.reason + ". " + (s.reason.includes("Copilot CLI") ? "Install the GitHub Copilot CLI and run copilot login, then reload this page and choose a model." : "Restart the guide without --no-ai (and without PROMETHEUS_GUIDE_AI=off) to use a model.")) + "</div>";
+  else if (s.lastError) html += '<div class="note">' + esc(s.lastError) + "</div>";
   menu.innerHTML = html;
 }
 function aiFamily(id) { return id.startsWith("claude") ? "Anthropic" : id.startsWith("gpt") ? "OpenAI" : id.startsWith("gemini") ? "Google" : "Other"; }

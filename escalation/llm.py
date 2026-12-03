@@ -61,7 +61,13 @@ def select(choice: str) -> bool:
 
 def available() -> bool:
     """True when the AI can be used at all (the Copilot CLI is installed and PROMETHEUS_GUIDE_AI does not switch it off)."""
-    return os.environ.get("PROMETHEUS_GUIDE_AI", "").strip().lower() not in ("off", "0", "false", "no") and _executable() is not None
+    return unavailable_reason() == ""
+
+
+def unavailable_reason() -> str:
+    if os.environ.get("PROMETHEUS_GUIDE_AI", "").strip().lower() in ("off", "0", "false", "no"):
+        return "AI is switched off (--no-ai or PROMETHEUS_GUIDE_AI=off)"
+    return "" if _executable() is not None else "the GitHub Copilot CLI was not found"
 
 
 def _executable() -> str | None:
@@ -73,7 +79,7 @@ def enabled() -> bool:
 
 
 def status() -> dict:
-    return {"enabled": enabled(), "available": available(), "off": _off, "model": model(), "models": choices(), "lastError": _last_error}
+    return {"enabled": enabled(), "available": available(), "reason": unavailable_reason(), "off": _off, "model": model(), "models": choices(), "lastError": _last_error}
 
 
 def _environment(home: Path) -> dict:

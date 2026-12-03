@@ -29,7 +29,7 @@ async function setup(options = {}) {
   const calls = [];
   const holder = { chat: null, research: null };
   const models = [{ id: "claude-sonnet-5.5", label: "Claude Sonnet 5.5" }, { id: "gpt-5.6-sol", label: "GPT-5.6 Sol" }];
-  const ai = options.ai || { enabled: true, available: true, off: false, model: "claude-sonnet-5.5", models, lastError: "" };
+  const ai = options.ai || { enabled: true, available: true, reason: "", off: false, model: "claude-sonnet-5.5", models, lastError: "" };
   const context = vm.createContext({
     document: {
       getElementById: get, documentElement: {}, addEventListener() {}, activeElement: null,
@@ -139,11 +139,15 @@ test("the AI menu lists the models by provider, marks the one in use and switche
   assert.equal(JSON.parse(post.request.body).model, "gpt-5.6-sol");
   assert.equal(button.textContent, "AI: GPT-5.6 Sol");
   assert.match(menu.innerHTML, /class="item selected" data-id="gpt-5.6-sol"/);
-  const off = await setup({ ai: { enabled: false, available: false, off: false, model: "claude-sonnet-5.5", models: [], lastError: "" } });
-  assert.match(off.get("aiStatus").textContent, /off/);
-  assert.match(off.get("aiStatus").className, /warn/);
-  assert.equal(off.get("aiStatus").hidden, false);
-  assert.equal(off.get("aiPicker").hidden, true);
+  const models = [{ id: "claude-sonnet-5.5", label: "Claude Sonnet 5.5" }, { id: "gpt-5.6-sol", label: "GPT-5.6 Sol" }];
+  const off = await setup({ ai: { enabled: false, available: false, reason: "the GitHub Copilot CLI was not found", off: false, model: "claude-sonnet-5.5", models, lastError: "" } });
+  assert.equal(off.get("aiPicker").hidden, false);
+  assert.equal(off.get("aiStatus").hidden, true);
+  assert.equal(off.get("aiModel").textContent, "AI: off (built-in guide)");
+  assert.match(off.get("aiModel").className, /warn/);
+  assert.match(off.get("aiMenu").innerHTML, /Claude Sonnet 5.5/);
+  assert.match(off.get("aiMenu").innerHTML, /class="item selected" data-id="off"/);
+  assert.match(off.get("aiMenu").innerHTML, /because the GitHub Copilot CLI was not found/);
 });
 
 test("case summary displays the detected Arc cluster ID", async () => {
