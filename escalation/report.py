@@ -8,11 +8,10 @@ from . import customer_requests, i18n, mdhtml
 from .conversation import Case, Engine
 from .extract import AKS_ID, AMW_ID, ARC_ID, DCR_ID
 from .i18n import _
-from .knowledge import known_issue, playbook, public_doc, wiki_entry
+from .knowledge import playbook
 from .reasoning import FLAG_LABELS, flag_label, rank
 
 CASES_DIR = Path(__file__).resolve().parent.parent / "cases"
-PRE_CHECK_WIKI = ("htPodStatus", "htQueryAmw")
 
 
 def _now() -> str:
@@ -44,7 +43,7 @@ def build_markdown(case: Case) -> str:
     if default_status:
         add("| " + _("Default and other metrics") + f" | {default_status} |")
     issue = DCR_ID.sub("[DCR ID]", AMW_ID.sub("[workspace ID]", ARC_ID.sub("[Arc ID]", AKS_ID.sub("[AKS ID]", " ".join(case.issue_texts)))))
-    understood = issue[:400].replace("|", "/").replace("\n", " ") or _("Not provided")
+    understood = issue[:250].replace("|", "/").replace("\n", " ") or _("Not provided")
     add("| " + _("Issue as understood") + f" | {understood} |")
     named = ", ".join(f"`{m}`" for m in case.facts["metrics"] + case.facts["jobs"])
     if named:
@@ -64,87 +63,39 @@ def build_markdown(case: Case) -> str:
             add(f"- **{label}**: `{resource_id}`" if label else f"- `{resource_id}`")
         add("")
 
-    add("## " + _("Scope"))
-    add(f"{scenario['summary']} {scenario['decision_hint']}")
-    scenario_hint = customer_requests.public_hint(scenario, "troubleshoot")
-    if scenario_hint:
-        add("")
-        add(scenario_hint)
-    add("")
-
     add("## " + _("Most likely causes"))
+    if scenario["decision_hint"]:
+        add(scenario["decision_hint"])
+        add("")
     for index, item in enumerate(top, 1):
         add(f"### {index}. {item.title}")
-        add(engine._first_sentence(item.data["why"], 220))
-        for note in dict.fromkeys(item.evidence):
+        for note in list(dict.fromkeys(item.evidence))[:2]:
             add("- **" + _("Evidence from the diagnostic report:") + f"** {note}")
-        for step in item.data.get("confirm", [])[:1]:
-            add("- " + _("Check:") + f" {step}")
-        hint = customer_requests.public_hint(item.data)
-        if hint:
-            add(f"- {hint}")
-        if item.data.get("wiki"):
-            entry = wiki_entry(item.data["wiki"][0])
-            add("- " + _("Internal wiki:") + f" [{entry['title']}]({entry['url']})")
+        lines.extend(engine.cause_lines(item))
         add("")
-    add("> " + _("Escalate with an ICM only when the wiki criteria are met, for example utilization above 100% (limits TSG) or a confirmed platform issue."))
-    add("")
 
     findings = [f for f in case.findings if f["severity"] in ("CRITICAL", "WARNING")]
     if findings:
         add("## " + _("Evidence reviewed"))
         add(_("Collection status: **{status}**. Unknown is not healthy.", status=case.report_status or _("unknown")))
-        for f in findings[:6]:
+        for f in findings[:4]:
             line = f"- **[{f['severity']}] {f['title']}**"
             if f.get("next_steps"):
-                line += f": {f['next_steps'][0]}"
+                line += f": {engine._first_sentence(f['next_steps'][0], 140)}"
             add(line)
         add("")
 
-    add("## " + _("Ask the customer"))
-    for item in engine.questions_for(case):
-        add(f"- {item['q']}")
-    add("")
-    add(customer_requests.render(case))
-    add("")
-
-    ids: list[str] = []
-    for item in ranking[:4]:
-        ids.extend(item.data.get("known_issues", []))
-    if ids:
+    known_issues = engine._known_issues(case, ranking)[:2]
+    if known_issues:
         add("## " + _("Known issues to rule out"))
-        for issue_id in list(dict.fromkeys(ids))[:3]:
-            known = known_issue(issue_id)
+        for known in known_issues:
             add(f"- [{known['title']}]({known['url']})")
         add("")
 
-    add("## " + _("References"))
-    wiki_keys: list[str] = list(PRE_CHECK_WIKI)
-    doc_keys: list[str] = ["troubleshoot", "enableArc" if case.facts.get("platform") == "arc" else "enable"]
-    if case.facts.get("platform") != "arc":
-        doc_keys.insert(1, "troubleshootScript")
-    for item in top:
-        wiki_keys.extend(item.data.get("wiki", [])[:1])
-        doc_keys.extend(item.data.get("docs", [])[:1])
-    add("**" + _("Internal wiki:") + "** " + "; ".join(f"[{wiki_entry(k)['title']}]({wiki_entry(k)['url']})" for k in list(dict.fromkeys(wiki_keys))[:4]))
-    add("")
-    add("**" + _("Public docs:") + "** " + "; ".join(f"[{public_doc(k)['title']}]({public_doc(k)['url']})" for k in list(dict.fromkeys(doc_keys))[:4]))
-    add("")
-
     add("## " + _("Draft message to the customer"))
-    message = _("Hello, thank you for the details. To find why the Prometheus metrics are missing, we are checking the collection pipeline from the cluster to the Azure Monitor workspace. "
-                "Could you confirm the exact metric or job names that are missing, when it started and what changed before it")
-    if case.scenario == "custom":
-        message += _(", and whether the default metrics (for example `up`, `node_*`, `kube_*`) from this cluster are being collected")
-    message += _(", and whether the cluster uses a private network, firewall, proxy or Private Link? "
-                 "Please also send the cluster and Azure Monitor workspace resource IDs, the DCR and DCE configuration, screenshots of the missing metric and of the workspace utilization metrics, "
-                 "the ama-metrics pod status and logs, the ama-metrics ConfigMaps")
-    if customer_requests._wants_custom(case):
-        message += _(", and the custom scrape configuration (ConfigMap, PodMonitor or ServiceMonitor) with the target's `/metrics` output")
-    if case.facts.get("platform") != "arc":
-        message += _(". If possible, please run the public troubleshooting script and send `TroubleshootDump.txt` and `debugLogs.zip`")
-    message += _(". Please review the files for sensitive names or credentials before sending them.")
-    add("> " + message)
+    add("```text")
+    add(customer_requests.first_message(case))
+    add("```")
     return "\n".join(lines)
 
 

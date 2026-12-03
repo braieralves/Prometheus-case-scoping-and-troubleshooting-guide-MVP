@@ -54,6 +54,28 @@ def first_sentence(text: str, limit: int = 220) -> str:
     return sentence[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "..."
 
 
+def first_message(case) -> str:
+    """The first message for the customer: a few essential questions and the evidence to send, taken from the playbook."""
+    book = playbook()
+    platform = case.facts.get("platform")
+    questions = {q["id"]: q["q"] for q in book["customer_questions"]}
+    lines = [questions["which_metrics"], questions["onset"]]
+    if case.scenario != "custom" and not ({"private_network", "ampls", "firewall_proxy"} & case.flags):
+        lines.append(questions["network"])
+    for group in book["customer_requests"]:
+        if group.get("scope") == "custom" and not _wants_custom(case):
+            continue
+        for item in group["items"]:
+            text = item.get("msg")
+            platforms = item.get("msg_platforms") or item.get("platforms")
+            if not text or (item.get("scope") == "custom" and not _wants_custom(case)) or (platforms and platform and platform not in platforms):
+                continue
+            lines.append(text)
+    numbered = "\n".join(f"{number}. {line}" for number, line in enumerate(lines, 1))
+    return "\n\n".join([_("Hello, thank you for the details. To start investigating why the Prometheus metrics are missing, could you please answer and send us:"),
+                        numbered, _("Please review the files for sensitive names or credentials before sending them. Thank you!")])
+
+
 def render(case) -> str:
     """Short checklist of what to request from the customer: one line per item, grouped."""
     out: list[str] = []

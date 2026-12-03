@@ -54,37 +54,49 @@ class BrainCase(unittest.TestCase):
 
 class ConversationTests(BrainCase):
     def test_free_text_is_understood_and_answered_like_a_colleague(self):
-        engine = self.engine(answer(suggestions=["Default metrics are fine", "Nothing arrives at all", "I don't know yet"], signals=["custom_cfg", "not_a_signal"]))
+        engine = self.engine(answer(signals=["custom_cfg", "not_a_signal"]))
         out = engine.reply(self.case, REDIS)
         self.assertEqual(len(out), 1)
         self.assertTrue(out[0]["ai"])
         self.assertIn("custom-metrics territory", out[0]["text"])
         self.assertNotIn("Case summary so far", out[0]["text"])
-        self.assertEqual([q["value"] for q in out[0]["quickReplies"]], ["say:Default metrics are fine", "say:Nothing arrives at all", "say:I don't know yet"])
-        self.assertEqual((self.case.scenario, self.case.facts["platform"], self.case.stage), ("custom", "aks", "facts"))
+        self.assertEqual((self.case.scenario, self.case.facts["platform"], self.case.stage), ("custom", "aks", "understanding"))
         self.assertIn("custom_cfg", self.case.flags)
         self.assertNotIn("not_a_signal", self.case.flags)
         self.assertIn("ASC", self.model.prompts[0])
         self.assertIn("Query Prometheus Endpoint", self.model.prompts[0])
+        self.assertIn("Do not ask questions", self.model.prompts[0])
 
-    def test_a_detailed_answer_moves_on_to_the_plan_and_the_model_only_writes_the_lead_in(self):
-        engine = self.engine(answer(), answer("Default metrics are fine, so the pipeline works. Here is how I would approach it.", "show_plan",
-                                              default_metrics="ok", missing_metrics=["redis_up"], signals=["podmonitor"]), answer("It means the target is never discovered."))
-        engine.reply(self.case, REDIS)
-        out = engine.reply(self.case, "I checked in ASC, the default ones are fine. They use a PodMonitor and redis_up is missing")
+    def test_one_clarifying_question_can_carry_suggestions(self):
+        engine = self.engine(answer("Is this about the default metrics or only your own?", suggestions=["Only our own", "Everything is missing", "I don't know yet"], scenario=None, confidence="low"))
+        out = engine.reply(self.case, "metrics are missing")
+        self.assertEqual([q["value"] for q in out[0]["quickReplies"]], ["say:Only our own", "say:Everything is missing", "say:I don't know yet"])
+
+    def test_the_first_message_goes_straight_to_the_plan_and_the_model_only_writes_the_lead_in(self):
+        engine = self.engine(answer("Redis on AKS, so I'm treating this as custom metrics. Below: the likely causes and a first message for the customer.", "show_plan",
+                                    missing_metrics=["redis_up"], signals=["podmonitor"]), answer("It means the target is never discovered."))
+        out = engine.reply(self.case, REDIS)
         text = "\n".join(m["text"] for m in out)
         self.assertTrue(out[0]["ai"])
-        self.assertIn("**Scope: Custom metrics", text)
-        self.assertIn("Request from the customer", text)
+        self.assertIn("Scenario: **Custom metrics missing**", text)
+        self.assertIn("Most likely causes", text)
+        self.assertIn("Draft message to the customer", text)
+        self.assertIn("The custom scrape configuration", text)
+        self.assertIn("A general collection problem can't be ruled out yet", text)
         self.assertEqual(self.case.stage, "analysis")
-        self.assertEqual(self.case.facts["default_status"], "ok")
-        self.assertIn("default_ok", self.case.flags)
         self.assertEqual(self.case.facts["metrics"], ["redis_up"])
-        self.assertIn('"plan_already_shown": false', self.model.prompts[1])
+        self.assertIn('"plan_already_shown": false', self.model.prompts[0])
         out = engine.reply(self.case, "what does that mean?")
         self.assertEqual([m["text"] for m in out], ["It means the target is never discovered."])
-        self.assertIn('"plan_already_shown": true', self.model.prompts[2])
-        self.assertIn("likely_causes_in_order", self.model.prompts[2])
+        self.assertIn('"plan_already_shown": true', self.model.prompts[1])
+        self.assertIn("likely_causes_in_order", self.model.prompts[1])
+
+    def test_working_default_metrics_change_the_ranking_and_the_scope_text(self):
+        engine = self.engine(answer("Defaults are fine.", "show_plan", default_metrics="ok"))
+        text = "\n".join(m["text"] for m in engine.reply(self.case, REDIS + ", default metrics are fine"))
+        self.assertIn("default_ok", self.case.flags)
+        self.assertIn("Default metrics are flowing", text)
+        self.assertNotIn("can't be ruled out", text)
 
     def test_nothing_collected_at_all_reclassifies_as_complete_default_metrics_missing(self):
         engine = self.engine(answer(default_metrics="none"))
@@ -130,7 +142,7 @@ class ConversationTests(BrainCase):
         engine.start(self.case)
         out = engine.reply(self.case, REDIS)
         self.assertIn("I couldn't reach the AI assistant", out[0]["text"])
-        self.assertIn("Case summary so far", "\n".join(m["text"] for m in out))
+        self.assertIn("Draft message to the customer", "\n".join(m["text"] for m in out))
         out = engine.reply(self.case, "an extra detail")
         self.assertNotIn("I couldn't reach", "\n".join(m["text"] for m in out))
 

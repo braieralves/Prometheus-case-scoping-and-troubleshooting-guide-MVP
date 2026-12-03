@@ -120,7 +120,7 @@ def playbook_template(book: dict) -> dict:
     template["scenarios"] = {key: pick(value, ("label", "summary", "decision_hint", "public")) for key, value in book["scenarios"].items()}
     template["hypotheses"] = [pick(h, ("title", "why", "confirm", "public")) for h in book["hypotheses"]]
     template["customer_questions"] = [pick(q, ("q",)) for q in book["customer_questions"]]
-    template["customer_requests"] = [{**pick(g, ("title",)), "items": [pick(i, ("what", "how")) for i in g["items"]]} for g in book["customer_requests"]]
+    template["customer_requests"] = [{**pick(g, ("title",)), "items": [pick(i, ("what", "how", "msg")) for i in g["items"]]} for g in book["customer_requests"]]
     template["default_metrics_check"] = dict(book["default_metrics_check"])
     template["facts"] = [pick(f, ("label", "ask", "how_to_get")) for f in book["facts"]]
     template["analysis_map"] = [pick(r, ("meaning", "next")) for r in book["analysis_map"]]

@@ -173,8 +173,6 @@ class ConversationTests(unittest.TestCase):
 
     def test_upload_gives_findings_fixes_wiki_and_public_docs(self):
         self.engine.reply(self.case, "No prometheus data at all on the AKS cluster")
-        self.engine.reply(self.case, action="confirm:all_default")
-        self.engine.reply(self.case, action="done_facts")
         out = self.engine.analyze_archive(self.case, "debugLogs.zip", build_zip(FILES))
         text = "\n".join(m["text"] for m in out)
         self.assertIn("Evidence analyzed: debugLogs.zip", text)
