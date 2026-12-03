@@ -64,12 +64,6 @@ def make_handler(state: AppState):
             self.end_headers()
             self.wfile.write(data)
 
-        def _ai_status(self) -> dict:
-            """The AI status; the conversation layer follows it (the Copilot CLI may have been installed or the model switched since the start)."""
-            if llm.enabled() != (state.engine.brain is not None):
-                state.engine.brain = brain.default()
-            return {**llm.status(), "enabled": state.engine.brain is not None}
-
         def do_GET(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)
             query = parse_qs(parsed.query)
@@ -83,7 +77,7 @@ def make_handler(state: AppState):
             if parsed.path == "/api/wiki/status":
                 return self._json(HTTPStatus.OK, wiki.cache_status())
             if parsed.path == "/api/ai/status":
-                return self._json(HTTPStatus.OK, self._ai_status())
+                return self._json(HTTPStatus.OK, {**llm.status(), "enabled": state.engine.brain is not None})
             if parsed.path == "/api/report":
                 case_id = (query.get("case") or [""])[0]
                 fmt = (query.get("format") or ["html"])[0]
@@ -162,10 +156,6 @@ def make_handler(state: AppState):
                         messages = state.engine.reply(case, str(payload.get("message", "")), str(payload.get("action", "")))
                     state.save(case)
                 return self._json(HTTPStatus.OK, {"caseId": case.id, "stage": case.stage, "messages": messages, "summary": state.engine.summary(case), "research": case.research_pending})
-            if parsed.path == "/api/ai/model":
-                if not llm.select(str(payload.get("model", ""))):
-                    return self._json(HTTPStatus.BAD_REQUEST, {"error": "That model is not available."})
-                return self._json(HTTPStatus.OK, self._ai_status())
             if parsed.path == "/api/wiki/sync":
                 try:
                     return self._json(HTTPStatus.OK, wiki.sync(log=lambda *_: None))

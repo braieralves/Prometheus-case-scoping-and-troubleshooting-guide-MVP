@@ -224,77 +224,15 @@ inputEl.addEventListener("paste", (e) => {
 });
 $("newBtn").addEventListener("click", startNewCase);
 
-async function aiStatus(restore = true) {
+async function aiStatus() {
   try {
     const s = await (await fetch("/api/ai/status")).json();
-    renderAi(s);
-    const saved = restore && localStorage.getItem("aiModel");
-    const wanted = saved && s.available && saved !== (s.off ? "off" : s.model) && (saved === "off" || s.models.some((m) => m.id === saved));
-    if (wanted) await chooseModel(saved);
-  } catch (e) { $("aiStatus").hidden = false; $("aiPicker").hidden = true; $("aiStatus").textContent = "AI: unavailable"; }
+    const el = $("aiStatus");
+    el.textContent = s.enabled ? "AI: " + s.model : "AI: off (built-in guide)";
+    el.className = "badge " + (s.enabled && !s.lastError ? "ok" : "warn");
+    el.title = s.enabled ? (s.lastError || "Conversation by " + s.model + " through the GitHub Copilot CLI") : "The built-in rule-based conversation is used (the GitHub Copilot CLI was not found or AI is switched off)";
+  } catch (e) { $("aiStatus").textContent = "AI: unavailable"; }
 }
-function renderAi(s) {
-  const badge = $("aiStatus"), button = $("aiModel"), menu = $("aiMenu");
-  const working = s.enabled && !s.lastError;
-  const off = s.off || !s.available;
-  badge.hidden = true;
-  $("aiPicker").hidden = false;
-  const current = s.models.find((m) => m.id === s.model);
-  button.textContent = off ? "AI: off (built-in guide)" : "AI: " + (current ? current.label : s.model);
-  button.className = "picker-btn " + (working ? "ok" : s.available && s.off ? "ok" : "warn");
-  button.title = !s.available ? "The built-in rule-based conversation is used: " + s.reason
-    : s.off ? "The built-in rule-based conversation is used" : (s.lastError || "Conversation by " + s.model + " through the GitHub Copilot CLI. Choose another model.");
-  const families = new Map();
-  for (const m of s.models) {
-    const family = aiFamily(m.id);
-    if (!families.has(family)) families.set(family, []);
-    families.get(family).push(m);
-  }
-  let html = "";
-  for (const [family, models] of families) {
-    html += '<div class="group">' + esc(family) + "</div>" + models.map((m) => aiItem(m.id, m.label, !off && m.id === s.model)).join("");
-  }
-  html += '<div class="sep"></div>' + aiItem("off", "Off (built-in guide)", off);
-  if (!s.available) html += '<div class="note">' + esc("The built-in guide is used because " + s.reason + ". " + (s.reason.includes("Copilot CLI") ? "Install the GitHub Copilot CLI and run copilot login, then reload this page and choose a model." : "Restart the guide without --no-ai (and without PROMETHEUS_GUIDE_AI=off) to use a model.")) + "</div>";
-  else if (s.lastError) html += '<div class="note">' + esc(s.lastError) + "</div>";
-  menu.innerHTML = html;
-}
-function aiFamily(id) { return id.startsWith("claude") ? "Anthropic" : id.startsWith("gpt") ? "OpenAI" : id.startsWith("gemini") ? "Google" : "Other"; }
-function aiItem(id, label, selected) {
-  return '<button type="button" role="option" class="item' + (selected ? " selected" : "") + '" data-id="' + esc(id) + '" aria-selected="' + selected + '"><span class="check">' + (selected ? "\u2713" : "") + "</span>" + esc(label) + "</button>";
-}
-function closeAiMenu() {
-  $("aiMenu").hidden = true;
-  $("aiModel").setAttribute("aria-expanded", "false");
-}
-function toggleAiMenu() {
-  const opening = $("aiMenu").hidden;
-  $("aiMenu").hidden = !opening;
-  $("aiModel").setAttribute("aria-expanded", String(opening));
-  if (opening) { const first = $("aiMenu").querySelector(".item.selected") || $("aiMenu").querySelector(".item"); if (first) first.focus(); }
-}
-async function chooseModel(id) {
-  try {
-    const response = await fetch("/api/ai/model", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: id }) });
-    if (response.ok) { localStorage.setItem("aiModel", id); renderAi(await response.json()); } else { await aiStatus(false); }
-  } catch (e) { await aiStatus(false); }
-}
-$("aiModel").addEventListener("click", toggleAiMenu);
-$("aiMenu").addEventListener("click", (e) => {
-  const item = e.target.closest("[data-id]");
-  if (item) { closeAiMenu(); $("aiModel").focus(); chooseModel(item.dataset.id); }
-});
-$("aiPicker").addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { closeAiMenu(); $("aiModel").focus(); return; }
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-  e.preventDefault();
-  if ($("aiMenu").hidden) { toggleAiMenu(); return; }
-  const items = Array.from($("aiMenu").querySelectorAll(".item"));
-  const at = items.indexOf(document.activeElement);
-  const next = items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
-  if (next) next.focus();
-});
-document.addEventListener("click", (e) => { if (!$("aiPicker").contains(e.target)) closeAiMenu(); });
 async function wikiStatus() {
   try {
     const s = await (await fetch("/api/wiki/status")).json();

@@ -12,9 +12,6 @@ async function setup(options = {}) {
       hidden: true, disabled: false, textContent: "", innerHTML: "", children: [], events: {},
       addEventListener(name, handler) { this.events[name] = handler; },
       querySelectorAll() { return []; },
-      querySelector() { return null; },
-      setAttribute() {},
-      contains() { return true; },
       appendChild(child) { this.children.push(child); },
       remove() { this.removed = true; },
       focus() {},
@@ -28,11 +25,10 @@ async function setup(options = {}) {
   const pending = new Promise((resolve, reject) => { resolveSync = resolve; rejectSync = reject; });
   const calls = [];
   const holder = { chat: null, research: null };
-  const models = [{ id: "claude-sonnet-5.5", label: "Claude Sonnet 5.5" }, { id: "gpt-5.6-sol", label: "GPT-5.6 Sol" }];
-  const ai = options.ai || { enabled: true, available: true, reason: "", off: false, model: "claude-sonnet-5.5", models, lastError: "" };
+  const ai = options.ai || { enabled: true, model: "claude-sonnet-5.5", lastError: "" };
   const context = vm.createContext({
     document: {
-      getElementById: get, documentElement: {}, addEventListener() {}, activeElement: null,
+      getElementById: get, documentElement: {},
       querySelectorAll: () => [], createElement: element,
     },
     localStorage: { getItem: () => "existing-case", setItem() {}, removeItem() {} },
@@ -43,7 +39,6 @@ async function setup(options = {}) {
       if (url === "/api/research") return holder.research;
       if (url.startsWith("/api/upload")) return { ok: true, json: async () => ({ summary: { progress: 0 }, messages: [] }) };
       if (url === "/api/ai/status") return { ok: true, json: async () => ai };
-      if (url === "/api/ai/model") return { ok: true, json: async () => ({ ...ai, model: JSON.parse(request.body).model }) };
       return { ok: true, json: async () => ({ transcript: [], pages: 2, knownIssues: 1 }) };
     },
   });
@@ -118,36 +113,13 @@ test("screenshots from the file picker and the clipboard are sent to the evidenc
   assert.equal(uploads().length, 2);
 });
 
-test("the AI menu lists the models by provider, marks the one in use and switches it", async () => {
+test("the AI badge shows which assistant answers", async () => {
   const on = await setup();
-  const button = on.get("aiModel"), menu = on.get("aiMenu");
-  assert.equal(on.get("aiPicker").hidden, false);
-  assert.equal(on.get("aiStatus").hidden, true);
-  assert.equal(button.textContent, "AI: Claude Sonnet 5.5");
-  assert.match(button.className, /ok/);
-  assert.equal(menu.hidden, true);
-  button.events.click();
-  assert.equal(menu.hidden, false);
-  assert.match(menu.innerHTML, /Anthropic/);
-  assert.match(menu.innerHTML, /OpenAI/);
-  assert.match(menu.innerHTML, /class="item selected" data-id="claude-sonnet-5.5"[^>]*><span class="check">\u2713<\/span>Claude Sonnet 5.5/);
-  assert.match(menu.innerHTML, /data-id="off"/);
-  menu.events.click({ target: { closest: () => ({ dataset: { id: "gpt-5.6-sol" } }) } });
-  await new Promise(setImmediate);
-  assert.equal(menu.hidden, true);
-  const post = on.calls.find((call) => call.url === "/api/ai/model");
-  assert.equal(JSON.parse(post.request.body).model, "gpt-5.6-sol");
-  assert.equal(button.textContent, "AI: GPT-5.6 Sol");
-  assert.match(menu.innerHTML, /class="item selected" data-id="gpt-5.6-sol"/);
-  const models = [{ id: "claude-sonnet-5.5", label: "Claude Sonnet 5.5" }, { id: "gpt-5.6-sol", label: "GPT-5.6 Sol" }];
-  const off = await setup({ ai: { enabled: false, available: false, reason: "the GitHub Copilot CLI was not found", off: false, model: "claude-sonnet-5.5", models, lastError: "" } });
-  assert.equal(off.get("aiPicker").hidden, false);
-  assert.equal(off.get("aiStatus").hidden, true);
-  assert.equal(off.get("aiModel").textContent, "AI: off (built-in guide)");
-  assert.match(off.get("aiModel").className, /warn/);
-  assert.match(off.get("aiMenu").innerHTML, /Claude Sonnet 5.5/);
-  assert.match(off.get("aiMenu").innerHTML, /class="item selected" data-id="off"/);
-  assert.match(off.get("aiMenu").innerHTML, /because the GitHub Copilot CLI was not found/);
+  assert.equal(on.get("aiStatus").textContent, "AI: claude-sonnet-5.5");
+  assert.match(on.get("aiStatus").className, /ok/);
+  const off = await setup({ ai: { enabled: false, model: "claude-sonnet-5.5", lastError: "" } });
+  assert.match(off.get("aiStatus").textContent, /off/);
+  assert.match(off.get("aiStatus").className, /warn/);
 });
 
 test("case summary displays the detected Arc cluster ID", async () => {
