@@ -60,6 +60,7 @@ class Case:
     pending_language: dict | None = None
     ai_notice: bool = False
     guessed: bool = False
+    images: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         data = dict(self.__dict__)
@@ -491,6 +492,9 @@ class Engine:
         except evidence.EvidenceError as error:
             return self._record(case, [msg(_("The archive could not be analyzed: {reason}", reason=str(error)))])
         self._merge_resource_ids(case, result.resource_ids)
+        analyzed = [image for image in result.images if image.status == "analyzed"]
+        known = {(image["path"], image["summary"]) for image in case.images}
+        case.images += [dict(image.__dict__) for image in result.images if (image.path, image.summary) not in known]
         header = _("**Evidence analyzed: {name}.** {files} files in {folders} folders.", name=name, files=result.files, folders=result.folders)
         if result.resource_ids:
             header += "\n" + _("Resource IDs") + f": {len(result.resource_ids)}."
@@ -501,21 +505,60 @@ class Engine:
             header += " " + _("{count} files could not be read (binary or too large).", count=result.unreadable)
         if result.key_files:
             header += "\n" + _("Key files found: {items}.", items=", ".join(f"`{f}`" for f in result.key_files))
+        header += self._image_notes(result.images)
         problems = [f for f in result.findings if f.severity in ("CRITICAL", "WARNING")] or result.findings
         seen: set[str] = set()
         lines = [self._finding_block(f, seen) for f in problems[:6]]
         if len(problems) > 6:
             lines.append(_("{count} more findings are in the technical report.", count=len(problems) - 6))
-        out = [msg(header + ("\n\n" + "\n\n".join(lines) if lines else "\n" + _("No known problem pattern was found in the files. Check the logs manually (`mdsd.err`, the `prometheus-collector` log) and ask the customer for what is missing from the request list.")))]
+        if lines:
+            body = "\n\n" + "\n\n".join(lines)
+        elif analyzed:
+            body = ""
+        else:
+            body = "\n" + _("No known problem pattern was found in the files. Check the logs manually (`mdsd.err`, the `prometheus-collector` log) and ask the customer for what is missing from the request list.")
+        out = [msg(header + body)]
+        plan_follows = bool(analyzed) and case.stage != "analysis" and not case.reported
         if result.findings:
             case.findings = [f.__dict__ for f in result.findings]
             case.evidence = analyzer.evidence_by_hypothesis(analyzer.ParsedReport(result.findings, None, None, None, True))
             ranking = self._ranking(case)
-            out.append(msg(_("With that evidence, the updated order of causes:") + "\n" + self._ranking_lines(ranking[:3])
-                           + "\n\n" + _("Start with: **{cause}**.", cause=ranking[0].title), [(_("Generate the technical report"), "report")]))
-        elif result.resource_ids:
+            if not plan_follows:
+                out.append(msg(_("With that evidence, the updated order of causes:") + "\n" + self._ranking_lines(ranking[:3])
+                               + "\n\n" + _("Start with: **{cause}**.", cause=ranking[0].title), [(_("Generate the technical report"), "report")]))
+        elif result.resource_ids or analyzed:
             out[-1]["quickReplies"] = [{"label": _("Generate the technical report"), "value": "report"}]
+        if analyzed:
+            out += self._after_screenshots(case, analyzed)
         return self._record(case, out)
+
+    def _after_screenshots(self, case: Case, analyzed: list) -> list[dict]:
+        """What the screenshots show becomes part of the case; when no plan was given yet, it also starts the analysis."""
+        description = "\n".join(f"{image.summary}\n{image.text}".strip() for image in analyzed)
+        if case.stage == "analysis" or case.reported:
+            self._merge(case, description)
+            return []
+        if self.brain:
+            follow = self.brain.turn(self, case, "(Screenshot from the customer) " + description)
+            i18n.set_language(case.language)
+            if follow is not None:
+                return follow
+        return self._understanding(case, description, "")
+
+    @staticmethod
+    def _image_notes(images: list) -> str:
+        """What the screenshots show, and why any of them were not analyzed."""
+        notes = ""
+        analyzed = [image for image in images if image.status == "analyzed"]
+        if analyzed:
+            notes += "\n\n**" + _("Screenshots reviewed") + "**\n" + "\n".join(f"- `{image.path}`: {image.summary}" for image in analyzed)
+        ai_off = [image for image in images if image.status == "skipped" and image.reason == "ai off"]
+        other = [image for image in images if image.status != "analyzed" and image.reason != "ai off"]
+        if ai_off:
+            notes += "\n\n" + _("{count} screenshot(s) were not analyzed because the AI assistant is off. Turn it on (the GitHub Copilot CLI signed in, see the README, section Screenshots) to read screenshots.", count=len(ai_off))
+        if other:
+            notes += "\n\n" + _("{count} screenshot(s) could not be analyzed: {reason}", count=len(other), reason=other[0].reason)
+        return notes
 
     def _finding_block(self, finding, seen: set[str]) -> str:
         lines = [f"**[{finding.severity}] {finding.title}**"]

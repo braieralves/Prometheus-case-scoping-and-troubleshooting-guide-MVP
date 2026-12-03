@@ -46,19 +46,27 @@ def _environment(home: Path) -> dict:
     return env
 
 
-def complete(prompt: str) -> str | None:
-    """The model's answer to the prompt, or None when the model cannot be reached (the caller then falls back to the built-in guide)."""
+def work_dir() -> Path:
+    path = _WORK / "work"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def complete(prompt: str, attachments: tuple | list = ()) -> str | None:
+    """The model's answer to the prompt (with optional image files attached), or None when the model cannot be reached
+    (the caller then falls back to the built-in guide)."""
     global _last_error
     executable = _executable()
     if executable is None or len(prompt) > MAX_PROMPT:
         _last_error = "the Copilot CLI was not found" if executable is None else "the prompt is too long"
         return None
-    home, work = _WORK / "home", _WORK / "work"
+    home, work = _WORK / "home", work_dir()
     home.mkdir(parents=True, exist_ok=True)
-    work.mkdir(parents=True, exist_ok=True)
     command = [executable, "-p", prompt, "--model", model(), "-s", "--no-custom-instructions", "--disable-builtin-mcps", "--no-ask-user",
                "--no-auto-update", "--no-color", "--disable-client-telemetry", "--available-tools",
                "--reasoning-effort", os.environ.get("PROMETHEUS_GUIDE_EFFORT", "").strip() or DEFAULT_EFFORT, "-C", str(work)]
+    for attachment in attachments:
+        command += ["--attachment", str(attachment)]
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         with _lock:

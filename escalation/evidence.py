@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import PurePosixPath
 
-from . import analyzer
+from . import analyzer, vision
 from .analyzer import Finding
 from .extract import find_resource_ids
 from .knowledge import playbook
@@ -55,6 +55,7 @@ class Result:
     key_files: list[str] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
     resource_ids: list[str] = field(default_factory=list)
+    images: list[vision.ImageResult] = field(default_factory=list)
 
 
 def _clean_path(path: str) -> str:
@@ -64,6 +65,8 @@ def _clean_path(path: str) -> str:
 def _entries(name: str, data: bytes) -> list[Entry]:
     if len(data) > MAX_ARCHIVE:
         raise EvidenceError("The archive is larger than 100 MB. Send only the logs and configuration files.")
+    if vision.image_mime(data):
+        return [Entry(_clean_path(name) or "image", len(data), lambda: data)]
     buffer = io.BytesIO(data)
     if zipfile.is_zipfile(buffer):
         archive = zipfile.ZipFile(buffer)
@@ -133,6 +136,7 @@ def analyze(name: str, data: bytes) -> Result:
     hits: dict[int, dict] = {}
     dump_findings: dict[str, Finding] = {}
     resource_ids: dict[str, str] = {}
+    images: list[tuple[str, bytes, str]] = []
     budget = MAX_TOTAL_READ
     for entry in sorted(entries, key=lambda e: (not KEY_FILES.search(e.path), e.path)):
         if budget <= 0:
@@ -144,6 +148,13 @@ def analyze(name: str, data: bytes) -> Result:
             result.unreadable += 1
             continue
         budget -= len(raw)
+        mime = vision.image_mime(raw)
+        if mime:
+            if entry.size > vision.MAX_IMAGE_BYTES:
+                result.images.append(vision.ImageResult(entry.path, "skipped", reason="the image is larger than 5 MB"))
+            else:
+                images.append((entry.path, raw, mime))
+            continue
         resource_text = _decode(raw)
         if resource_text is None:
             result.unreadable += 1
@@ -167,18 +178,15 @@ def analyze(name: str, data: bytes) -> Result:
             for finding in analyzer.parse_troubleshoot(text).findings:
                 finding.evidence = [f"{entry.path}: {finding.evidence[0]}" if finding.evidence else entry.path]
                 dump_findings.setdefault(finding.title, finding)
-        for index, rule in enumerate(rules):
-            if not re.search(rule.get("file") or ".", lowered):
-                continue
-            pattern = _compile(rule["match"])
-            if rule.get("whole"):
-                found = pattern.search(text)
-                if found and not (rule.get("unless") and _compile(rule["unless"]).search(text)):
-                    _record(hits, index, entry.path, text[max(0, found.start() - 20):found.end() + 60].replace("\n", " "))
-                continue
-            for line in text.splitlines():
-                if pattern.search(line):
-                    _record(hits, index, entry.path, line)
+        _scan_rules(rules, hits, entry.path, text)
+    for image in vision.analyze_images(images):
+        result.images.append(image)
+        if image.status != "analyzed":
+            continue
+        image.summary, image.text = _redact(image.summary), _redact(image.text)
+        for resource_id in find_resource_ids(image.summary + "\n" + image.text):
+            resource_ids.setdefault(resource_id.casefold(), resource_id)
+        _scan_rules(rules, hits, f"{image.path} (screenshot)", image.text)
     findings = list(dump_findings.values())
     for index, hit in hits.items():
         rule = rules[index]
@@ -192,6 +200,22 @@ def analyze(name: str, data: bytes) -> Result:
     result.key_files = sorted(set(result.key_files))
     result.resource_ids = list(resource_ids.values())
     return result
+
+
+def _scan_rules(rules: list, hits: dict, path: str, text: str) -> None:
+    lowered = path.lower()
+    for index, rule in enumerate(rules):
+        if not re.search(rule.get("file") or ".", lowered):
+            continue
+        pattern = _compile(rule["match"])
+        if rule.get("whole"):
+            found = pattern.search(text)
+            if found and not (rule.get("unless") and _compile(rule["unless"]).search(text)):
+                _record(hits, index, path, text[max(0, found.start() - 20):found.end() + 60].replace("\n", " "))
+            continue
+        for line in text.splitlines():
+            if pattern.search(line):
+                _record(hits, index, path, line)
 
 
 def _record(hits: dict, index: int, path: str, line: str) -> None:

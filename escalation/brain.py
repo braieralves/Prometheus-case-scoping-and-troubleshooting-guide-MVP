@@ -101,6 +101,7 @@ class Brain:
             "missing_metrics": facts["metrics"], "working_metrics": facts.get("healthy_metrics", []), "jobs": facts["jobs"],
             "signals": sorted(case.flags), "cluster_id_known": bool(facts.get("aks_id") or facts.get("arc_id")),
             "workspace_id_known": bool(facts.get("amw_id")), "evidence_findings": [f["title"] for f in case.findings[:8]],
+            "customer_screenshots": [_short(image["summary"], 300) for image in case.images if image.get("status") == "analyzed"][:5],
         }
         scenario = case.scenario or case.suggested
         if scenario:

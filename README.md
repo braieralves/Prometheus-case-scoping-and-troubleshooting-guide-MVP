@@ -75,11 +75,19 @@ The pages are cached under `knowledge/wiki_cache/`, which is **git-ignored** bec
 
 ## Uploading evidence (zip and folders)
 
-**Upload evidence** accepts text files and archives (`.zip`, `.tar`, `.tar.gz`/`.tgz`, `.gz`, up to 100 MB). The archive is read **in memory** (nothing is extracted to disk): every folder, subfolder and file is scanned for known problem patterns, binary files are skipped, big logs are read from their end (the recent part), and limits protect against huge or malicious archives. Secrets in the matching lines (tokens, passwords, keys, JWTs) are redacted in the excerpts.
+**Upload evidence** accepts text files, screenshots (see below) and archives (`.zip`, `.tar`, `.tar.gz`/`.tgz`, `.gz`, up to 100 MB). The archive is read **in memory** (nothing is extracted to disk): every folder, subfolder and file is scanned for known problem patterns, binary files are skipped, big logs are read from their end (the recent part), and limits protect against huge or malicious archives. Secrets in the matching lines (tokens, passwords, keys, JWTs) are redacted in the excerpts.
 
 The guide lists what it found (files, folders, key files such as `mdsd.err`, `MetricsExtensionConsoleDebugLog.log`, the collector and `addon-token-adapter` logs, `TroubleshootDump.txt`, pod/describe output, ConfigMaps, DCR and AKS JSON) and, for each problem, the file and the matching line, the **fix** to try, the guidance from the **public documentation** and the **internal wiki** article. The findings re-rank the probable causes and go into the technical report. The patterns are the `log_rules` of `knowledge/playbook.json` (403 InvalidAccess, no configuration present, connection errors, certificate errors, failing scrape targets, authentication errors, throttling, OOMKilled, CrashLoopBackOff, scheduling and image pull errors, pods not Ready or restarting, custom config errors, label limits, default targets turned off, minimal ingestion, Managed Prometheus disabled, DCR without the Prometheus stream); add or adjust rules there.
 
 Resource IDs are also collected from every readable file, within the existing archive/read limits, before logs are trimmed for finding analysis. A cluster ID containing `/providers/Microsoft.ContainerService/managedClusters/` identifies **AKS**; `/providers/Microsoft.Kubernetes/connectedClusters/` identifies **Arc-enabled Kubernetes** (case-insensitive). The detected platform and cluster ID appear in the sidebar. If both types are present, the existing platform is kept rather than guessing. All discovered resource IDs, including workspace, DCR, DCE and other Azure resources, are deduplicated across uploads and included in a **Resource IDs** section in both the Markdown and HTML technical reports, even when no problem patterns are found. Text uploads and pasted diagnostic reports use the same resource-ID detection.
+
+## Screenshots
+
+Customers often explain the problem with screenshots (a Grafana panel with no data, an error in the portal, a terminal). **Upload evidence** accepts images (`.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`, `.webp`), you can **paste an image** from the clipboard into the message box, and images inside a `.zip` / `.tar.gz` are picked up too (up to 5 images of 5 MB per upload).
+
+Claude Sonnet 5.5 reads each screenshot through the same GitHub Copilot CLI route as the conversation (the image is attached to one call, then deleted): it describes what the customer is trying to show and transcribes the visible text (errors, queries, metric names, resource IDs). The description appears in the conversation and in a **Screenshots reviewed** section of the technical report. The transcribed text goes through the same checks as the log files (known problem patterns, resource IDs, AKS/Arc detection) and the signals it contains re-rank the causes. When no description of the case was given yet, **the screenshot starts the analysis**: you get the plan and the customer message from the screenshot alone. The descriptions are AI generated: confirm them against the original image.
+
+Screenshots need the AI to be on (the Copilot CLI signed in, see Conversation (AI)); otherwise they are listed as "not analyzed" and everything else works. Unlike chat messages, **images cannot be masked** before they are sent, so check them for customer data first, and use this only for cases where sending the customer's screenshot to Copilot is allowed. The transcription is redacted for secrets (tokens, passwords, keys, JWTs) and saved with the case in `cases/` (git-ignored).
 
 ## Collecting the evidence
 
@@ -113,6 +121,7 @@ app.py                        entry point (python app.py)
 escalation/
   conversation.py             staged flow (scope, customer requests, troubleshooting steps)
   brain.py, llm.py            AI conversation: prompt, validation of what the model understood; Copilot CLI runner (Claude Sonnet 5.5)
+  vision.py                   reads screenshots with the same model (image attached to a Copilot CLI call)
   extract.py, reasoning.py    understanding the engineer's text; ranking causes
   customer_requests.py        what to request from the customer (IDs, screenshots, configuration)
   i18n.py                     language detection, translations lookup, translation checks

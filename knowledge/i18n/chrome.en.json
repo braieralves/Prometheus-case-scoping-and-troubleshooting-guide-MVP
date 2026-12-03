@@ -11,7 +11,7 @@
   "wiki_refreshed": "Wiki cache refreshed: {pages} pages and {issues} known issues.",
   "input_placeholder": "Type here. Enter to send, Shift+Enter for a new line.",
   "upload_evidence": "Upload evidence",
-  "upload_title": "Load evidence: technical-report.txt, TroubleshootDump.txt, or a .zip / .tar.gz of logs and configuration files",
+  "upload_title": "Load evidence: technical-report.txt, TroubleshootDump.txt, a screenshot (you can also paste one), or a .zip / .tar.gz of logs and configuration files",
   "send": "Send",
   "copy": "Copy",
   "copied": "Copied",

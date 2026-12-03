@@ -185,8 +185,14 @@ $("file").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   e.target.value = "";
-  if (/\.(zip|tar|tgz|gz)$/i.test(file.name)) return uploadArchive(file);
+  if (/\.(zip|tar|tgz|gz|png|jpe?g|gif|bmp|webp)$/i.test(file.name)) return uploadArchive(file);
   send(await file.text(), "", "");
+});
+inputEl.addEventListener("paste", (e) => {
+  const image = [...(e.clipboardData ? e.clipboardData.files : [])].find((f) => f.type.startsWith("image/"));
+  if (!image) return;
+  e.preventDefault();
+  uploadArchive(image);
 });
 $("newBtn").addEventListener("click", startNewCase);
 

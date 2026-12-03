@@ -65,7 +65,8 @@ class AnalyzeTests(unittest.TestCase):
         result = evidence.analyze("debugLogs.zip", build_zip(FILES))
         self.assertEqual(result.files, len(FILES))
         self.assertGreaterEqual(result.folders, 4)
-        self.assertEqual(result.unreadable, 1)
+        self.assertEqual(result.unreadable, 0)
+        self.assertEqual([(i.path, i.status, i.reason) for i in result.images], [("azure/image.png", "skipped", "ai off")])
         self.assertIn("TroubleshootDump.txt", result.key_files)
         found = {(f.hypothesis, f.severity) for f in result.findings}
         for expected in (("ampls", "CRITICAL"), ("auth", "CRITICAL"), ("custom_target", "WARNING"), ("throttling", "CRITICAL"), ("pods", "CRITICAL"),

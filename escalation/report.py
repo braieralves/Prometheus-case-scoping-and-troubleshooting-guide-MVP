@@ -63,6 +63,13 @@ def build_markdown(case: Case) -> str:
             add(f"- **{label}**: `{resource_id}`" if label else f"- `{resource_id}`")
         add("")
 
+    reviewed = [image for image in case.images if image.get("status") == "analyzed"]
+    if reviewed:
+        add("## " + _("Screenshots reviewed"))
+        for image in reviewed[:5]:
+            add(f"- **{image['path']}**: {engine._first_sentence(' '.join(image['summary'].split()), 300)}")
+        add("")
+
     add("## " + _("Most likely causes"))
     if scenario["decision_hint"]:
         add(scenario["decision_hint"])

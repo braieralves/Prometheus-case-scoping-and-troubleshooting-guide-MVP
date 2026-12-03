@@ -35,6 +35,7 @@ async function setup(options = {}) {
       calls.push({ url, request });
       if (url === "/api/wiki/sync") return pending;
       if (url === "/api/chat") return holder.chat;
+      if (url.startsWith("/api/upload")) return { ok: true, json: async () => ({ summary: { progress: 0 }, messages: [] }) };
       if (url === "/api/ai/status") return { ok: true, json: async () => ai };
       return { ok: true, json: async () => ({ transcript: [], pages: 2, knownIssues: 1 }) };
     },
@@ -63,6 +64,23 @@ test("the typing indicator shows while the assistant thinks, AI replies appear a
   await buttons[0].events.click();
   const chats = calls.filter((c) => c.url === "/api/chat");
   assert.deepEqual(JSON.parse(chats.at(-1).request.body), { caseId: "case1", message: "Default metrics are fine", action: "" });
+});
+
+test("screenshots from the file picker and the clipboard are sent to the evidence upload", async () => {
+  const { get, calls } = await setup();
+  const picked = { name: "panel.png", size: 2048 };
+  await get("file").events.change({ target: { files: [picked], value: "x" } });
+  const uploads = () => calls.filter((c) => c.url.startsWith("/api/upload"));
+  assert.equal(uploads()[0].url, "/api/upload?case=existing-case&name=panel.png");
+  assert.equal(uploads()[0].request.body, picked);
+  const pasted = { name: "image.png", size: 1024, type: "image/png" };
+  let prevented = false;
+  get("input").events.paste({ clipboardData: { files: [pasted] }, preventDefault: () => { prevented = true; } });
+  await new Promise(setImmediate);
+  assert.equal(prevented, true);
+  assert.equal(uploads()[1].url, "/api/upload?case=existing-case&name=image.png");
+  get("input").events.paste({ clipboardData: { files: [{ name: "a.txt", type: "text/plain" }] }, preventDefault: () => { throw new Error("text paste must be left alone"); } });
+  assert.equal(uploads().length, 2);
 });
 
 test("the AI badge shows which assistant answers", async () => {
