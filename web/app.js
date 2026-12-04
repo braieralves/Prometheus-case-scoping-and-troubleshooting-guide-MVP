@@ -90,6 +90,7 @@ async function playMessages(messages, keepReplies) {
   }
   const last = messages[messages.length - 1];
   if (last && last.quickReplies && last.quickReplies.length) {
+    quickEl.innerHTML = "";  // never show two sets of buttons, whatever order the messages arrive in
     last.quickReplies.forEach((q) => {
       const b = document.createElement("button");
       b.type = "button"; b.textContent = q.label;

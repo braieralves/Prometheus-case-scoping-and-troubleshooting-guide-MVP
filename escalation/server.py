@@ -62,6 +62,7 @@ def make_handler(state: AppState):
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", f"{mime}; charset=utf-8" if mime.startswith("text/") or mime.endswith("javascript") else mime)
             self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-cache")  # the page and its script are revalidated, so an update is never mixed with an old copy
             if download_name:
                 self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
             self.end_headers()

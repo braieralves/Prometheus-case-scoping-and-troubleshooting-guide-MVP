@@ -8,8 +8,11 @@ const vm = require("node:vm");
 async function setup(options = {}) {
   const elements = new Map();
   function element() {
+    let markup = "";
     return {
-      hidden: true, disabled: false, textContent: "", innerHTML: "", children: [], events: {},
+      hidden: true, disabled: false, textContent: "", children: [], events: {},
+      get innerHTML() { return markup; },
+      set innerHTML(value) { markup = value; if (value === "") this.children.length = 0; },  // like a real element: emptying it removes the children
       addEventListener(name, handler) { this.events[name] = handler; },
       querySelectorAll() { return []; },
       appendChild(child) { this.children.push(child); },
@@ -81,7 +84,7 @@ test("the deeper look is added after the plan without blocking the buttons, and 
   assert.equal(notes.at(-1).className, "msg assistant working");
   assert.equal(get("quick").children.length, 1, "the buttons stay usable while the search runs");
   assert.deepEqual(JSON.parse(calls.find((c) => c.url === "/api/research").request.body), { caseId: "case1" });
-  finish({ ok: true, json: async () => ({ messages: [{ text: "**A deeper look at this case**", ai: true, quickReplies: [] }] }) });
+  finish({ ok: true, json: async () => ({ messages: [{ text: "**A deeper look at this case**", ai: true, quickReplies: [{ label: "Report", value: "report" }] }] }) });
   await new Promise(setImmediate);
   await new Promise(setImmediate);
   assert.equal(notes.find((n) => n.className === "msg assistant working").removed, true);
@@ -150,6 +153,15 @@ test("when the deeper look fails the draft message for the customer is still req
   await new Promise(setImmediate);
   const chats = calls.filter((c) => c.url === "/api/chat").map((c) => JSON.parse(c.request.body));
   assert.deepEqual(chats.at(-1), { caseId: "case1", message: "", action: "requests" });
+});
+
+test("the buttons are never shown twice, even when two sets of messages arrive one after the other", async () => {
+  const { get, context } = await setup();
+  const set = [{ label: "Show the case scope", value: "scope" }, { label: "Generate the technical report", value: "report" }];
+  const play = vm.runInContext("playMessages", context);
+  await play([{ text: "Plan", ai: true, quickReplies: set }], false);
+  await play([{ text: "Draft", ai: true, quickReplies: set }], true);
+  assert.equal(get("quick").children.length, set.length);
 });
 
 test("the AI menu lists the models, shows the one in use and switches it", async () => {
