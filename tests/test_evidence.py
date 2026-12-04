@@ -251,6 +251,20 @@ class ConversationTests(unittest.TestCase):
         self.assertIn("## Case scope (DAS scoping template)", markdown)
         self.assertIn("#[BEGIN DASScopingTemplate]", markdown)
 
+    def test_the_steps_in_the_sidebar_follow_the_conversation(self):
+        self.assertEqual(self.engine.summary(self.case)["steps"], [])
+        self.engine.reply(self.case, "Custom redis_up metrics are missing on AKS, default metrics are fine")
+        self.assertEqual(self.engine.summary(self.case)["steps"], ["issue", "scenario", "plan"])
+        self.engine.reply(self.case, action="scope")
+        self.assertEqual(self.engine.summary(self.case)["steps"], ["issue", "scenario", "plan", "scope"], "the report is not a step unless it was generated")
+        files_first = Case()
+        self.engine.start(files_first)
+        self.engine.reply(files_first, "Nothing arrives in the workspace on AKS", files=[("debugLogs.zip", build_zip(FILES))])
+        self.assertEqual(self.engine.summary(files_first)["steps"], ["issue", "scenario", "files", "plan"])
+        self.assertEqual(files_first.stage, "analysis")
+        self.engine.reply(files_first, action="report")
+        self.assertEqual(self.engine.summary(files_first)["steps"][-1], "report")
+
     def test_asking_for_the_fix_keeps_to_the_purpose_of_the_guide(self):
         self.engine.reply(self.case, "No prometheus data at all on the AKS cluster")
         for question in ("How do I fix this?", "what is the solution for this case"):

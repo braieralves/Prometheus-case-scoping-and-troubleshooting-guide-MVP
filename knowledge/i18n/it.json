@@ -206,9 +206,7 @@
   "glance": "Il caso in sintesi",
   "step_issue": "Problema",
   "step_scenario": "Scenario",
-  "step_information": "Informazioni",
   "step_causes": "Cause e richieste al cliente",
-  "step_analyze": "File del cliente esaminati",
   "step_report": "Report tecnico",
   "top_suspects": "Cause principali",
   "not_enough": "Informazioni ancora insufficienti.",
@@ -223,7 +221,9 @@
   "characters_sent": "... ({n} caratteri inviati)",
   "researching": "Consultazione della documentazione pubblica e della wiki per questo caso...",
   "remove_attachment": "Rimuovi",
-  "attach_placeholder": "File allegati. Mi dica cosa farne (ad esempio: esaminarli e definire l'ambito del caso), poi prema Invia."
+  "attach_placeholder": "File allegati. Mi dica cosa farne (ad esempio: esaminarli e definire l'ambito del caso), poi prema Invia.",
+  "step_files": "File del cliente allegati",
+  "step_scope": "Ambito del caso"
  },
  "playbook": {
   "Complete default metrics missing": "Metriche predefinite completamente mancanti",

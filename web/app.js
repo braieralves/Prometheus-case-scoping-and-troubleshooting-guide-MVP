@@ -1,6 +1,6 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-const messagesEl = $("messages"), typingEl = $("typing"), quickEl = $("quick"), inputEl = $("input"), sendBtn = $("send");
+const messagesEl = $("messages"), typingEl = $("typing"), quickEl = $("quick"), inputEl = $("input"), sendBtn = $("send"), stepsEl = $("steps");
 let caseId = localStorage.getItem("escalationCaseId") || null;
 let busy = false;
 let ui = {};
@@ -105,9 +105,7 @@ async function playMessages(messages, keepReplies) {
 
 function renderSummary(s) {
   applyChrome(s);
-  document.querySelectorAll("#steps li").forEach((li, i) => {
-    li.className = i < s.progress ? "done" : i === s.progress ? "now" : "";
-  });
+  stepsEl.innerHTML = (s.steps || []).map((key, i, all) => '<li class="' + (i === all.length - 1 ? "now" : "done") + '">' + esc(t("step_" + key, key)) + "</li>").join("");
   const rows = [[t("label_scenario", "Scenario"), s.scenario], [t("label_platform", "Platform"), s.platform], [t("label_default_metrics", "Default metrics"), s.defaultMetrics],
     [t("label_cluster_id", "Cluster ID"), s.clusterId || s.aksId], [t("label_workspace", "Workspace"), s.amwId],
     [t("label_metrics", "Metrics"), (s.metrics || []).join(", ")], [t("label_jobs", "Jobs"), (s.jobs || []).join(", ")], [t("label_findings", "Findings analyzed"), s.findings ? String(s.findings) : ""]];

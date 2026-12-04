@@ -206,9 +206,7 @@
   "glance": "Aperçu du cas",
   "step_issue": "Problème",
   "step_scenario": "Scénario",
-  "step_information": "Informations",
   "step_causes": "Causes et demandes au client",
-  "step_analyze": "Fichiers du client examinés",
   "step_report": "Rapport technique",
   "top_suspects": "Principaux suspects",
   "not_enough": "Informations encore insuffisantes.",
@@ -223,7 +221,9 @@
   "characters_sent": "... ({n} caractères envoyés)",
   "researching": "Consultation de la documentation publique et du wiki pour ce cas...",
   "remove_attachment": "Retirer",
-  "attach_placeholder": "Fichiers joints. Dites-moi quoi en faire (par exemple : les examiner et définir le périmètre du cas), puis appuyez sur Envoyer."
+  "attach_placeholder": "Fichiers joints. Dites-moi quoi en faire (par exemple : les examiner et définir le périmètre du cas), puis appuyez sur Envoyer.",
+  "step_files": "Fichiers du client joints",
+  "step_scope": "Périmètre du cas"
  },
  "playbook": {
   "Complete default metrics missing": "Absence totale des métriques par défaut",

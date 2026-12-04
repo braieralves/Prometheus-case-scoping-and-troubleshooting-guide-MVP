@@ -133,6 +133,13 @@ test("files are only attached until the engineer sends the next message, then th
   assert.equal(tray.hidden, true, "the files are consumed by the message");
 });
 
+test("the steps in the sidebar are only the ones that took place, in order, with the latest highlighted", async () => {
+  const { get, context, holder } = await setup();
+  holder.chat = { ok: true, json: async () => ({ caseId: "case1", summary: { steps: ["issue", "files", "scope"], chrome: { step_issue: "Issue", step_files: "Customer files attached", step_scope: "Case scope" } }, messages: [] }) };
+  await vm.runInContext('send("redis", "", "")', context);
+  assert.equal(get("steps").innerHTML, '<li class="done">Issue</li><li class="done">Customer files attached</li><li class="now">Case scope</li>');
+});
+
 test("the AI menu lists the models, shows the one in use and switches it", async () => {
   const on = await setup();
   const menu = on.get("aiModel");

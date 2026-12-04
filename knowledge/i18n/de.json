@@ -206,9 +206,7 @@
   "glance": "Fall auf einen Blick",
   "step_issue": "Problem",
   "step_scenario": "Szenario",
-  "step_information": "Informationen",
   "step_causes": "Ursachen und Kundenanforderungen",
-  "step_analyze": "Kundendateien geprüft",
   "step_report": "Technischer Bericht",
   "top_suspects": "Wahrscheinlichste Ursachen",
   "not_enough": "Noch nicht genügend Informationen.",
@@ -223,7 +221,9 @@
   "characters_sent": "... ({n} Zeichen gesendet)",
   "researching": "Die öffentliche Dokumentation und das Wiki werden für diesen Fall durchsucht...",
   "remove_attachment": "Entfernen",
-  "attach_placeholder": "Dateien angehängt. Sagen Sie mir, was ich damit tun soll (zum Beispiel: prüfen und den Fall eingrenzen), und klicken Sie dann auf Senden."
+  "attach_placeholder": "Dateien angehängt. Sagen Sie mir, was ich damit tun soll (zum Beispiel: prüfen und den Fall eingrenzen), und klicken Sie dann auf Senden.",
+  "step_files": "Kundendateien angehängt",
+  "step_scope": "Fallumfang"
  },
  "playbook": {
   "Complete default metrics missing": "Standardmetriken fehlen vollständig",

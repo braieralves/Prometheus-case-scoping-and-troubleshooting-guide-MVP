@@ -70,6 +70,7 @@ class Case:
     research_pending: bool = False
     research: dict | None = None
     scope: dict | None = None
+    steps: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         data = dict(self.__dict__)
@@ -264,25 +265,26 @@ class Engine:
         case.transcript.extend({"role": "assistant", "text": m["text"]} for m in messages)
         return messages
 
+    def _step(self, case: Case, key: str) -> None:
+        """Records a step of the conversation once, in the order it happened (the sidebar lists only the steps that took place)."""
+        self._derive_steps(case)
+        if key not in case.steps:
+            case.steps.append(key)
+
+    @staticmethod
+    def _derive_steps(case: Case) -> None:
+        for key, happened in (("issue", bool(case.issue_texts)), ("scenario", bool(case.scenario))):
+            if happened and key not in case.steps:
+                case.steps.append(key)
+
     def summary(self, case: Case) -> dict:
         """Compact view of the case for the UI sidebar."""
         i18n.set_language(case.language)
-        if case.reported:
-            progress = 5
-        elif case.findings:
-            progress = 4
-        elif case.stage == "analysis":
-            progress = 3
-        elif case.stage in ("facts", "default_check"):
-            progress = 2
-        elif case.suggested:
-            progress = 1
-        else:
-            progress = 0
+        self._derive_steps(case)
         top = [{"title": r.title, "score": round(r.score, 1)} for r in self._ranking(case)[:3]] if case.scenario else []
         platform = {"aks": "AKS", "arc": "Arc-enabled Kubernetes"}.get(case.facts.get("platform") or "")
         default_status = {"ok": _("Flowing"), "none": _("Not collected"), "partial": _("Partly collected"), "unsure": _("Unknown, ask the customer")}.get(case.facts.get("default_status") or "")
-        return {"progress": progress, "scenario": self._scenario_label(case.scenario) if case.scenario else None, "platform": platform, "defaultMetrics": default_status,
+        return {"steps": list(case.steps), "scenario": self._scenario_label(case.scenario) if case.scenario else None, "platform": platform, "defaultMetrics": default_status,
                 "aksId": case.facts["aks_id"], "clusterId": case.facts.get("arc_id") if case.facts.get("platform") == "arc" else case.facts["aks_id"],
                 "amwId": case.facts["amw_id"], "metrics": case.facts["metrics"], "jobs": case.facts["jobs"],
                 "topCauses": top, "findings": len(case.findings), "reported": case.reported,
@@ -336,6 +338,7 @@ class Engine:
 
     def case_scope_messages(self, case: Case) -> list[dict]:
         """The case scope in the DAS scoping template, built from what is known so far."""
+        self._step(case, "scope")
         return [msg("**" + _("Case scope (DAS scoping template)") + "**\n\n"
                     + _("A draft built from what is known so far. Complete what is marked \"To confirm with the customer\" and adjust it to the case.")
                     + "\n\n```text\n" + case_scope.build(case) + "\n```")]
@@ -407,6 +410,7 @@ class Engine:
 
     def requests_messages(self, case: Case) -> list[dict]:
         """The first message for the customer, ready to copy."""
+        self._step(case, "plan")
         text = ("**" + _("Draft message to the customer") + "**\n\n"
                 + (_("It quotes the log messages that were found and asks only for what the evidence calls for.") + "\n\n" if case.findings else "")
                 + "```text\n" + customer_requests.first_message(case) + "\n```")
@@ -513,6 +517,7 @@ class Engine:
         counts = {s: sum(1 for f in parsed.findings if f.severity == s) for s in ("CRITICAL", "WARNING", "INFO")}
         if not parsed.findings:
             return [msg(_("No structured findings were found (`[CRITICAL]`, `[WARNING]`, `[INFO]`). Paste `technical-report.txt` from the diagnostic run, or describe what the customer sees."))]
+        self._step(case, "files")
         summary = _("{total} findings: **{critical} critical, {warning} warning, {info} informational**", total=len(parsed.findings),
                     critical=counts["CRITICAL"], warning=counts["WARNING"], info=counts["INFO"])
         if parsed.status:
@@ -565,6 +570,13 @@ class Engine:
         name = result.name
         if text:
             self._merge(case, text)
+            if case.stage == "understanding":  # files sent with the first message: the text describes the issue
+                case.issue_texts.append(text)
+                classified = classify(case.issue_text)
+                case.suggested = case.scenario = classified.scenario
+                case.guessed = classified.ambiguous
+                case.stage = "analysis"
+        self._step(case, "files")
         self._merge_resource_ids(case, result.resource_ids)
         analyzed = [image for image in result.images if image.status == "analyzed"]
         known = {(image["path"], image["summary"]) for image in case.images}
@@ -738,6 +750,7 @@ class Engine:
             return [msg(_("The report builder is not available in this session."))]
         paths = self.report_builder(case)
         case.reported = True
+        self._step(case, "report")
         links = " | ".join(f"[{label}](/api/report?case={case.id}&format={fmt})" for label, fmt in ((_("Open technical report (HTML)"), "html"), (_("Download Markdown"), "md")))
         return [msg(_("Your technical report is ready: the case summary, the likely causes with their first checks and links, and the draft message for the customer.") + f"\n\n{links}",
                     [(_("Start a new case"), "restart")])]

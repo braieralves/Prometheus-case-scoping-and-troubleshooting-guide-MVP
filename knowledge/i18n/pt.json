@@ -206,9 +206,7 @@
   "glance": "Visão geral do caso",
   "step_issue": "Problema",
   "step_scenario": "Cenário",
-  "step_information": "Informações",
   "step_causes": "Causas e solicitações ao cliente",
-  "step_analyze": "Arquivos do cliente revisados",
   "step_report": "Relatório técnico",
   "top_suspects": "Principais suspeitos",
   "not_enough": "Ainda não há informações suficientes.",
@@ -223,7 +221,9 @@
   "characters_sent": "... ({n} caracteres enviados)",
   "researching": "A consultar a documentação pública e a wiki para este caso...",
   "remove_attachment": "Remover",
-  "attach_placeholder": "Arquivos anexados. Diga o que fazer com eles (por exemplo: revisá-los e definir o escopo do caso) e clique em Enviar."
+  "attach_placeholder": "Arquivos anexados. Diga o que fazer com eles (por exemplo: revisá-los e definir o escopo do caso) e clique em Enviar.",
+  "step_files": "Arquivos do cliente anexados",
+  "step_scope": "Escopo do caso"
  },
  "playbook": {
   "Complete default metrics missing": "Ausência total das métricas padrão",
