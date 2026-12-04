@@ -24,7 +24,7 @@
   "step_scenario": "Scenario",
   "step_information": "Information",
   "step_causes": "Causes and customer requests",
-  "step_analyze": "Analyze results",
+  "step_analyze": "Customer files reviewed",
   "step_report": "Technical report",
   "top_suspects": "Top suspects",
   "not_enough": "Not enough information yet.",
@@ -35,6 +35,6 @@
   "label_workspace": "Workspace",
   "label_metrics": "Metrics",
   "label_jobs": "Jobs",
-  "label_findings": "Findings analyzed",
+  "label_findings": "Findings in the files",
   "characters_sent": "... ({n} characters sent)"
 }
