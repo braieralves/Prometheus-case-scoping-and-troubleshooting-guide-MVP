@@ -263,13 +263,13 @@ class ConversationTests(unittest.TestCase):
         self.assertIn("Default metrics are flowing", text)
         self.assertNotIn("can't be ruled out", text)
 
-    def test_known_issues_are_not_part_of_the_first_analysis_but_the_two_network_pages_are(self):
+    def test_known_issues_are_suggested_with_the_causes_and_the_two_network_pages_are_always_there(self):
         self.engine.start(self.case)
         text = texts(self.engine.reply(self.case, "Our custom redis metrics are missing on an AKS cluster, scraped with a PodMonitor"))
-        self.assertNotIn("known issue", text.lower())
+        self.assertIn("known issues:", text.lower())
         self.engine.reply(self.case, action="report")
         markdown = (self.tmp / self.case.id / "technical-report.md").read_text(encoding="utf-8")
-        self.assertNotIn("Known issues", markdown)
+        self.assertIn("Known issues:", markdown)
         for content in (text, markdown):
             self.assertIn("[Missing Logs and Metrics in Container Insights and Prometheus - Firewall rules - Overview](https://dev.azure.com/supportability/AzureMonitor/_wiki/wikis/AzureMonitor.wiki/1521294/Missing-Logs-and-Metrics-in-Container-Insights-and-Prometheus-Firewall-rules)", content)
             self.assertIn("[Missing Logs and Metrics in Container Insights and Prometheus using AMPLS - Overview](https://dev.azure.com/Supportability/AzureMonitor/_wiki/wikis/AzureMonitor.wiki/1522655/Missing-Logs-and-Metrics-in-Container-Insights-and-Prometheus-using-AMPLS)", content)

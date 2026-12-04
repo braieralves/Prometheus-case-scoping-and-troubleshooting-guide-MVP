@@ -11,7 +11,7 @@ from . import scope as case_scope
 from .brain import _mask, _short
 from .extract import AKS_ID, AMW_ID, ARC_ID, DCR_ID, RESOURCE_ID, classify, extract, find_resource_ids
 from .i18n import _
-from .knowledge import _english_playbook, ava_matches, ava_source, playbook, public_doc, wiki_entry
+from .knowledge import _english_playbook, known_issue, playbook, public_doc, wiki_entry
 from .reasoning import FLAG_LABELS, Ranked, flag_label, rank
 
 
@@ -338,25 +338,14 @@ class Engine:
         case.research_pending = lookup.available()
         ranking = self._ranking(case)
         text = self.scope_text(case, ranking) + "\n\n" + "\n".join(self.network_pages())
-        return [msg(text)] + self.ava_messages(case) + self.requests_messages(case)
+        return [msg(text)] + self.har_messages(case) + self.requests_messages(case)
 
-    def ava_entries(self, case: Case) -> list[dict]:
-        """The issues seen before in AVA posts that look like this case (from what the engineer wrote, the screenshots and the findings)."""
-        text = "\n".join([case.all_text()] + [image["summary"] for image in case.images if image.get("status") == "analyzed"] + [f["title"] for f in case.findings])
-        return ava_matches(text)
-
-    def ava_text(self, entries: list[dict]) -> str:
-        lines = ["**" + _("Seen before in AVA posts") + "**", _("Anonymized summaries of cases posted in the {source}. Use them as hints for the first analysis, not as a diagnosis.", source=ava_source())]
-        for number, entry in enumerate(entries, 1):
-            lines += ["", f"**{number}. {entry['title']}**", entry["found"]]
-            lines += [f"- {_('Check:')} {step}" for step in entry.get("check", [])]
-            if entry.get("next"):
-                lines.append(f"- {_('How it ended:')} {entry['next']}")
-        return "\n".join(lines)
-
-    def ava_messages(self, case: Case) -> list[dict]:
-        entries = self.ava_entries(case)
-        return [msg(self.ava_text(entries))] if entries else []
+    def har_messages(self, case: Case) -> list[dict]:
+        """When the screenshots come from a dashboard: collect a HAR file before concluding that metrics are missing."""
+        if not customer_requests.dashboard_case(case):
+            return []
+        return [msg("**" + _("Dashboard screenshot: collect a HAR file") + "**\n"
+                    + _("The screenshot comes from a dashboard. Before treating it only as missing metrics, ask the customer for a HAR file (browser trace) recorded while the dashboard loads with the empty panels. It shows whether the panel queries are sent and what they return (an empty result, an error or a 4xx or 5xx status), which tells a collection problem apart from a dashboard or data source problem. Also ask for the full query of one empty panel and the time range, and run the same query yourself in the workspace (Azure Monitor workspace > Query Prometheus Endpoint)."))]
 
     def case_scope_messages(self, case: Case) -> list[dict]:
         """The case scope in the DAS scoping template, built from what is known so far."""
@@ -464,6 +453,9 @@ class Engine:
             links.append(f"{_('Public docs:')} [{doc['title']}]({doc['url']})")
         if links:
             lines.append("- " + " · ".join(links))
+        issues = [known_issue(issue_id) for issue_id in item.data.get("known_issues", [])[:2]]
+        if issues:
+            lines.append(f"- {_('Known issues:')} " + " · ".join(f"[{issue['title']}]({issue['url']})" for issue in issues))
         return lines
 
     def scope_text(self, case: Case, ranking: list[Ranked]) -> str:
@@ -563,7 +555,7 @@ class Engine:
             out[0]["text"] += "\n" + "\n".join(lines)
         else:
             out[0]["text"] += "\n" + _("No failure was reported. Check the collected logs next (`mdsd.err`, the `prometheus-collector` log) and the scrape configuration.")
-        return out + self.scope_messages(case) + self.ava_messages(case) + self.requests_messages(case)
+        return out + self.scope_messages(case) + self.har_messages(case) + self.requests_messages(case)
 
     def _search(self, text: str) -> str:
         hits = wiki.search(text, limit=3)
@@ -625,7 +617,7 @@ class Engine:
             if result.files > len(result.images):
                 out += self.scope_messages(case, suggestions=not plan_follows)
                 if not plan_follows:
-                    out += self.ava_messages(case) + self.requests_messages(case)
+                    out += self.har_messages(case) + self.requests_messages(case)
         elif result.resource_ids or analyzed:
             out[-1]["quickReplies"] = [{"label": label, "value": value} for label, value in self._options()]
         if analyzed or plan_follows:

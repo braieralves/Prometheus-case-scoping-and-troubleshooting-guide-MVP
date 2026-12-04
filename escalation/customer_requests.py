@@ -10,6 +10,19 @@ from .knowledge import playbook, public_doc
 from .reasoning import rank
 
 CUSTOM_FLAGS = {"custom_cfg", "podmonitor", "servicemonitor"}
+DASHBOARD = re.compile(r"grafana|dashboard|workbook|\bpanels?\b", re.I)
+
+
+def dashboard_case(case) -> bool:
+    """True when the screenshots come from a dashboard (read from the screenshots, or from the engineer's words when a screenshot could not be read)."""
+    images = case.images
+    if any(DASHBOARD.search(f"{image.get('summary', '')} {image.get('text', '')}") for image in images if image.get("status") == "analyzed"):
+        return True
+    return bool(images) and bool(DASHBOARD.search(case.all_text()))
+
+
+def har_request() -> str:
+    return _("A HAR file recorded in the browser while the dashboard loads with the empty panels (DevTools > Network, reproduce the problem, then Save all as HAR), with the full query of one empty panel and the time range.")
 REGION = re.compile(r"locations/([a-z0-9]+)/|https://(?!global\b)([a-z0-9]+)\.handler\.control\.monitor|customRegion=([a-z0-9]+)", re.I)
 
 
@@ -135,6 +148,8 @@ def _evidence_message(case, platform: str | None, questions: dict) -> str:
         parts.append(_("The messages about a missing configuration are expected while the agent cannot download it, so we are checking the network path first."))
     asks = [questions["onset"]]
     asks += _identifier_lines(case, platform)
+    if dashboard_case(case):
+        asks.append(har_request())
     for item in focus:
         specific = [ask for finding in shown if finding.get("hypothesis") == item.id for ask in finding.get("ask", [])]
         asks += [ask for ask in dict.fromkeys(specific + item.data.get("ask", [])[:2]) if ask not in asks][:3]
@@ -152,6 +167,8 @@ def first_message(case) -> str:
     if case.findings:
         return _evidence_message(case, platform, questions)
     lines = [questions["which_metrics"], questions["onset"]]
+    if dashboard_case(case):
+        lines.append(har_request())
     if case.scenario != "custom" and not ({"private_network", "ampls", "firewall_proxy"} & case.flags):
         lines.append(questions["network"])
     for group in book["customer_requests"]:

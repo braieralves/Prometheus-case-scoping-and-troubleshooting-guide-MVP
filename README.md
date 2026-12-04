@@ -43,9 +43,11 @@ The sidebar shows the case at a glance. The flow is short on purpose:
 
 The technical report is about one page: the **case summary**, the **case scope** (DAS scoping template), the **most likely causes** (with how to start, the first check and the wiki and public documentation links), the deeper look (when available), the two network wiki pages, the evidence reviewed (when results were provided), and the **draft message to the customer**. Less important items in the playbook are marked `"extra": true` and left out of the lists.
 
-## Seen before in AVA posts
+## Known issues and dashboard screenshots
 
-`knowledge/ava_history.json` holds **anonymized summaries of cases posted in the AVA channel "Azure Managed Grafana - Prometheus"** (no customer names, resource IDs or case numbers): separating Grafana from the collection by querying the workspace directly, intermittent gaps and ingestion limits, private clusters (403 InvalidAccess, then "Error resolving address"), a query API that answers but returns nothing, the Insights page that says Managed Prometheus is not enabled, a built-in dashboard with a broken selector, an empty metric picker, "Could not load plugin" and PromQL timeouts. When the description, the screenshots or the findings match an entry (by the regular expression in the file), the guide adds a **Seen before in AVA posts** message with what was found, the checks and how the post ended; the same entries go into the technical report. They are hints for the first analysis, not a diagnosis, and the text stays in English like the known issues. Add entries to the file as new posts teach something; keep them free of customer data.
+Each likely cause lists up to two **known issues** from the playbook (title and link to the work item) next to its wiki and documentation links, and they also appear in the technical report; they are suggestions to check, not a diagnosis.
+
+When the screenshots come from a dashboard (Grafana, a workbook, panels with "No data" or N/A), the guide adds **Dashboard screenshot: collect a HAR file**: before treating the case only as missing metrics, ask the customer for a HAR file (browser trace) recorded while the dashboard loads with the empty panels. It shows whether the panel queries are sent and what they return (an empty result, an error or a 4xx or 5xx status), which separates a collection problem from a dashboard or data source problem. The request (with the full query of one empty panel and the time range) is also added to the draft message for the customer and to the case scope. When a screenshot cannot be read (AI off), the engineer's words ("dashboard", "Grafana") decide.
 
 ## Deeper look (public documentation and wiki)
 

@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 os.environ["PROMETHEUS_GUIDE_AI"] = "off"  # the server test uses the built-in conversation and never calls the model
 
-from escalation import customer_requests, evidence, report, server
+from escalation import customer_requests, evidence, report, server, vision
 from escalation.conversation import Case, Engine
 
 POD = "ama-metrics-5c6d7f8b9-abcde"
@@ -281,22 +281,31 @@ class ConversationTests(unittest.TestCase):
         self.engine.reply(self.case, action="restart")
         self.assertEqual((self.case.stage, self.case.reported, self.case.steps), ("understanding", False, []))
 
-    def test_issues_seen_before_in_ava_posts_are_suggested_when_they_match(self):
-        out = self.engine.reply(self.case, "cx cannot see data in grafana dashboard, intermittent gaps since last week")
+    def test_known_issues_are_suggested_with_the_likely_causes(self):
+        text = "\n".join(m["text"] for m in self.engine.reply(self.case, "No Prometheus data from the AKS cluster since the upgrade"))
+        self.assertIn("Known issues:", text)
+        self.assertIn("workitems/edit/", text)
+        self.assertNotIn("Seen before in AVA posts", text)
+
+    def test_a_dashboard_screenshot_gets_the_har_file_suggestion(self):
+        dashboard = "A Grafana dashboard where nearly all panels show No data."
+
+        def analysis(images):
+            return [vision.ImageResult(path, "analyzed", dashboard, "No data") for path, _data, _mime in images]
+
+        png = b"\x89PNG\r\n\x1a\n" + b"fake-image-data"
+        with patch.object(vision, "analyze_images", analysis):
+            out = self.engine.reply(self.case, "cx cannot see data in grafana dashboard", files=[("panel.png", png)])
         text = "\n".join(m["text"] for m in out)
-        self.assertIn("Seen before in AVA posts", text)
-        self.assertIn("Grafana shows no data or gaps: separate Grafana from the collection", text)
-        self.assertIn("Intermittent gaps or partial data: workspace ingestion limits", text)
-        self.assertIn("directly on the Azure Monitor workspace", text)
-        for private in ("subscriptions/", "Incident-", "2610", "2611"):
-            self.assertNotIn(private, text)
-        plain = Case()
-        self.engine.start(plain)
-        other = "\n".join(m["text"] for m in self.engine.reply(plain, "No Prometheus data from the AKS cluster since the upgrade"))
-        self.assertNotIn("Grafana shows no data or gaps", other)
-        self.engine.reply(self.case, action="report")
-        markdown = (self.tmp / self.case.id / "technical-report.md").read_text(encoding="utf-8")
-        self.assertIn("Seen before in AVA posts", markdown)
+        self.assertIn("Dashboard screenshot: collect a HAR file", text)
+        self.assertIn("A HAR file recorded in the browser while the dashboard loads", text)
+        scope = next(m["text"] for m in self.engine.reply(self.case, action="scope") if "DASScopingTemplate" in m["text"])
+        self.assertIn("A HAR file recorded while the dashboard loads", scope)
+        terminal = Case()
+        self.engine.start(terminal)
+        with patch.object(vision, "analyze_images", lambda images: [vision.ImageResult(p, "analyzed", "A terminal with a 403 error.", "403") for p, _d, _m in images]):
+            other = "\n".join(m["text"] for m in self.engine.reply(terminal, "No data at all on AKS", files=[("t.png", png)]))
+        self.assertNotIn("collect a HAR file", other)
 
     def test_asking_for_the_fix_keeps_to_the_purpose_of_the_guide(self):
         self.engine.reply(self.case, "No prometheus data at all on the AKS cluster")

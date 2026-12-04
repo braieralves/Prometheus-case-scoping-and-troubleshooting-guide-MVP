@@ -81,6 +81,8 @@ def _impact() -> list[str]:
 def _pending(case) -> list[str]:
     known = case.facts
     items = []
+    if customer_requests.dashboard_case(case):
+        items.append(_("A HAR file recorded while the dashboard loads"))
     for group in customer_requests.groups_for(case):
         for item in group["items"]:
             label = item["what"]

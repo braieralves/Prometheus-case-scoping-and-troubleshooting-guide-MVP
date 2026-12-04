@@ -117,11 +117,6 @@ def build_markdown(case: Case) -> str:
     lines.extend(engine.network_pages())
     add("")
 
-    seen_before = engine.ava_entries(case)
-    if seen_before:
-        lines.extend(engine.ava_text(seen_before).splitlines())
-        add("")
-
     add("## " + _("Draft message to the customer"))
     add("```text")
     add(customer_requests.first_message(case))
