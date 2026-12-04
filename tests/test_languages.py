@@ -30,6 +30,11 @@ def texts(messages):
 
 
 class DetectionTests(unittest.TestCase):
+    def test_short_commands_in_other_languages_are_recognized(self):
+        for code, command in (("pt", "gere o escopo em HTML para colar no DFM"), ("es", "genera el alcance en HTML para pegar en DFM"),
+                              ("fr", "génère le périmètre en HTML à coller dans DFM"), ("de", "erstelle den Umfang als HTML zum Einfügen in DFM")):
+            self.assertEqual(i18n.detect(command), code, command)
+
     def test_each_language_is_recognized(self):
         for code, sentences in SAMPLES.items():
             for sentence in sentences:

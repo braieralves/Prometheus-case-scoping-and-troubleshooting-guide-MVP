@@ -177,19 +177,25 @@ def language_of(text: str) -> str:
 # ---------------------------------------------------------------------------------------------- detection
 STOPWORDS = {
     "en": "the and is are was were this that with for not from have has had but they their there what when where which would could should about because while been being into only some "
-          "metrics missing customer cluster cannot can't doesn't don't no data all after before still also does".split(),
+          "metrics missing customer cluster cannot can't doesn't don't no data all after before still also does to of it my me our your how show give generate create paste scope checklist "
+          "please send html table format need want can".split(),
     "pt": "o a os as um uma de do da dos das em no na nos nas que não nao com para por mais mas foi são sao está esta estão estao eu você voce ele ela eles elas isso isto muito também tambem "
-          "cliente métricas metricas ainda depois antes tem têm tinha pelo pela seu sua nosso quando onde porque como já ja só so olá ola obrigado preciso".split(),
+          "cliente métricas metricas ainda depois antes tem têm tinha pelo pela seu sua nosso quando onde porque como já ja só so olá ola obrigado preciso "
+          "gere gerar escopo colar mostre mostrar relatório relatorio resumo preciso quero".split(),
     "es": "el la los las un una de del en que no con para por más mas pero fue son está esta están estan yo usted ella ellos ellas eso esto muy también tambien cliente métricas metricas todavía "
-          "todavia después despues antes tiene tienen tenía su sus nuestro cuando donde porque como ya solo hola gracias necesito".split(),
+          "todavia después despues antes tiene tienen tenía su sus nuestro cuando donde porque como ya solo hola gracias necesito "
+          "genera generar alcance pegar muestra muéstrame informe quiero".split(),
     "fr": "le la les un une des du de en et est sont était etait ce cette ces que qui ne pas avec pour par plus mais je vous il elle ils elles très tres aussi client métriques metriques encore "
-          "après apres avant a ont avait son sa ses notre quand où ou parce comme déjà deja seulement bonjour merci besoin".split(),
+          "après apres avant a ont avait son sa ses notre quand où ou parce comme déjà deja seulement bonjour merci besoin "
+          "génère générer périmètre perimetre coller montre rapport veux".split(),
     "de": "der die das den dem ein eine einen und ist sind war waren nicht mit für fuer von auf aus bei nach aber ich sie er es wir ihr sehr auch kunde metriken noch dann vor hat haben hatte sein "
-          "seine unser wenn wo weil wie schon nur hallo danke brauche kann".split(),
+          "seine unser wenn wo weil wie schon nur hallo danke brauche kann "
+          "erstelle erzeuge umfang einfügen einfuegen zeige bericht möchte".split(),
     "it": "il lo la i gli le un una uno di del della dei delle in che non con per più piu ma è e sono era erano questo questa io lei lui loro molto anche cliente metriche ancora dopo prima ha hanno "
-          "aveva suo sua nostro quando dove perché perche come già gia solo ciao grazie ho bisogno".split(),
+          "aveva suo sua nostro quando dove perché perche come già gia solo ciao grazie ho bisogno "
+          "da genera crea ambito incollare mostra rapporto voglio".split(),
 }
-_SHARED = {"a", "e", "o", "no", "en", "de", "la", "le", "un", "una", "es", "es", "i", "ou", "ce", "se", "para", "por", "no", "con", "del", "uno", "ha", "sa", "son"}
+_SHARED = {"a", "e", "o", "no", "en", "de", "la", "le", "un", "una", "es", "es", "i", "ou", "ce", "se", "para", "por", "no", "con", "del", "uno", "ha", "sa", "son", "in", "da", "me", "genera", "can"}
 _ACCENTS = {"pt": "ãõçâêôáéíóúà", "es": "ñ¿¡áéíóúü", "fr": "çœàâêîôûëïèéù", "de": "äöüß", "it": "àèéìòù"}
 _ARABIC = re.compile(r"[\u0600-\u06FF]")
 _STRIP = re.compile(r"```.*?```|`[^`]*`|https?://\S+|/subscriptions/\S+|\b\w*_\w*\b|[A-Za-z0-9]{8}-[0-9a-f-]{27,}", re.S | re.I)

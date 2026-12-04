@@ -156,12 +156,24 @@ class ConversationTests(BrainCase):
         self.assertIn("critical", "\n".join(m["text"] for m in out).lower())
         self.assertEqual(self.model.prompts, [])
 
-    def test_the_engineers_language_is_used_without_asking(self):
+    def test_the_language_changes_only_after_the_engineer_agrees(self):
         engine = self.engine(answer("Entendi, Redis no AKS."))
-        out = engine.reply(self.case, "As métricas customizadas do redis não aparecem no workspace, mas as métricas padrão estão funcionando")
+        message = "As métricas customizadas do redis não aparecem no workspace, mas as métricas padrão estão funcionando"
+        out = engine.reply(self.case, message)
+        self.assertEqual((self.case.language, self.model.prompts), ("en", []), "the language is asked about first and nothing changes yet")
+        self.assertEqual([q["value"] for q in out[0]["quickReplies"]], ["lang:pt", "lang:en"])
+        out = engine.reply(self.case, action="lang:pt")
         self.assertEqual(self.case.language, "pt")
         self.assertIn("Reply in Português", self.model.prompts[0])
-        self.assertEqual(out[0]["text"], "Entendi, Redis no AKS.")
+        self.assertEqual(out[-1]["text"], "Entendi, Redis no AKS.")
+
+    def test_english_commands_never_switch_the_language(self):
+        engine = self.engine(answer("Sure."), answer("Sure."), answer("Sure."))
+        for command in ("generate the scope in HTML to paste in DFM", "show me the scope in html", "give me the scope as a table to paste in the case notes"):
+            out = engine.reply(self.case, command)
+            self.assertEqual(self.case.language, "en", command)
+            self.assertIsNone(self.case.pending_language, command)
+            self.assertEqual(out[0]["text"], "Sure.")
 
 
 class PrivacyTests(BrainCase):

@@ -154,10 +154,6 @@ class Brain:
     # ------------------------------------------------------------------ one turn
     def turn(self, engine, case, text: str) -> list[dict] | None:
         """The messages for this turn, or None when the model cannot answer (the engine then uses the built-in flow)."""
-        code = i18n.detect(text) if len(text) <= 800 else None
-        if code and code != case.language and code in i18n.available():
-            case.language = code
-            i18n.set_language(code)
         raw = self.complete(self._prompt(engine, case, text))
         if not raw:
             return None

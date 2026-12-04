@@ -185,24 +185,28 @@ class Engine:
             return self._record(case, self._choose_language(case, action.split(":", 1)[1]))
         if case.pending_language:
             return self._record(case, self._answer_language(case, text, action))
+        asked = self._maybe_ask_language(case, text, action)
+        if asked:
+            return self._record(case, asked)
+        return self._record(case, self._process(case, text, action))
+
+    def _process(self, case: Case, text: str, action: str) -> list[dict]:
+        """What the engineer wrote or pressed, once the language is settled (the language is never changed without asking)."""
         if text and not action and case.stage == "analysis" and len(text) < LONG_TEXT and RESOLUTION.search(text) and not REPORT.search(text):
-            return self._record(case, self._resolution_reply(case))
+            return self._resolution_reply(case)
         notice: list[dict] = []
         if self.brain and text and not action:
             if self.brain.looks_like_evidence(text):
-                return self._record(case, self._analyze_report(case, text))
+                return self._analyze_report(case, text)
             if not (RESTART.search(text) and len(text) < 40) and not REPORT.search(text):
                 out = self.brain.turn(self, case, text)
                 i18n.set_language(case.language)
                 if out is not None:
-                    return self._record(case, out)
+                    return out
                 if not case.ai_notice:
                     case.ai_notice = True
                     notice = [msg(_("I couldn't reach the AI assistant, so I'm using the built-in guide for now."))]
-        asked = self._maybe_ask_language(case, text, action)
-        if asked:
-            return self._record(case, notice + asked)
-        return self._record(case, notice + self._dispatch(case, text, action))
+        return notice + self._dispatch(case, text, action)
 
     def _dispatch(self, case: Case, text: str, action: str) -> list[dict]:
         if action == "restart" or (text and RESTART.search(text) and len(text) < 40):
@@ -243,7 +247,7 @@ class Engine:
         i18n.set_language(case.language)
         out = [msg(_("Continuing in {language}.", language=i18n.LANGUAGES[case.language]))]
         if pending and pending.get("text"):
-            out += self._dispatch(case, pending["text"], pending.get("action", ""))
+            out += self._process(case, pending["text"], pending.get("action", ""))
         elif case.stage == "intro":
             out += self.start(case)
         return out
