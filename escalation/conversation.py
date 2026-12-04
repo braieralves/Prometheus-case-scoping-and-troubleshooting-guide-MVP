@@ -568,14 +568,8 @@ class Engine:
         except evidence.EvidenceError as error:
             return self._record(case, [msg(_("The archive could not be analyzed: {reason}", reason=str(error)))])
         name = result.name
-        if text:
+        if text and case.stage == "analysis":
             self._merge(case, text)
-            if case.stage == "understanding":  # files sent with the first message: the text describes the issue
-                case.issue_texts.append(text)
-                classified = classify(case.issue_text)
-                case.suggested = case.scenario = classified.scenario
-                case.guessed = classified.ambiguous
-                case.stage = "analysis"
         self._step(case, "files")
         self._merge_resource_ids(case, result.resource_ids)
         analyzed = [image for image in result.images if image.status == "analyzed"]
@@ -596,31 +590,38 @@ class Engine:
         if not result.findings and not analyzed:
             header += "\n" + _("No known problem pattern was found in the files. Check the logs manually (`mdsd.err`, the `prometheus-collector` log) and ask the customer for what is missing from the request list.")
         out = [msg(header)]
-        plan_follows = bool(analyzed) and case.stage != "analysis" and not case.reported
+        plan_follows = bool(analyzed or text) and case.stage != "analysis" and not case.reported
         if result.findings:
             case.findings = [f.__dict__ for f in result.findings]
             case.evidence = analyzer.evidence_by_hypothesis(analyzer.ParsedReport(result.findings, None, None, None, True))
             case.scope = {"components": result.components, "pods": result.pods, "files": result.files}
-            if not plan_follows and result.files > len(result.images):
-                out += self.scope_messages(case) + self.requests_messages(case)
+            if result.files > len(result.images):
+                out += self.scope_messages(case, suggestions=not plan_follows)
+                if not plan_follows:
+                    out += self.requests_messages(case)
         elif result.resource_ids or analyzed:
             out[-1]["quickReplies"] = [{"label": _("Generate the technical report"), "value": "report"}]
-        if analyzed:
-            out += self._after_screenshots(case, analyzed)
+        if analyzed or plan_follows:
+            out += self._after_files(case, analyzed, text)
         return self._record(case, out)
 
-    def _after_screenshots(self, case: Case, analyzed: list) -> list[dict]:
-        """What the screenshots show becomes part of the case; when no plan was given yet, it also starts the analysis."""
-        description = "\n".join(f"{image.summary}\n{image.text}".strip() for image in analyzed)
+    def _after_files(self, case: Case, analyzed: list, text: str) -> list[dict]:
+        """What the engineer wrote and the screenshots show becomes part of the case; when no plan was given yet, it also starts the analysis.
+
+        The engineer's words describe the issue and pick the scenario: a screenshot only shows it. A Grafana panel with no data means that
+        the metrics are not being collected, like any other missing-metrics case, so the screenshot never chooses the scenario by itself.
+        """
+        shots = "\n".join(f"{image.summary}\n{image.text}".strip() for image in analyzed)
         if case.stage == "analysis" or case.reported:
-            self._merge(case, description)
+            self._merge(case, shots)
             return []
+        prompt = text + ("\n(Screenshot from the customer) " + shots if shots else "") if text else "(Screenshot from the customer) " + shots
         if self.brain:
-            follow = self.brain.turn(self, case, "(Screenshot from the customer) " + description)
+            follow = self.brain.turn(self, case, prompt)
             i18n.set_language(case.language)
             if follow is not None:
                 return follow
-        return self._understanding(case, description, "")
+        return self._understanding(case, text or shots, "")
 
     @staticmethod
     def _image_notes(images: list) -> str:
@@ -738,11 +739,13 @@ class Engine:
             lines.append("\n**" + _("Where to look first in the cluster logs") + f"**\n- {_('Check:')} {network['confirm'][0]}")
         return "\n".join(lines)
 
-    def scope_messages(self, case: Case) -> list[dict]:
+    def scope_messages(self, case: Case, suggestions: bool = True) -> list[dict]:
         if not case.findings:
             return []
-        return [msg("**" + _("Troubleshooting scope (from the evidence)") + "**\n" + self.evidence_scope(case, focus=False)
-                    + "\n\n**" + _("Suggestions for the first checks") + "**\n" + self._suggestions(case).lstrip("\n"))]
+        text = "**" + _("Troubleshooting scope (from the evidence)") + "**\n" + self.evidence_scope(case, focus=False)
+        if suggestions:
+            text += "\n\n**" + _("Suggestions for the first checks") + "**\n" + self._suggestions(case).lstrip("\n")
+        return [msg(text)]
 
     # ------------------------------------------------------------------ report
     def _report(self, case: Case) -> list[dict]:

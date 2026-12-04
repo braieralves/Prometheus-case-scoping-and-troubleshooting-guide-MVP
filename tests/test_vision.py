@@ -151,6 +151,25 @@ class EvidenceTests(unittest.TestCase):
         self.assertNotIn("abc123SECRET", prompts[0])
         self.assertEqual(self.case.scenario, "all_default")
 
+    def test_a_grafana_screenshot_with_the_engineers_words_gives_the_plan_for_missing_metrics(self):
+        grafana = "A Grafana dashboard in edit mode, job = node, with Apache panels. Nearly all panels show N/A or No data."
+
+        def grafana_analysis(images):
+            return [vision.ImageResult(path, "analyzed", grafana, "Uptime N/A\nApache Up / Down") for path, _data, _mime in images]
+
+        engine = Engine(report_builder=report.build)
+        engine.start(self.case)
+        with patch.object(vision, "analyze_images", grafana_analysis):
+            out = engine.reply(self.case, "cx cannot see data in grafana dashboard", files=[("panel_empty2.png", PNG)])
+        text = "\n".join(m["text"] for m in out)
+        self.assertEqual((self.case.scenario, self.case.stage), ("all_default", "analysis"))
+        self.assertIn("Scenario: **Complete default metrics missing**", text)
+        self.assertIn("Most likely causes", text)
+        self.assertIn("Draft message to the customer", text)
+        self.assertNotIn("Only Node Scrape Job", text)
+        self.assertEqual(self.case.issue_texts, ["cx cannot see data in grafana dashboard"])
+        self.assertEqual(self.case.facts["jobs"], [], "the screenshot does not pick a job")
+
     def test_after_the_plan_a_screenshot_only_adds_to_the_case(self):
         engine = Engine(report_builder=report.build)
         engine.start(self.case)

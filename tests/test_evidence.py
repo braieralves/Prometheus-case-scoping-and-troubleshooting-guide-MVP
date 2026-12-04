@@ -260,7 +260,7 @@ class ConversationTests(unittest.TestCase):
         files_first = Case()
         self.engine.start(files_first)
         self.engine.reply(files_first, "Nothing arrives in the workspace on AKS", files=[("debugLogs.zip", build_zip(FILES))])
-        self.assertEqual(self.engine.summary(files_first)["steps"], ["issue", "scenario", "files", "plan"])
+        self.assertEqual(self.engine.summary(files_first)["steps"], ["files", "issue", "scenario", "plan"])
         self.assertEqual(files_first.stage, "analysis")
         self.engine.reply(files_first, action="report")
         self.assertEqual(self.engine.summary(files_first)["steps"][-1], "report")
