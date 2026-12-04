@@ -269,6 +269,18 @@ class ConversationTests(unittest.TestCase):
         self.engine.reply(files_first, action="report")
         self.assertEqual(self.engine.summary(files_first)["steps"][-1], "report")
 
+    def test_every_option_stays_available_in_any_order_until_a_new_case_is_started(self):
+        self.engine.reply(self.case, "No prometheus data at all on the AKS cluster")
+        for action in ("scope", "report", "checklist", "report", "scope", "checklist", "scope"):
+            out = self.engine.reply(self.case, action=action)
+            values = [q["value"] for q in out[-1]["quickReplies"]]
+            self.assertTrue({"scope", "report", "checklist"} <= set(values), (action, values))
+        self.assertTrue(self.case.reported)
+        out = self.engine.reply(self.case, "How do I fix this?")
+        self.assertTrue({"scope", "report", "checklist"} <= {q["value"] for q in out[-1]["quickReplies"]})
+        self.engine.reply(self.case, action="restart")
+        self.assertEqual((self.case.stage, self.case.reported, self.case.steps), ("understanding", False, []))
+
     def test_asking_for_the_fix_keeps_to_the_purpose_of_the_guide(self):
         self.engine.reply(self.case, "No prometheus data at all on the AKS cluster")
         for question in ("How do I fix this?", "what is the solution for this case"):

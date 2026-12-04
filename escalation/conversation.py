@@ -341,7 +341,7 @@ class Engine:
         self._step(case, "scope")
         return [msg("**" + _("Case scope (DAS scoping template)") + "**\n\n"
                     + _("A draft built from what is known so far. Complete what is marked \"To confirm with the customer\", adjust it to the case and use all the suggestions provided.")
-                    + "\n\n```text\n" + case_scope.build(case) + "\n```")]
+                    + "\n\n```text\n" + case_scope.build(case) + "\n```", self._options())]
 
     # ------------------------------------------------------------------ deeper look (public documentation and wiki)
     def _research_inputs(self, case: Case) -> tuple[dict[str, float], str]:
@@ -414,14 +414,14 @@ class Engine:
         text = ("**" + _("Draft message to the customer") + "**\n\n"
                 + (_("It quotes the log messages that were found and asks only for what the evidence calls for.") + "\n\n" if case.findings else "")
                 + "```text\n" + customer_requests.first_message(case) + "\n```")
-        buttons = [(_("Show the case scope"), "scope"), (_("Generate the technical report"), "report"), (_("Show the full evidence checklist"), "checklist")]
+        buttons = self._options()
         if case.guessed:
             buttons += [(_("Continue with {scenario}", scenario=self._scenario_label(key)), f"scenario:{key}") for key in playbook()["scenarios"] if key != case.scenario]
         return [msg(text, buttons)]
 
     def checklist_messages(self, case: Case) -> list[dict]:
         """The complete list of questions and evidence, for the engineer who needs more than the first message."""
-        return [msg(self._customer_questions(case) + "\n\n" + _("**Request from the customer**") + "\n" + customer_requests.render(case))]
+        return [msg(self._customer_questions(case) + "\n\n" + _("**Request from the customer**") + "\n" + customer_requests.render(case), self._options())]
 
     @staticmethod
     def _first_sentence(text: str, limit: int = 220) -> str:
@@ -497,13 +497,18 @@ class Engine:
             out.append(msg(_("Related wiki and documentation:") + "\n" + hits))
         if not out:
             out.append(msg(_("Noted. Attach the files the customer provided to update the scope of the case, or generate the technical report.")))
-        out[-1]["quickReplies"] = [{"label": _("Generate the technical report"), "value": "report"}]
+        out[-1]["quickReplies"] = [{"label": label, "value": value} for label, value in self._options()]
         return out
 
     def _resolution_reply(self, case: Case) -> list[dict]:
         """The engineer asks for the fix: stay within the purpose of the guide (scope the case, first checks, what to ask the customer)."""
         text = _("This guide scopes the case and prepares the first analysis: it does not troubleshoot or resolve the issue. For this case it gives you the likely causes with their first checks and links, the message to send to the customer, and the technical report. For the fix itself, follow the linked wiki pages and public documentation.")
-        return [msg(text, [(_("Show the full evidence checklist"), "checklist"), (_("Generate the technical report"), "report")])]
+        return [msg(text, self._options())]
+
+    @staticmethod
+    def _options() -> list[tuple[str, str]]:
+        """The things the engineer can ask for at any time and in any order; every answer offers them again, until a new case is started."""
+        return [(_("Show the case scope"), "scope"), (_("Generate the technical report"), "report"), (_("Show the full evidence checklist"), "checklist")]
 
     def _ranking_lines(self, ranking: list[Ranked]) -> str:
         return "\n".join(f"{i}. {r.title}" for i, r in enumerate(ranking, 1))
@@ -600,7 +605,7 @@ class Engine:
                 if not plan_follows:
                     out += self.requests_messages(case)
         elif result.resource_ids or analyzed:
-            out[-1]["quickReplies"] = [{"label": _("Generate the technical report"), "value": "report"}]
+            out[-1]["quickReplies"] = [{"label": label, "value": value} for label, value in self._options()]
         if analyzed or plan_follows:
             out += self._after_files(case, analyzed, text)
         return self._record(case, out)
@@ -756,4 +761,4 @@ class Engine:
         self._step(case, "report")
         links = " | ".join(f"[{label}](/api/report?case={case.id}&format={fmt})" for label, fmt in ((_("Open technical report (HTML)"), "html"), (_("Download Markdown"), "md")))
         return [msg(_("Your technical report is ready: the case summary, the likely causes with their first checks and links, and the draft message for the customer.") + f"\n\n{links}",
-                    [(_("Start a new case"), "restart")])]
+                    self._options() + [(_("Start a new case"), "restart")])]
