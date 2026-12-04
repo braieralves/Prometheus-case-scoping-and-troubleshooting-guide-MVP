@@ -340,7 +340,7 @@ class Engine:
         """The case scope in the DAS scoping template, built from what is known so far."""
         self._step(case, "scope")
         return [msg("**" + _("Case scope (DAS scoping template)") + "**\n\n"
-                    + _("A draft built from what is known so far. Complete what is marked \"To confirm with the customer\" and adjust it to the case.")
+                    + _("A draft built from what is known so far. Complete what is marked \"To confirm with the customer\", adjust it to the case and use all the suggestions provided.")
                     + "\n\n```text\n" + case_scope.build(case) + "\n```")]
 
     # ------------------------------------------------------------------ deeper look (public documentation and wiki)

@@ -236,6 +236,10 @@ class ConversationTests(unittest.TestCase):
                     "2. Support Boundaries & Success Criteria", "3. Business Impact", "4. Troubleshooting Data", "#[END DASScopingTemplate]"]
         positions = [first.index(heading) for heading in headings]
         self.assertEqual(positions, sorted(positions))
+        self.assertIn("**1. Problem Statement**\n**What is the issue**", first)
+        for bold in ("**Where (resources)**", "**When the issue start**", "**Who is requesting support**", "**2. Support Boundaries & Success Criteria**", "**3. Business Impact**", "**4. Troubleshooting Data**"):
+            self.assertIn(bold, first)
+        self.assertTrue(first.startswith("**Case scope") or "use all the suggestions provided" in first, "the engineer is told to use all the suggestions")
         self.assertIn("To confirm with the customer: the cluster resource ID", first)
         self.assertIn("Nothing received yet.", first)
         self.assertIn("redis_up", first)
