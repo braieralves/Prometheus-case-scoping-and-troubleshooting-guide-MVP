@@ -100,7 +100,7 @@ class AnalyzeTests(unittest.TestCase):
 
     def test_unsupported_and_oversized_archives_are_rejected(self):
         with self.assertRaises(evidence.EvidenceError):
-            evidence.analyze("notes.txt", b"just text")
+            evidence.analyze("notes.bin", b"just text")
         original = evidence.MAX_FILES
         evidence.MAX_FILES = 2
         try:
@@ -108,6 +108,20 @@ class AnalyzeTests(unittest.TestCase):
                 evidence.analyze("a.zip", build_zip({"a.txt": "1", "b.txt": "2", "c.txt": "3"}))
         finally:
             evidence.MAX_FILES = original
+
+    def test_several_attached_files_are_analyzed_together_including_plain_text_and_reports(self):
+        report_text = "TECHNICAL REPORT\n[CRITICAL] Scrape targets are failing, so their metrics are missing\n  Evidence:\n  * job redis target 10.0.0.5:8080 connection refused\n"
+        result = evidence.analyze_files([
+            ("mdsd_err_%s.log" % POD, b"2026-12-01 10:00:00 Response Code: 403 InvalidAccess\n"),
+            ("technical-report.txt", report_text.encode()),
+            ("cluster.json", json.dumps({"id": AKS}).encode()),
+            ("logs.zip", build_zip({"describe.txt": "Reason: OOMKilled\n"})),
+        ])
+        self.assertEqual(result.files, 4)
+        titles = {f.title for f in result.findings}
+        self.assertIn("Scrape targets are failing, so their metrics are missing", titles)
+        self.assertTrue({"ampls", "pods"} <= {f.hypothesis for f in result.findings})
+        self.assertEqual(result.resource_ids, [AKS])
 
     def test_nothing_is_written_to_disk_for_unsafe_names(self):
         before = set(Path(tempfile.gettempdir()).glob("evil*"))
@@ -172,23 +186,51 @@ class ConversationTests(unittest.TestCase):
                 self.assertEqual(self.engine.summary(case)["clusterId"], ARC)
                 self.assertIn(DCE, report.build_markdown(case))
 
-    def test_upload_gives_findings_fixes_wiki_and_public_docs(self):
+    def test_upload_gives_a_scope_and_suggestions_not_an_investigation(self):
         self.engine.reply(self.case, "No prometheus data at all on the AKS cluster")
         out = self.engine.analyze_archive(self.case, "debugLogs.zip", build_zip(FILES))
         text = "\n".join(m["text"] for m in out)
         self.assertIn("Evidence analyzed: debugLogs.zip", text)
         self.assertIn("Key files found", text)
+        self.assertIn("Troubleshooting scope (from the evidence)", text)
         self.assertIn("[CRITICAL] Data is refused with 403 InvalidAccess", text)
-        self.assertIn("Fix: Check the AMPLS access modes", text)
+        self.assertIn("Suggestions for the first checks", text)
+        self.assertIn("Draft message to the customer", text)
         self.assertIn("Internal wiki:", text)
         self.assertIn("Public docs:", text)
-        self.assertIn("updated order of causes", text)
+        for investigation in ("Fix:", "updated order of causes", "Start with", "Focus the troubleshooting on"):
+            self.assertNotIn(investigation, text)
         self.assertNotIn("abc123SECRET", text)
         self.assertTrue(self.case.findings)
         self.engine.reply(self.case, action="report")
         markdown = (self.tmp / self.case.id / "technical-report.md").read_text(encoding="utf-8")
         self.assertIn("## Evidence reviewed", markdown)
         self.assertNotIn("abc123SECRET", markdown)
+
+    def test_suggestions_point_to_the_mdsd_and_collector_logs(self):
+        files = {"debuglogs/%s_promcollector.log" % POD: 'ts=1 msg="Scrape failed" target=http://10.0.0.5:8080/metrics err="dial tcp 10.0.0.5:8080: connect: connection refused"\n'}
+        self.engine.reply(self.case, "Custom redis metrics are missing on AKS, default metrics are fine")
+        text = "\n".join(m["text"] for m in self.engine.analyze_archive(self.case, "debuglogs.zip", build_zip(files)))
+        self.assertIn("cat /opt/microsoft/linuxmonagent/mdsd.err", text)
+        self.assertIn("mdsd.info and mdsd.warn", text)
+        self.assertIn("kubectl logs <ama-metrics pod> -n kube-system -c prometheus-collector", text)
+
+    def test_attached_files_wait_for_the_engineers_next_message(self):
+        self.engine.reply(self.case, "No prometheus data at all on the AKS cluster")
+        before = len(self.case.transcript)
+        self.assertEqual(self.case.findings, [])
+        out = self.engine.reply(self.case, "please review these", files=[("debugLogs.zip", build_zip(FILES)), ("notes.txt", b"Reason: OOMKilled\n")])
+        self.assertTrue(self.case.findings)
+        self.assertIn("Evidence analyzed: debugLogs.zip, notes.txt", out[0]["text"])
+        self.assertEqual(self.case.transcript[before]["text"], "please review these\nAttached: debugLogs.zip, notes.txt")
+
+    def test_asking_for_the_fix_keeps_to_the_purpose_of_the_guide(self):
+        self.engine.reply(self.case, "No prometheus data at all on the AKS cluster")
+        for question in ("How do I fix this?", "what is the solution for this case"):
+            with self.subTest(question=question):
+                out = self.engine.reply(self.case, question)
+                self.assertEqual(len(out), 1)
+                self.assertIn("does not troubleshoot or resolve the issue", out[0]["text"])
 
     def test_bad_archive_gives_a_message(self):
         out = self.engine.analyze_archive(self.case, "x.zip", b"not an archive")
@@ -206,7 +248,7 @@ class ConversationTests(unittest.TestCase):
         }
         out = self.engine.analyze_archive(self.case, "debuglogs.zip", build_zip(files))
         text = "\n".join(m["text"] for m in out)
-        self.assertIn(long_error, text)
+        self.assertTrue(any(long_error in item for finding in self.case.findings for item in finding["evidence"]), "the log message is kept complete for the report")
         titles = {f["title"] for f in self.case.findings}
         self.assertIn("A TLS error blocks the connection to Azure Monitor", titles)
         self.assertIn("The collector cannot hand its data to the Metrics Extension", titles)
@@ -265,12 +307,22 @@ class ServerTests(unittest.TestCase):
             case_id = first["caseId"]
             status, answer = post(f"/api/upload?case={case_id}&name=debugLogs.zip", build_zip(FILES))
             self.assertEqual(status, 200)
+            self.assertEqual(answer["attached"], ["debugLogs.zip"])
+            self.assertNotIn("messages", answer, "attaching a file does not start the analysis")
+            status, answer = post(f"/api/upload?case={case_id}&name=notes.txt", b"Reason: OOMKilled\n")
+            self.assertEqual(answer["attached"], ["debugLogs.zip", "notes.txt"])
+            status, answer = post(f"/api/upload/remove?case={case_id}&name=notes.txt", b"")
+            self.assertEqual(answer["attached"], ["debugLogs.zip"])
+            status, answer = post("/api/chat", json.dumps({"caseId": case_id, "message": "scope this case"}).encode(), "application/json")
+            self.assertEqual(status, 200)
             self.assertIn("Evidence analyzed", answer["messages"][0]["text"])
             cluster_id = "/subscriptions/x/resourceGroups/rg/providers/Microsoft.ContainerService/managedClusters/aks1"
             self.assertEqual(answer["summary"]["platform"], "AKS")
             self.assertEqual(answer["summary"]["clusterId"], cluster_id)
             saved_case = json.loads((tmp / case_id / "case.json").read_text(encoding="utf-8"))
             self.assertEqual(saved_case["facts"]["resource_ids"], [cluster_id])
+            status, answer = post("/api/chat", json.dumps({"caseId": case_id, "message": "again"}).encode(), "application/json")
+            self.assertNotIn("Evidence analyzed", "\n".join(m["text"] for m in answer["messages"]), "the files are analyzed once")
             self.assertEqual(post("/api/upload?case=../../x&name=a.zip", b"x")[0], 400)
             self.assertEqual(post(f"/api/upload?case={case_id}&name=a.zip", b"")[0], 400)
         finally:

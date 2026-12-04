@@ -31,10 +31,11 @@
       <div id="typing" class="typing" hidden><span></span><span></span><span></span></div>
       <div id="quick" class="quick"></div>
       <form id="composer" class="composer">
+        <div id="attachments" class="attachments" hidden></div>
         <textarea id="input" rows="3" data-i18n-placeholder="input_placeholder" placeholder="Type here. Enter to send, Shift+Enter for a new line." autofocus></textarea>
         <div class="composer-actions">
-          <label class="ghost upload" data-i18n-title="upload_title" title="Load evidence: technical-report.txt, TroubleshootDump.txt, or a .zip / .tar.gz of logs and configuration files">
-            <span data-i18n="upload_evidence">Upload evidence</span><input id="file" type="file" accept=".txt,.md,.log,.json,.yaml,.yml,.zip,.tar,.gz,.tgz,.png,.jpg,.jpeg,.gif,.bmp,.webp" hidden>
+          <label class="ghost upload" data-i18n-title="upload_title" title="Attach the files the customer provided with the support request: logs, text files, templates (JSON, YAML), screenshots or zipped files">
+            <span data-i18n="upload_evidence">Attach customer files</span><input id="file" type="file" multiple accept=".txt,.md,.log,.json,.yaml,.yml,.csv,.conf,.cfg,.ini,.xml,.toml,.out,.err,.warn,.info,.zip,.tar,.gz,.tgz,.png,.jpg,.jpeg,.gif,.bmp,.webp" hidden>
           </label>
           <button id="send" type="submit" data-i18n="send">Send</button>
         </div>

@@ -38,6 +38,8 @@ COMPONENT_FILES = (("token_adapter", re.compile(r"addontokenadapter|addon-token"
                    ("script", re.compile(r"troubleshootdump|technical-report", re.I)))
 SEVERITY_ORDER = {"CRITICAL": 0, "WARNING": 1, "INFO": 2}
 KEY_FILES = re.compile(r"(mdsd[._](err|warn|info|qos)[\w.-]*|metricsextension[\w.-]*\.log|promcollector\.log|addontokenadapter\.log|troubleshootdump\.txt|technical-report\.txt)$", re.I)
+TEXT_NAME = re.compile(r"\.(txt|log|md|json|ya?ml|csv|conf|cfg|ini|out|err|warn|info|ps1|sh|xml|toml)$", re.I)
+REPORT_HEADER = re.compile(r"TECHNICAL REPORT|Report Summary - Missing Prometheus|EVIDENCE REPORT", re.I)
 
 
 class EvidenceError(Exception):
@@ -119,6 +121,16 @@ def _entries(name: str, data: bytes) -> list[Entry]:
     raise EvidenceError("This is not a zip, tar or gzip archive.")
 
 
+def _file_entries(name: str, data: bytes) -> list[Entry]:
+    """The entries of one attached file: a plain text file is one entry (its recent end), anything else is read as an image or archive."""
+    packed = data[:4] == b"PK\x03\x04" or data[:2] == b"\x1f\x8b"
+    if TEXT_NAME.search(name) and not packed and not vision.image_mime(data):
+        if len(data) > MAX_ARCHIVE:
+            raise EvidenceError("A file is larger than 100 MB. Send only the logs and configuration files.")
+        return [Entry(_clean_path(name) or "file", len(data), lambda: data[-MAX_RAW:])]
+    return _entries(name, data)
+
+
 def _decode(raw: bytes) -> str | None:
     if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return raw.decode("utf-16", "replace")
@@ -152,13 +164,22 @@ def _compile(pattern: str | None):
 
 
 def analyze(name: str, data: bytes) -> Result:
+    return analyze_files([(name, data)])
+
+
+def analyze_files(files: list[tuple[str, bytes]]) -> Result:
+    """Analyzes everything the engineer attached as one body of evidence (archives, logs, text files, screenshots)."""
+    entries: list[Entry] = []
     try:
-        entries = _entries(name, data)
+        for name, data in files:
+            entries += _file_entries(name, data)
     except (zipfile.BadZipFile, tarfile.TarError, OSError, EOFError, NotImplementedError, ValueError) as error:
         raise EvidenceError("The archive is damaged or uses an unsupported format.") from error
     if not entries:
         raise EvidenceError("The archive has no files.")
-    result = Result(name=name, files=len(entries), folders=len({str(PurePosixPath(e.path).parent) for e in entries if "/" in e.path}))
+    if len(entries) > MAX_FILES:
+        raise EvidenceError(f"The attached files have more than {MAX_FILES} files.")
+    result = Result(name=", ".join(name for name, _data in files), files=len(entries), folders=len({str(PurePosixPath(e.path).parent) for e in entries if "/" in e.path}))
     rules = playbook().get("log_rules", [])
     hits: dict[int, dict] = {}
     dump_findings: dict[str, Finding] = {}
@@ -210,6 +231,11 @@ def analyze(name: str, data: bytes) -> Result:
         lowered = entry.path.lower()
         if "troubleshootdump" in lowered or analyzer.looks_like_troubleshoot_dump(text):
             for finding in analyzer.parse_troubleshoot(text).findings:
+                finding.evidence = [f"{entry.path}: {finding.evidence[0]}" if finding.evidence else entry.path]
+                finding.files, finding.count = [entry.path], 1
+                dump_findings.setdefault(finding.title, finding)
+        elif "technical-report" in lowered or REPORT_HEADER.search(text[:4000]):
+            for finding in analyzer.parse_report(text).findings:
                 finding.evidence = [f"{entry.path}: {finding.evidence[0]}" if finding.evidence else entry.path]
                 finding.files, finding.count = [entry.path], 1
                 dump_findings.setdefault(finding.title, finding)

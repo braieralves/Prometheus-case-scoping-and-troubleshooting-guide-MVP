@@ -115,6 +115,24 @@ test("screenshots from the file picker and the clipboard are sent to the evidenc
   assert.equal(uploads().length, 2);
 });
 
+test("files are only attached until the engineer sends the next message, then they are analyzed with it", async () => {
+  const { get, context, calls, holder } = await setup();
+  await get("file").events.change({ target: { files: [{ name: "mdsd.err", size: 4096 }, { name: "logs.zip", size: 2048 }], value: "x" } });
+  assert.equal(calls.filter((c) => c.url.startsWith("/api/upload")).length, 2);
+  assert.equal(calls.filter((c) => c.url === "/api/chat").length, 0, "attaching starts no analysis");
+  const tray = get("attachments");
+  assert.equal(tray.hidden, false);
+  assert.match(tray.innerHTML, /mdsd\.err \(4 KB\)/);
+  assert.match(tray.innerHTML, /logs\.zip \(2 KB\)/);
+  await tray.events.click({ target: { dataset: { index: "0" } } });
+  assert.doesNotMatch(tray.innerHTML, /mdsd\.err/);
+  assert.ok(calls.some((c) => c.url === "/api/upload/remove?case=existing-case&name=mdsd.err"));
+  holder.chat = { ok: true, json: async () => ({ caseId: "existing-case", summary: { progress: 3 }, messages: [{ text: "scope", ai: true }] }) };
+  await vm.runInContext('send("review these", "", "")', context);
+  assert.match(get("messages").children.find((m) => m.className === "msg user" && /logs\.zip/.test(m.textContent)).textContent, /📎 logs\.zip \(2 KB\)\nreview these/);
+  assert.equal(tray.hidden, true, "the files are consumed by the message");
+});
+
 test("the AI menu lists the models, shows the one in use and switches it", async () => {
   const on = await setup();
   const menu = on.get("aiModel");

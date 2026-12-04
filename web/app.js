@@ -16,6 +16,7 @@ function applyChrome(summary) {
   document.querySelectorAll("[data-i18n-title]").forEach((el) => { if (ui[el.dataset.i18nTitle]) el.title = ui[el.dataset.i18nTitle]; });
   document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => { if (ui[el.dataset.i18nPlaceholder]) el.placeholder = ui[el.dataset.i18nPlaceholder]; });
   if ($("syncBtn").disabled) $("syncBtn").textContent = t("syncing", "Syncing...");
+  renderAttachments();
 }
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -148,13 +149,16 @@ async function send(text, action, label) {
   if (busy) return;
   busy = true; sendBtn.disabled = true;
   let research = false;
+  const files = action ? [] : attachments.slice();
   try {
-    const shown = text || label;
+    const sizeKb = (f) => Math.max(1, Math.round(f.size / 1024)) + " KB";
+    const shown = [files.map((f) => "📎 " + f.name + " (" + sizeKb(f) + ")").join("\n"), text || label].filter(Boolean).join("\n");
     if (shown) addMessage("user", shown.length > 1500 ? shown.slice(0, 1500) + "\n" + t("characters_sent", "... ({n} characters sent)").replace("{n}", shown.length) : shown);
     quickEl.innerHTML = "";
     typingEl.hidden = false;
     messagesEl.scrollTop = messagesEl.scrollHeight;
     const data = await api({ caseId, message: text || "", action: action || "" });
+    if (files.length) { attachments.length = 0; renderAttachments(); }
     typingEl.hidden = true;
     caseId = data.caseId; localStorage.setItem("escalationCaseId", caseId);
     renderSummary(data.summary);
@@ -179,48 +183,60 @@ async function startNewCase() {
 $("composer").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = inputEl.value.trim();
-  if (!text) return;
+  if (!text && !attachments.length) return;
   inputEl.value = "";
   send(text, "", "");
 });
 inputEl.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); } });
-async function uploadArchive(file) {
-  if (busy || !caseId) return;
-  busy = true; sendBtn.disabled = true;
-  let research = false;
+
+// Files the customer provided are only attached here; they are analyzed together with the engineer's next message.
+const attachments = [];
+const trayEl = $("attachments");
+
+function renderAttachments() {
+  trayEl.hidden = !attachments.length;
+  const remove = esc(t("remove_attachment", "Remove"));
+  trayEl.innerHTML = attachments.map((f, i) => '<span class="chip"><span class="chip-name">' + esc(f.name) + " (" + Math.max(1, Math.round(f.size / 1024)) + ' KB)</span>' +
+    '<button type="button" class="chip-x" data-index="' + i + '" title="' + remove + '" aria-label="' + remove + '">×</button></span>').join("");
+  inputEl.placeholder = attachments.length
+    ? t("attach_placeholder", "Files attached. Tell me what to do with them, then press Send.")
+    : t("input_placeholder", "Type here. Enter to send, Shift+Enter for a new line.");
+}
+
+async function attachFile(file) {
+  if (!caseId) return;
   try {
-    addMessage("user", file.name + " (" + Math.max(1, Math.round(file.size / 1024)) + " KB)");
-    quickEl.innerHTML = "";
-    typingEl.hidden = false;
     const res = await fetch("/api/upload?case=" + encodeURIComponent(caseId) + "&name=" + encodeURIComponent(file.name),
       { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
     const data = await res.json();
-    typingEl.hidden = true;
     if (!res.ok) throw new Error(data.error || "Upload failed");
-    renderSummary(data.summary);
-    await playMessages(data.messages);
-    research = !!data.research;
+    const same = attachments.findIndex((a) => a.name === file.name);
+    if (same >= 0) attachments.splice(same, 1);
+    attachments.push({ name: file.name, size: file.size });
+    renderAttachments();
   } catch (error) {
-    typingEl.hidden = true;
     addMessage("assistant", t("error_prefix", "Something went wrong: ") + error.message);
-  } finally {
-    busy = false; sendBtn.disabled = false; inputEl.focus();
   }
-  if (research) runResearch();
 }
 
+trayEl.addEventListener("click", async (e) => {
+  const index = e.target && e.target.dataset ? e.target.dataset.index : undefined;
+  if (index === undefined || !attachments[index]) return;
+  const [gone] = attachments.splice(Number(index), 1);
+  renderAttachments();
+  try { await fetch("/api/upload/remove?case=" + encodeURIComponent(caseId) + "&name=" + encodeURIComponent(gone.name), { method: "POST" }); } catch (error) { /* the next message re-checks the list */ }
+});
+
 $("file").addEventListener("change", async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
+  const picked = [...(e.target.files || [])];
   e.target.value = "";
-  if (/\.(zip|tar|tgz|gz|png|jpe?g|gif|bmp|webp)$/i.test(file.name)) return uploadArchive(file);
-  send(await file.text(), "", "");
+  for (const file of picked) await attachFile(file);
 });
 inputEl.addEventListener("paste", (e) => {
   const image = [...(e.clipboardData ? e.clipboardData.files : [])].find((f) => f.type.startsWith("image/"));
   if (!image) return;
   e.preventDefault();
-  uploadArchive(image);
+  attachFile(image);
 });
 $("newBtn").addEventListener("click", startNewCase);
 

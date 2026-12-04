@@ -18,12 +18,14 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 CASE_ID = re.compile(r"^[a-f0-9]{10}$")
 MAX_BODY = 2_000_000
 MAX_UPLOAD = 100 * 1024 * 1024
+MAX_ATTACHED = 200 * 1024 * 1024
 
 
 class AppState:
     def __init__(self) -> None:
         self.engine = Engine(report_builder=report.build, brain=brain.default())
         self.cases: dict[str, Case] = {}
+        self.attached: dict[str, list[tuple[str, bytes]]] = {}  # customer files waiting for the engineer's next message; kept in memory only
         self.lock = threading.Lock()
 
     def get(self, case_id: str | None) -> tuple[Case, bool]:
@@ -93,6 +95,8 @@ def make_handler(state: AppState):
                 case = state.cases.get(case_id)
                 if case is None:
                     return self._json(HTTPStatus.NOT_FOUND, {"error": "Unknown case."})
+                with state.lock:
+                    state.attached.pop(case_id, None)  # the page was reloaded: files attached earlier are no longer shown, so they are not analyzed
                 return self._json(HTTPStatus.OK, {"caseId": case.id, "stage": case.stage, "transcript": case.transcript, "summary": state.engine.summary(case)})
             return self._json(HTTPStatus.NOT_FOUND, {"error": "Not found."})
 
@@ -125,11 +129,24 @@ def make_handler(state: AppState):
                 data = self._read_body(MAX_UPLOAD)
                 if data is None:
                     return self._json(HTTPStatus.BAD_REQUEST, {"error": "The upload is empty or larger than 100 MB."})
-                case = state.cases[case_id]
                 with state.lock:
-                    messages = state.engine.analyze_archive(case, name, data)
-                    state.save(case)
-                return self._json(HTTPStatus.OK, {"caseId": case.id, "stage": case.stage, "messages": messages, "summary": state.engine.summary(case), "research": case.research_pending})
+                    waiting = state.attached.setdefault(case_id, [])
+                    if sum(len(item) for _name, item in waiting) + len(data) > MAX_ATTACHED:
+                        return self._json(HTTPStatus.BAD_REQUEST, {"error": "The attached files are larger than 200 MB together."})
+                    waiting[:] = [item for item in waiting if item[0] != name] + [(name, data)]
+                    names = [item[0] for item in waiting]
+                # The file is only attached: it is analyzed with the engineer's next message.
+                return self._json(HTTPStatus.OK, {"caseId": case_id, "attached": names})
+            if parsed.path == "/api/upload/remove":
+                query = parse_qs(parsed.query)
+                case_id = (query.get("case") or [""])[0]
+                name = re.sub(r"[^\w.\- ]", "_", Path((query.get("name") or [""])[0]).name)[:120]
+                if not CASE_ID.match(case_id):
+                    return self._json(HTTPStatus.BAD_REQUEST, {"error": "Invalid case id."})
+                with state.lock:
+                    waiting = [item for item in state.attached.get(case_id, []) if item[0] != name]
+                    state.attached[case_id] = waiting
+                return self._json(HTTPStatus.OK, {"caseId": case_id, "attached": [item[0] for item in waiting]})
             payload = self._read_json()
             if payload is None:
                 return self._json(HTTPStatus.BAD_REQUEST, {"error": "Invalid or too large JSON body."})
@@ -151,7 +168,10 @@ def make_handler(state: AppState):
                     return self._json(HTTPStatus.BAD_REQUEST, {"error": "Invalid case id."})
                 case, created = state.get(case_id)
                 with state.lock:
-                    if created or (not case.transcript and not payload.get("message") and not payload.get("action")):
+                    files = state.attached.pop(case.id, []) if not payload.get("action") else []
+                    if files and not created:
+                        messages = state.engine.reply(case, str(payload.get("message", "")), str(payload.get("action", "")), files)
+                    elif created or (not case.transcript and not payload.get("message") and not payload.get("action")):
                         messages = state.engine.start(case)
                     else:
                         messages = state.engine.reply(case, str(payload.get("message", "")), str(payload.get("action", "")))

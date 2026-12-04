@@ -230,7 +230,7 @@
      "weights": {"all_default": 3, "partial_default": 1, "custom": 1},
      "boost": {"private_network": 3, "firewall_proxy": 5, "conn_refused": 4, "https_proxy": 3, "default_ok": -4},
      "why": "The collector must reach the DCE ingestion endpoint and the Microsoft Entra / Azure Monitor endpoints. Firewalls, NSGs, proxies and private cluster egress rules commonly block them, producing 'connection error', 'connection refused' or 'Unavailable' in mdsd.err.",
-     "confirm": ["kubectl exec -it <ama-metrics pod> -n kube-system -c prometheus-collector -- /bin/bash, then cat /opt/microsoft/linuxmonagent/mdsd.err", "Compare the AKS outbound rules and the customer's firewall rules with the required Azure Monitor endpoints"],
+     "confirm": ["kubectl exec -it <ama-metrics pod> -n kube-system -c prometheus-collector -- /bin/bash, then cat /opt/microsoft/linuxmonagent/mdsd.err. The files mdsd.info and mdsd.warn in the same folder also provide important information, and so do the logs of the prometheus-collector container of the ama-metrics pods: kubectl logs <ama-metrics pod> -n kube-system -c prometheus-collector", "Compare the AKS outbound rules and the customer's firewall rules with the required Azure Monitor endpoints"],
      "wiki": ["tsgFirewall", "htLogs"], "docs": ["egress", "httpProxy", "dce"], "known_issues": ["156845", "28573"],
      "script_findings": "Network, DNS or TLS errors while scraping or sending data",
     "ask": ["Whether the cluster is private or has a firewall, proxy, NSG or UDR on the outbound path, whether TLS inspection is enabled, and the outbound rules that apply to the cluster subnet.",

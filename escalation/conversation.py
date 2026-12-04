@@ -31,6 +31,10 @@ NONE_WORDS = re.compile(i18n.combine(r"\b(no|none|nothing|not at all|missing too
 OK_WORDS = re.compile(i18n.combine(r"\b(yes|yep|fine|working|ok|okay|healthy|flowing|visible|collected|arriv\w+)\b", "ok_words"), re.I)
 SOME_WORDS = re.compile(i18n.combine(r"\b(some|partial|partly|only)\b", "some_words"), re.I)
 LONG_TEXT = 800
+RESOLUTION = re.compile(i18n.combine(
+    r"\b(?:how\s+(?:do|can|could|should|to)\s+(?:i\s+|we\s+|you\s+)?(?:fix|solve|resolve|repair)|what(?:'s|\s+is)\s+the\s+(?:fix|solution|resolution|workaround)|"
+    r"(?:give|tell|show|suggest)\s+(?:me\s+)?(?:a\s+|the\s+)?(?:fix|solution|resolution|workaround)|(?:fix|solve|resolve)\s+(?:it|this|the\s+(?:issue|problem|case))|"
+    r"what\s+(?:should|do)\s+(?:i|we)\s+do\s+to\s+(?:fix|solve|resolve)|root\s+cause)\b", "resolution"), re.I)
 DONT_KNOW = re.compile(r"\b(?:i\s*(?:do\s*not|don'?t)\s*know|not\s+sure|no\s+idea|dunno|unsure|unknown|n[aã]o\s+sei|no\s+s[eé]|ni\s+idea|je\s+ne\s+sais\s+pas|je\s+sais\s+pas|"
                        r"wei(?:ss|ß)\s+(?:ich\s+)?nicht|keine\s+ahnung|non\s+so|boh)\b|لا\s+أ?عرف|لست\s+متأكد|مش\s+عارف", re.I)
 
@@ -167,15 +171,20 @@ class Engine:
         case.stage = "understanding"
         return self._record(case, out)
 
-    def reply(self, case: Case, text: str = "", action: str = "") -> list[dict]:
+    def reply(self, case: Case, text: str = "", action: str = "", files: list[tuple[str, bytes]] | None = None) -> list[dict]:
         i18n.set_language(case.language)
         text = (text or "").strip()
+        if files:
+            case.transcript.append({"role": "user", "text": (text + "\n" if text else "") + "Attached: " + ", ".join(name for name, _data in files)})
+            return self.analyze_files(case, files, text)
         if text:
             case.transcript.append({"role": "user", "text": text})
         if action.startswith("lang:"):
             return self._record(case, self._choose_language(case, action.split(":", 1)[1]))
         if case.pending_language:
             return self._record(case, self._answer_language(case, text, action))
+        if text and not action and case.stage == "analysis" and len(text) < LONG_TEXT and RESOLUTION.search(text) and not REPORT.search(text):
+            return self._record(case, self._resolution_reply(case))
         notice: list[dict] = []
         if self.brain and text and not action:
             if self.brain.looks_like_evidence(text):
@@ -459,7 +468,7 @@ class Engine:
     # ------------------------------------------------------------------ analysis of what the customer sends back
     def _analysis(self, case: Case, text: str, action: str) -> list[dict]:
         if action == "have_results":
-            return [msg(_("Paste the content of `technical-report.txt` or `TroubleshootDump.txt` (or the key findings and any log lines) in the box, or use **Upload evidence**."))]
+            return [msg(_("Paste the content of `technical-report.txt` or `TroubleshootDump.txt` (or the key findings and any log lines) in the box, or attach the files the customer provided."))]
         if not text:
             return [msg(_("Paste the technical report or the findings to interpret, or describe what the customer found."))]
         if analyzer.looks_like_report(text) or analyzer.looks_like_troubleshoot_dump(text):
@@ -480,6 +489,11 @@ class Engine:
             out.append(msg(_("Noted. Paste `technical-report.txt` or the customer's command outputs to have them interpreted, or generate the technical report now.")))
         out[-1]["quickReplies"] = [{"label": _("Generate the technical report"), "value": "report"}]
         return out
+
+    def _resolution_reply(self, case: Case) -> list[dict]:
+        """The engineer asks for the fix: stay within the purpose of the guide (scope the case, first checks, what to ask the customer)."""
+        text = _("This guide scopes the case and prepares the first analysis: it does not troubleshoot or resolve the issue. For this case it gives you the likely causes with their first checks and links, the message to send to the customer, and the technical report. For the fix itself, follow the linked wiki pages and public documentation.")
+        return [msg(text, [(_("Show the full evidence checklist"), "checklist"), (_("Generate the technical report"), "report")])]
 
     def _ranking_lines(self, ranking: list[Ranked]) -> str:
         return "\n".join(f"{i}. {r.title}" for i, r in enumerate(ranking, 1))
@@ -506,16 +520,11 @@ class Engine:
             line = f"- **[{finding.severity}] {finding.title}**"
             if finding.meaning:
                 line += f": {self._first_sentence(finding.meaning, 160)}"
-            if finding.next_steps:
-                line += f"\n  {_('Next steps:')} {finding.next_steps[0]}"
             lines.append(line)
         if lines:
             out[0]["text"] += "\n" + "\n".join(lines)
         else:
             out[0]["text"] += "\n" + _("No failure was reported. Check the collected logs next (`mdsd.err`, the `prometheus-collector` log) and the scrape configuration.")
-        ranking = self._ranking(case)
-        out.append(msg(_("With that evidence, the updated order of causes:") + "\n" + self._ranking_lines(ranking[:3])
-                       + "\n\n" + _("Start with: **{cause}**.", cause=ranking[0].title), [(_("Generate the technical report"), "report")]))
         return out + self.scope_messages(case) + self.requests_messages(case)
 
     def _search(self, text: str) -> str:
@@ -532,13 +541,24 @@ class Engine:
         return "\n".join(results[:3])
 
     def analyze_archive(self, case: Case, name: str, data: bytes) -> list[dict]:
-        """Analyzes an uploaded archive of evidence (zip, tar, gz): folders, subfolders and files."""
+        """Analyzes one attached file (archive, log, text file or screenshot)."""
         i18n.set_language(case.language)
         case.transcript.append({"role": "user", "text": name})
+        return self.analyze_files(case, [(name, data)])
+
+    def analyze_files(self, case: Case, files: list[tuple[str, bytes]], text: str = "") -> list[dict]:
+        """Analyzes the files the customer provided (zip, tar, gz, logs, text, templates, screenshots) as one body of evidence.
+
+        The answer scopes the case and suggests the first checks and what to ask the customer next; it does not continue the investigation.
+        """
+        i18n.set_language(case.language)
         try:
-            result = evidence.analyze(name, data)
+            result = evidence.analyze_files(files)
         except evidence.EvidenceError as error:
             return self._record(case, [msg(_("The archive could not be analyzed: {reason}", reason=str(error)))])
+        name = result.name
+        if text:
+            self._merge(case, text)
         self._merge_resource_ids(case, result.resource_ids)
         analyzed = [image for image in result.images if image.status == "analyzed"]
         known = {(image["path"], image["summary"]) for image in case.images}
@@ -555,29 +575,16 @@ class Engine:
             shown_files = ", ".join(f"`{f}`" for f in result.key_files[:8])
             header += "\n" + _("Key files found: {items}.", items=shown_files + (" " + _("(+{count} more)", count=len(result.key_files) - 8) if len(result.key_files) > 8 else ""))
         header += self._image_notes(result.images)
-        problems = [f for f in result.findings if f.severity in ("CRITICAL", "WARNING")] or result.findings
-        seen: set[str] = set()
-        lines = [self._finding_block(f, seen) for f in problems[:8]]
-        if len(problems) > 8:
-            lines.append(_("{count} more findings are in the technical report.", count=len(problems) - 8))
-        if lines:
-            body = "\n\n" + "\n\n".join(lines)
-        elif analyzed:
-            body = ""
-        else:
-            body = "\n" + _("No known problem pattern was found in the files. Check the logs manually (`mdsd.err`, the `prometheus-collector` log) and ask the customer for what is missing from the request list.")
-        out = [msg(header + body)]
+        if not result.findings and not analyzed:
+            header += "\n" + _("No known problem pattern was found in the files. Check the logs manually (`mdsd.err`, the `prometheus-collector` log) and ask the customer for what is missing from the request list.")
+        out = [msg(header)]
         plan_follows = bool(analyzed) and case.stage != "analysis" and not case.reported
         if result.findings:
             case.findings = [f.__dict__ for f in result.findings]
             case.evidence = analyzer.evidence_by_hypothesis(analyzer.ParsedReport(result.findings, None, None, None, True))
             case.scope = {"components": result.components, "pods": result.pods, "files": result.files}
-            ranking = self._ranking(case)
-            if not plan_follows:
-                out.append(msg(_("With that evidence, the updated order of causes:") + "\n" + self._ranking_lines(ranking[:3])
-                               + "\n\n" + _("Start with: **{cause}**.", cause=ranking[0].title), [(_("Generate the technical report"), "report")]))
-                if result.files > len(result.images):
-                    out += self.scope_messages(case) + self.requests_messages(case)
+            if not plan_follows and result.files > len(result.images):
+                out += self.scope_messages(case) + self.requests_messages(case)
         elif result.resource_ids or analyzed:
             out[-1]["quickReplies"] = [{"label": _("Generate the technical report"), "value": "report"}]
         if analyzed:
@@ -699,10 +706,25 @@ class Engine:
                 lines.extend(self.cause_lines(item))
         return "\n".join(lines)
 
+    def _suggestions(self, case: Case) -> str:
+        """Where to look first for the causes the evidence supports (suggestions only; the guide does not continue the investigation)."""
+        ranking = self._ranking(case)
+        explained = customer_requests.config_unreachable(case)
+        items = [r for r in ranking if r.id in case.evidence and not (explained and r.id == "dcr")][:2] or ranking[:2]
+        lines: list[str] = []
+        for number, item in enumerate(items, 1):
+            lines.append(f"\n**{number}. {item.title}**")
+            lines.extend(self.cause_lines(item))
+        network = next((h for h in playbook()["hypotheses"] if h["id"] == "network"), None)
+        if network and network.get("confirm") and all(item.id != "network" for item in items):
+            lines.append("\n**" + _("Where to look first in the cluster logs") + f"**\n- {_('Check:')} {network['confirm'][0]}")
+        return "\n".join(lines)
+
     def scope_messages(self, case: Case) -> list[dict]:
         if not case.findings:
             return []
-        return [msg("**" + _("Troubleshooting scope (from the evidence)") + "**\n" + self.evidence_scope(case))]
+        return [msg("**" + _("Troubleshooting scope (from the evidence)") + "**\n" + self.evidence_scope(case, focus=False)
+                    + "\n\n**" + _("Suggestions for the first checks") + "**\n" + self._suggestions(case).lstrip("\n"))]
 
     # ------------------------------------------------------------------ report
     def _report(self, case: Case) -> list[dict]:

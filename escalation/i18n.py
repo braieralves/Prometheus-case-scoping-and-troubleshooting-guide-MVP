@@ -259,7 +259,7 @@ def template(book: dict) -> dict:
             "flags": {name: "" for name in FLAGS},
             "scenario_hints": {name: [] for name in SCENARIO_HINTS},
             "negation": "", "conjunction": "", "yes": "", "no": "", "done": "", "report": "", "restart": "",
-            "none_words": "", "ok_words": "", "some_words": "", "healthy": "", "broken": "", "default_ok": "",
+            "none_words": "", "ok_words": "", "some_words": "", "healthy": "", "broken": "", "default_ok": "", "resolution": "",
         },
     }
 
