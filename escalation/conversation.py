@@ -400,9 +400,8 @@ class Engine:
         """The first message for the customer, ready to copy."""
         text = ("**" + _("Draft message to the customer") + "**\n\n"
                 + (_("It quotes the log messages that were found and asks only for what the evidence calls for.") + "\n\n" if case.findings else "")
-                + "```text\n" + customer_requests.first_message(case) + "\n```\n\n"
-                + _("When the customer replies, paste the results here, or generate the technical report now."))
-        buttons = [(_("Generate the technical report"), "report"), (_("I have results to share"), "have_results"), (_("Show the full evidence checklist"), "checklist")]
+                + "```text\n" + customer_requests.first_message(case) + "\n```")
+        buttons = [(_("Generate the technical report"), "report"), (_("Show the full evidence checklist"), "checklist")]
         if case.guessed:
             buttons += [(_("Continue with {scenario}", scenario=self._scenario_label(key)), f"scenario:{key}") for key in playbook()["scenarios"] if key != case.scenario]
         return [msg(text, buttons)]
@@ -467,8 +466,6 @@ class Engine:
         return _("**What to ask the customer** (so you're not guessing):") + "\n" + "\n".join(f"- {item['q']}" for item in self.questions_for(case))
     # ------------------------------------------------------------------ analysis of what the customer sends back
     def _analysis(self, case: Case, text: str, action: str) -> list[dict]:
-        if action == "have_results":
-            return [msg(_("Paste the content of `technical-report.txt` or `TroubleshootDump.txt` (or the key findings and any log lines) in the box, or attach the files the customer provided."))]
         if not text:
             return [msg(_("Paste the technical report or the findings to interpret, or describe what the customer found."))]
         if analyzer.looks_like_report(text) or analyzer.looks_like_troubleshoot_dump(text):
@@ -486,7 +483,7 @@ class Engine:
         if hits:
             out.append(msg(_("Related wiki and documentation:") + "\n" + hits))
         if not out:
-            out.append(msg(_("Noted. Paste `technical-report.txt` or the customer's command outputs to have them interpreted, or generate the technical report now.")))
+            out.append(msg(_("Noted. Attach the files the customer provided to update the scope of the case, or generate the technical report.")))
         out[-1]["quickReplies"] = [{"label": _("Generate the technical report"), "value": "report"}]
         return out
 

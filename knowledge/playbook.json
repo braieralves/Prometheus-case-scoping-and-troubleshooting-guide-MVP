@@ -153,7 +153,7 @@
        {"what": "Azure Monitor workspace > Metrics: **Active Time Series % Utilization** and **Events Per Minute Ingested % Utilization** (and the matching limits), last 24 hours and 7 days", "how": "Utilization at or above 100% means throttling (see the limits TSG)."},
        {"what": "Cluster monitoring status: cluster > Monitor settings > Managed Prometheus enabled and the selected workspace", "platforms": ["aks"], "how": "Portal: AKS cluster > Monitor > Monitor Settings (or Insights > Configure monitoring).", "extra": true},
        {"what": "Cluster extensions page showing the `azuremonitor-metrics` extension and its provisioning state", "platforms": ["arc"], "how": "Portal: connected cluster > Extensions.", "extra": true},
-       {"what": "The Prometheus UI **Targets** page of the collector pod showing the custom job, its state and last error", "scope": "custom", "how": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090`, then open `http://localhost:9090/targets`."}
+       {"what": "The Prometheus UI **Targets** page of the collector pod showing the custom job, its state and last error", "scope": "custom", "how": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090`, then open `http://localhost:9090/targets`. Run it for both ama-metrics pods."}
      ]},
     {"id": "cluster_config", "fallback": true, "title": "Cluster state and configuration (kubectl, redact secrets first)",
      "intro": "These are the cluster-side checks from the wiki pre-checks and the public troubleshooting guide. Ask the customer to save the output as text files.",
@@ -183,12 +183,12 @@
      "intro": "For custom metrics we need the exact configuration and proof that the application exposes the metric.",
      "docs": ["scrapeConfigMap", "scrapeCrd", "scrapeConfig"], "wiki": ["labConfigMap", "labPodMonitor"],
      "items": [
-       {"what": "The custom scrape ConfigMaps", "msg": "The custom scrape configuration: `kubectl get configmap ama-metrics-prometheus-config -n kube-system -o yaml` and any PodMonitor or ServiceMonitor YAML, plus the output of the target's `/metrics` endpoint for the missing metric.", "how": "`kubectl get configmap ama-metrics-prometheus-config -n kube-system -o yaml`, plus `ama-metrics-prometheus-config-node` and `ama-metrics-prometheus-config-node-windows` if used. The config must be under `data.prometheus-config`."},
+       {"what": "The custom scrape ConfigMaps", "msg": "The custom scrape configuration: `kubectl get configmap ama-metrics-prometheus-config -n kube-system -o yaml` and the PodMonitor and ServiceMonitor YAML: `kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A -o yaml`, plus the output of the target's `/metrics` endpoint for the missing metric.", "how": "`kubectl get configmap ama-metrics-prometheus-config -n kube-system -o yaml`, plus `ama-metrics-prometheus-config-node` and `ama-metrics-prometheus-config-node-windows` if used. The config must be under `data.prometheus-config`."},
        {"what": "PodMonitor and ServiceMonitor definitions (API group `azmonitoring.coreos.com`)", "how": "`kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A -o yaml`. Not supported on Arc-enabled Kubernetes per the known issue: verify before spending time here."},
        {"what": "The target workload: Service/Pod YAML with labels, port names and namespace", "how": "`kubectl get svc,pods -n <namespace> --show-labels` and `kubectl get svc <name> -n <namespace> -o yaml`. PodMonitor/ServiceMonitor selectors must match these labels."},
        {"what": "Proof that the endpoint exposes the metric", "how": "From inside the cluster: `curl http://<pod ip>:<port>/metrics | grep <metric name>`. Note the path, scheme (http or https), and any authentication the endpoint needs."},
        {"what": "Config parsing and target discovery logs", "how": "`kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader` and `-c targetallocator`; the collector log line that confirms the custom config was loaded."},
-       {"what": "The Prometheus UI `/config` and `/service-discovery` pages", "how": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090` then `http://localhost:9090/config` and `/service-discovery`. Custom jobs run in the replica pod, node jobs in the ama-metrics-node pods.", "extra": true},
+       {"what": "The Prometheus UI `/config` and `/service-discovery` pages", "how": "`kubectl port-forward <ama-metrics pod> -n kube-system 9090` then `http://localhost:9090/config` and `/service-discovery`. Run it for both ama-metrics pods. Custom jobs run in the replica pod, node jobs in the ama-metrics-node pods.", "extra": true},
        {"what": "The metric name, expected labels and the PromQL query used, plus any relabeling, keep list or minimal ingestion settings that could drop the series", "how": "Ask for the query as typed. Check `metric_relabel_configs` in the scrape job and the minimal ingestion profile in the settings ConfigMap."}
      ]}
   ],
@@ -291,9 +291,9 @@
      "weights": {"all_default": 0, "partial_default": 0, "custom": 5},
      "boost": {"custom_cfg": 4, "conn_refused": 3, "error_404": 4, "basic_auth": 3, "scrape_failed": 4},
      "why": "A custom job loads, but its target answers 'connection refused', HTTP 404/400 or requires authentication, so up=0 and no metrics are produced. Relabel configs can also filter the target out, and label/series limits can fail an entire scrape.",
-     "confirm": ["kubectl port-forward <ama-metrics pod> -n kube-system 9090, then open /config, /service-discovery and /targets (health, last error)", "kubectl get pods,svc,endpoints -n <target namespace>", "Check the metrics path (default /metrics), port, scheme and any auth"],
+     "confirm": ["kubectl port-forward <ama-metrics pod> -n kube-system 9090, then open /config, /service-discovery and /targets (health, last error). Run it for both ama-metrics pods", "kubectl get pods,svc,endpoints -n <target namespace>", "Check the metrics path (default /metrics), port, scheme and any auth"],
      "wiki": ["labConfigMap", "tsgCollection", "htLogs"], "docs": ["scrapeConfigMap", "scrapeConfig", "troubleshoot"], "known_issues": ["72874"],
-     "ask": ["A screenshot of the Prometheus UI Targets page (`kubectl port-forward <ama-metrics pod> -n kube-system 9090`) showing the custom job, its state and its last error.",
+     "ask": ["A screenshot of the Prometheus UI Targets page (`kubectl port-forward <ama-metrics pod> -n kube-system 9090`, run for both ama-metrics pods) showing the custom job, its state and its last error.",
             "From a pod in the cluster, the output of `curl` on the target's `/metrics` endpoint with the exact port, path and scheme (http or https), and any NetworkPolicy in the target namespace."],
     "script_findings": "Scrape targets are failing, so their metrics are missing / Custom scrape job(s) are configured"},
 
@@ -304,7 +304,7 @@
      "confirm": ["kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c config-reader (parsing errors)", "kubectl logs <ama-metrics-operator-targets pod> -n kube-system -c targetallocator", "kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A"],
      "wiki": ["labPodMonitor", "labConfigMap", "htLogs"], "docs": ["scrapeCrd", "scrapeConfigMap"], "known_issues": ["83574", "80173"],
      "script_findings": "Scrape configuration could not be parsed or validated",
-    "ask": ["The custom scrape ConfigMap (`kubectl get configmap ama-metrics-prometheus-config -n kube-system -o yaml`) and any PodMonitor or ServiceMonitor YAML.",
+    "ask": ["The custom scrape ConfigMap (`kubectl get configmap ama-metrics-prometheus-config -n kube-system -o yaml`) and the PodMonitor and ServiceMonitor YAML (`kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A -o yaml`).",
             "The log of the operator pod, with the config parsing and the target discovery: `kubectl logs <ama-metrics-operator-targets pod> -n kube-system`."]},
 
     {"id": "label_limits", "public": "Label names over 511 characters, label values over 1023 characters or more than 63 labels per series fail the whole scrape job (up=0); labels that differ only in case are dropped as duplicates.", "title": "Label, series or case-sensitivity limits drop the series or fail the scrape",

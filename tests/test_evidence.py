@@ -284,6 +284,13 @@ class ConversationTests(unittest.TestCase):
         self.assertNotEqual(custom, everything)
         self.assertIn("please also send", everything)
         self.assertIn("please also send", custom)
+        self.assertIn("kubectl get podmonitors.azmonitoring.coreos.com,servicemonitors.azmonitoring.coreos.com -A -o yaml", custom)
+        self.assertIn("run for both ama-metrics pods", custom)
+
+        case = Case()
+        self.engine.start(case)
+        text = "\n".join(m["text"] for m in self.engine.reply(case, "Custom redis metrics are missing on AKS but the default metrics work"))
+        self.assertNotIn("paste the results here", text)
 
 
 class ServerTests(unittest.TestCase):
