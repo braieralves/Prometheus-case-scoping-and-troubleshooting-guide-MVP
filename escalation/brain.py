@@ -18,7 +18,7 @@ from .reasoning import FLAG_LABELS, rank
 HISTORY = 12
 MAX_MESSAGE = 3500
 MAX_ENTRY = 600
-ACTIONS = ("chat", "show_plan", "show_requests", "generate_report", "restart")
+ACTIONS = ("chat", "show_plan", "show_requests", "show_scope", "show_checklist", "generate_report", "restart")
 NAME = re.compile(r"[A-Za-z_:][\w:.\-/]{2,80}")
 
 SYSTEM = """You are the Prometheus Case Guide: a friendly colleague who helps a Microsoft support engineer with the FIRST ANALYSIS of cases where Prometheus metrics are missing in Azure Monitor managed Prometheus (AKS and Azure Arc-enabled Kubernetes).
@@ -45,7 +45,8 @@ What you know
 
 What the app does for you
 - When you choose the action "show_plan", the app appends under your message: the scenario with how to start, the most likely causes with their first checks and wiki and documentation links, two wiki pages on network causes and the ready-to-copy first message for the customer (the case scope in the DAS scoping template is shown only when the engineer presses the "Show the case scope" button, so never mention it as already shown). When the screenshots come from a dashboard, the app also tells the engineer to collect a HAR file, so do not repeat that. So do not repeat any of that: write a short lead-in that says what you understood and assumed, and what the engineer will find below.
-- "show_requests" shows only the draft message for the customer again. "generate_report" creates the technical report when the engineer asks for it. "restart" starts a new case when they ask for one. Otherwise use "chat".
+- "show_requests" shows only the draft message for the customer again (use it when the engineer asks for the message, mail or reply for the customer). "show_scope" shows the case scope in the DAS scoping template; add "format": "html" when the engineer wants it as HTML (for example to paste in DFM), otherwise "text". "show_checklist" shows the full list of questions and evidence to collect. "generate_report" creates the technical report. "restart" starts a new case. Otherwise use "chat".
+- The engineer asks for these in their own words, in any language, with abbreviations (cx means customer): understand what they mean and pick the matching action. When you choose one of these actions, keep the reply to ONE short sentence and do not repeat the content, which the app shows below it.
 
 Answer with ONE JSON object and nothing else:
 {{"reply": "your message to the engineer (markdown allowed)",
@@ -53,7 +54,8 @@ Answer with ONE JSON object and nothing else:
    "platform": "aks | arc | null", "default_metrics": "ok | partial | none | unsure | null",
    "missing_metrics": ["metric names the customer says are missing"], "working_metrics": ["metric names that work"], "jobs": ["job names"],
    "signals": ["only keys from SIGNALS that the engineer's words support"]}},
- "action": "chat | show_plan | show_requests | generate_report | restart",
+ "action": "chat | show_plan | show_requests | show_scope | show_checklist | generate_report | restart",
+ "format": "text | html (only for show_scope)",
  "suggestions": ["only when you asked the one allowed question: up to 3 short possible answers; otherwise []"]}}
 Use null or [] for anything the conversation does not say. Update the understanding with everything known so far, not only the last message.
 
@@ -163,11 +165,12 @@ class Brain:
         reply = str((data or {}).get("reply") or (raw if data is None else "")).strip()
         if not reply:
             return None
-        case.issue_texts.append(text)
-        engine._merge(case, text)
+        action = data.get("action") if data and data.get("action") in ACTIONS else "chat"
+        if action not in ("show_scope", "show_checklist", "show_requests", "generate_report", "restart"):  # a request for output is not part of the issue
+            case.issue_texts.append(text)
+            engine._merge(case, text)
         if data:
             self._apply(case, data.get("understanding"))
-        action = data.get("action") if data and data.get("action") in ACTIONS else "chat"
         if action == "show_plan" and not (case.scenario or case.suggested):
             action = "chat"
         if case.scenario is None and case.suggested and action in ("show_plan", "show_requests"):
@@ -181,6 +184,10 @@ class Brain:
         elif action == "show_requests":
             case.stage = "analysis"
             out += engine.requests_messages(case)
+        elif action == "show_scope":
+            out += engine.case_scope_messages(case, html=str(data.get("format", "")).lower() == "html")
+        elif action == "show_checklist":
+            out += engine.checklist_messages(case)
         elif action == "generate_report":
             out += engine._dispatch(case, "", "report")
         elif action == "restart":

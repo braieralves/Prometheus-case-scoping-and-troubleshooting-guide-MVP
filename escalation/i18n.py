@@ -178,7 +178,7 @@ def language_of(text: str) -> str:
 STOPWORDS = {
     "en": "the and is are was were this that with for not from have has had but they their there what when where which would could should about because while been being into only some "
           "metrics missing customer cluster cannot can't doesn't don't no data all after before still also does to of it my me our your how show give generate create paste scope checklist "
-          "please send html table format need want can".split(),
+          "please send html table format need want can cx".split(),
     "pt": "o a os as um uma de do da dos das em no na nos nas que não nao com para por mais mas foi são sao está esta estão estao eu você voce ele ela eles elas isso isto muito também tambem "
           "cliente métricas metricas ainda depois antes tem têm tinha pelo pela seu sua nosso quando onde porque como já ja só so olá ola obrigado preciso "
           "gere gerar escopo colar mostre mostrar relatório relatorio resumo preciso quero".split(),
@@ -265,7 +265,7 @@ def template(book: dict) -> dict:
             "flags": {name: "" for name in FLAGS},
             "scenario_hints": {name: [] for name in SCENARIO_HINTS},
             "negation": "", "conjunction": "", "yes": "", "no": "", "done": "", "report": "", "restart": "",
-            "none_words": "", "ok_words": "", "some_words": "", "healthy": "", "broken": "", "default_ok": "", "resolution": "",
+            "none_words": "", "ok_words": "", "some_words": "", "healthy": "", "broken": "", "default_ok": "", "resolution": "", "scope": "", "checklist": "", "message": "",
         },
     }
 

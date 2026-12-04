@@ -308,5 +308,21 @@ class StatusEndpointTests(unittest.TestCase):
             httpd.server_close()
 
 
+_lookup_patch = None
+
+
+def setUpModule():
+    # The deeper look (and with it the order of the draft message) depends on cached documentation: these tests do not.
+    global _lookup_patch
+    from unittest.mock import patch as _patch
+    from escalation import research as _research
+    _lookup_patch = _patch.object(_research, "available", return_value=False)
+    _lookup_patch.start()
+
+
+def tearDownModule():
+    _lookup_patch.stop()
+
+
 if __name__ == "__main__":
     unittest.main()

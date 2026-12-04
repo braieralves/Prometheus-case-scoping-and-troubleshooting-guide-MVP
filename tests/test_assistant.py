@@ -212,10 +212,9 @@ class ConversationTests(unittest.TestCase):
         out = self.engine.reply(self.case, "We enabled Managed Prometheus on Arc-enabled Kubernetes but there is no data at all")
         self.assertIn("checklist", [q["value"] for q in out[-1]["quickReplies"]])
         text = texts(self.engine.reply(self.case, action="checklist"))
-        for expected in ("What to ask the customer", "Resource identifiers", "Cluster state and configuration", "Azure resource configuration",
-                         "az connectedk8s show", "az k8s-extension show", "az monitor data-collection rule association list", "DCR and DCE resource IDs"):
+        for expected in ("Evidence checklist for this case", "Essentials", "az connectedk8s show", "az monitor data-collection rule association list", "DCR, DCR association or DCE"):
             self.assertIn(expected, text)
-        self.assertNotIn("az aks show", text)
+        self.assertNotIn("Resource identifiers", text, "the checklist follows the causes of this case, not the generic list of everything")
 
     def test_an_unclear_description_still_gets_a_plan_with_a_way_to_switch_scenario(self):
         self.engine.start(self.case)
@@ -355,6 +354,22 @@ class ServerTests(unittest.TestCase):
             thread.join(timeout=10)
             report.CASES_DIR = original
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+_lookup_patch = None
+
+
+def setUpModule():
+    # The deeper look (and with it the order of the draft message) depends on cached documentation: these tests do not.
+    global _lookup_patch
+    from unittest.mock import patch as _patch
+    from escalation import research as _research
+    _lookup_patch = _patch.object(_research, "available", return_value=False)
+    _lookup_patch.start()
+
+
+def tearDownModule():
+    _lookup_patch.stop()
 
 
 if __name__ == "__main__":

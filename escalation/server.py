@@ -161,7 +161,7 @@ def make_handler(state: AppState):
                 messages = state.engine.research(case)
                 with state.lock:
                     state.save(case)
-                return self._json(HTTPStatus.OK, {"caseId": case.id, "messages": messages})
+                return self._json(HTTPStatus.OK, {"caseId": case.id, "messages": messages, "summary": state.engine.summary(case)})
             if parsed.path == "/api/chat":
                 case_id = payload.get("caseId")
                 if case_id is not None and not CASE_ID.match(str(case_id)):

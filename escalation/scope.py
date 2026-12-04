@@ -5,8 +5,8 @@ It is a draft built from what the engineer and the customer's files have told th
 """
 from __future__ import annotations
 
+import html
 import re
-
 from . import customer_requests
 from .extract import AKS_ID, AMW_ID, ARC_ID, DCR_ID
 from .i18n import _
@@ -15,7 +15,6 @@ from .knowledge import playbook
 BEGIN = "#[BEGIN DASScopingTemplate]"
 END = "#[END DASScopingTemplate]"
 MAX_ISSUE = 400
-MAX_REQUESTS = 8
 MAX_FINDINGS = 6
 
 
@@ -66,32 +65,58 @@ def _problem(case) -> list[str]:
 
 
 def _boundaries(case) -> list[str]:
-    names = ", ".join(case.facts["metrics"] + case.facts["jobs"]) or _("the missing metrics")
+    facts = case.facts
+    scenario = case.scenario or "all_default"
+    label = playbook()["scenarios"][scenario]["label"]
+    platform = {"aks": _("AKS cluster"), "arc": _("Azure Arc-enabled Kubernetes cluster")}.get(facts.get("platform") or "", "AKS / Arc-enabled Kubernetes")
+    names = ", ".join(facts["metrics"] + facts["jobs"]) or _("the missing metrics")
+    causes = {item.id for item in customer_requests._ranked(case, 3)}
+    owned = [_("the customer's application and exporters")] if scenario == "custom" else []
+    if causes & {"network", "ampls"}:
+        owned.append(_("the firewall, proxy or private link configuration"))
+    if customer_requests.dashboard_case(case):
+        owned.append(_("the dashboards and the Grafana configuration"))
+    criteria = {
+        "all_default": _("the default jobs (kubelet, cadvisor, node, kube-state-metrics) report up = 1 and the default metrics are queryable in the Azure Monitor workspace"),
+        "partial_default": _("{names} report up = 1 and are queryable in the Azure Monitor workspace", names=names),
+        "custom": _("{names} are queryable in the Azure Monitor workspace and the custom job reports up = 1", names=names),
+    }[scenario]
+    if customer_requests.dashboard_case(case):
+        criteria += "; " + _("the dashboard panels show data for the same time range")
     return [_h("2. Support Boundaries & Success Criteria"),
-            _("In scope: first analysis of the missing Prometheus metrics (scenario, likely causes and the data to collect) and guidance to the wiki and the public documentation."),
-            _("Out of scope: changes to the customer's application, exporters, firewall or proxy, which the customer owns; we guide them with the documentation."),
-            _("Success criteria: {names} are queryable in the Azure Monitor workspace (for example, sum(up) by (cluster, job) returns the jobs with up = 1).", names=names)]
+            _("In scope: first analysis of \"{scenario}\" on {platform} (likely causes and the data to collect) and guidance to the wiki and the public documentation.", scenario=label, platform=platform),
+            _("Out of scope: changes to {items}, which the customer owns; we guide them with the documentation.", items=", ".join(owned) or _("the customer's environment")),
+            _("Success criteria: {criteria}.", criteria=criteria)]
 
 
-def _impact() -> list[str]:
-    return [_h("3. Business Impact"),
-            _confirm(_("which dashboards, alerts or SLOs depend on these metrics, which environments are affected (production or not), and how urgent it is."))]
+def _impact(case) -> list[str]:
+    lines = [_h("3. Business Impact"),
+             _confirm(_("which dashboards, alerts or SLOs depend on these metrics, which environments are affected (production or not), and how urgent it is."))]
+    if customer_requests.dashboard_case(case):
+        lines.append(_("The problem is seen in a dashboard: confirm which dashboard, who uses it and whether alerts depend on the same metrics."))
+    return lines
 
 
 def _pending(case) -> list[str]:
-    known = case.facts
-    items = []
-    if customer_requests.dashboard_case(case):
-        items.append(_("A HAR file recorded while the dashboard loads"))
-    for group in customer_requests.groups_for(case):
-        for item in group["items"]:
-            label = item["what"]
-            if "resource ID" in label and (known.get("aks_id") or known.get("arc_id") or known.get("amw_id")):
-                continue
-            if "sum(up)" in label:  # the engineer runs this one in ASC
-                continue
-            items.append(label.replace("**", "").replace("`", ""))
-    return items[:MAX_REQUESTS]
+    """Short lines of what is still needed from the customer, from the request plan of this case (the essentials, then what each likely cause needs)."""
+    lines: list[str] = []
+    for heading, asks in customer_requests.request_plan(case):
+        if heading:
+            lines.append(_("Because we are first checking \"{cause}\", please also send:", cause=heading))
+        lines += [f"- {_short_request(ask)}" for ask in asks]
+    return lines
+
+
+def _short_request(text: str) -> str:
+    """A request as one short line for the scope: the commands, portal paths and details stay in the message and the checklist."""
+    text = re.sub(r"\s*\([^)]*\)", "", text.replace("`", "").replace("**", ""))
+    cuts = [match.start() for match in re.finditer(r"[:;]\s", text) if match.start() >= 25] + [match.start() for match in re.finditer(r",\s", text) if match.start() >= 45]
+    if cuts:
+        text = text[:min(cuts)]
+    text = customer_requests.first_sentence(text, 140).rstrip(".:,;")
+    if len(text) > 50:
+        text = re.sub(r"\s+(with|and|plus|using)\b[^,:]*$", "", text)
+    return text.rstrip(".:,;")
 
 
 def _data(case) -> list[str]:
@@ -108,10 +133,29 @@ def _data(case) -> list[str]:
     pending = _pending(case)
     if pending:
         lines.append(_("Still needed from the customer:"))
-        lines += [f"- {item}" for item in pending]
+        lines += pending
     return lines
 
 
 def build(case) -> str:
-    blocks = [[BEGIN], _problem(case), _boundaries(case), _impact(), _data(case), [END]]
+    blocks = [[BEGIN], _problem(case), _boundaries(case), _impact(case), _data(case), [END]]
     return "\n\n".join("\n".join(block) for block in blocks)
+
+
+def build_html(case) -> str:
+    """The same scope as HTML (headings highlighted in yellow, sub-headings bold and underlined, like the template), to paste into rich-text case notes."""
+    style = 'style="margin: 0in;"'
+    out: list[str] = []
+    for line in build(case).split("\n"):
+        heading = re.fullmatch(r"\*\*(.+)\*\*", line)
+        if not line.strip():
+            out.append(f"<p {style}>&nbsp;</p>")
+        elif line in (BEGIN, END):
+            out.append(f"<p {style}><i><b>{html.escape(line)}</b></i></p>")
+        elif heading and re.match(r"\d\. ", heading.group(1)):
+            out.append(f'<p {style}><span style="background-color:yellow;font-weight:bold;">{html.escape(heading.group(1))}</span></p>')
+        elif heading:
+            out.append(f"<p {style}><b><u>{html.escape(heading.group(1))}</u></b></p>")
+        else:
+            out.append(f"<p {style}>{html.escape(line)}</p>")
+    return '<div style="font-family:Segoe UI;font-size:11pt;">\n' + "\n".join(out) + "\n</div>"

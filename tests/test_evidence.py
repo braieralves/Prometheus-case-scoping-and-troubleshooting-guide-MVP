@@ -300,12 +300,114 @@ class ConversationTests(unittest.TestCase):
         self.assertIn("Dashboard screenshot: collect a HAR file", text)
         self.assertIn("A HAR file recorded in the browser while the dashboard loads", text)
         scope = next(m["text"] for m in self.engine.reply(self.case, action="scope") if "DASScopingTemplate" in m["text"])
-        self.assertIn("A HAR file recorded while the dashboard loads", scope)
+        self.assertIn("HAR file", scope)
         terminal = Case()
         self.engine.start(terminal)
         with patch.object(vision, "analyze_images", lambda images: [vision.ImageResult(p, "analyzed", "A terminal with a 403 error.", "403") for p, _d, _m in images]):
             other = "\n".join(m["text"] for m in self.engine.reply(terminal, "No data at all on AKS", files=[("t.png", png)]))
         self.assertNotIn("collect a HAR file", other)
+
+    def test_the_message_for_the_customer_follows_the_scenario_and_leaves_out_what_is_known(self):
+        def message(text, files=None, platform_note=""):
+            case = Case()
+            self.engine.start(case)
+            self.engine.reply(case, text, files=files)
+            return customer_requests.first_message(case)
+
+        everything = message("No Prometheus data at all in the workspace of the AKS cluster")
+        self.assertIn("why no Prometheus metrics arrive", everything)
+        self.assertIn("TroubleshootError.ps1", everything)
+        self.assertNotIn("Which exact metric(s) or job(s) are missing", everything)
+        self.assertNotIn("custom scrape configuration", everything)
+        partial = message("Only the node metrics are missing on AKS, other jobs are fine")
+        self.assertIn("why some of the default Prometheus metrics are missing", partial)
+        custom = message("The custom redis_up metric is missing on AKS, default metrics are fine")
+        self.assertIn("why the custom Prometheus metrics are missing", custom)
+        self.assertIn("custom scrape configuration", custom)
+        self.assertNotIn("TroubleshootError.ps1", custom)
+        self.assertNotIn("Which exact metric(s) or job(s) are missing", custom, "the metric is already named")
+        known = Case()
+        self.engine.start(known)
+        self.engine.reply(known, f"No data at all on the cluster {AKS} and workspace {AMW}")
+        text = customer_requests.first_message(known)
+        self.assertNotIn("the cluster resource ID (Portal", text)
+        self.assertNotIn("The resource ID of the Azure Monitor workspace", text)
+
+    def test_the_engineer_can_ask_for_things_in_their_own_words(self):
+        self.engine.reply(self.case, "No prometheus data at all on the AKS cluster")
+        cases = {
+            "generate the scope in HTML to paste in DFM": ("<p style=", "background-color:yellow"),
+            "can you give me the scope": ("#[BEGIN DASScopingTemplate]", None),
+            "show me the checklist": ("Evidence checklist for this case", None),
+            "what do I need to ask the customer?": ("Evidence checklist for this case", None),
+            "write the email to the customer": ("Draft message to the customer", None),
+            "I need the technical report": ("technical report is ready", None),
+        }
+        for command, (expected, also) in cases.items():
+            with self.subTest(command=command):
+                text = "\n".join(m["text"] for m in self.engine.reply(self.case, command))
+                self.assertIn(expected, text)
+                if also:
+                    self.assertIn(also, text)
+        self.assertEqual(self.case.issue_texts, ["No prometheus data at all on the AKS cluster"], "requests for output are not part of the issue")
+
+    def test_the_ai_can_show_the_scope_the_checklist_or_the_message_for_any_wording(self):
+        from escalation import brain as brain_module
+        import json as json_module
+
+        def model_for(action, **extra):
+            return lambda prompt: json_module.dumps({"reply": "Here you go.", "understanding": {"scenario": "all_default", "confidence": "high"}, "action": action, **extra})
+
+        for action, extra, expected in (("show_scope", {"format": "html"}, "<p style="), ("show_scope", {}, "#[BEGIN DASScopingTemplate]"),
+                                        ("show_checklist", {}, "Evidence checklist for this case"), ("show_requests", {}, "Draft message to the customer")):
+            with self.subTest(action=action, extra=extra):
+                engine = Engine(report_builder=report.build, brain=brain_module.Brain(model_for(action, **extra)))
+                case = Case(stage="analysis", scenario="all_default")
+                out = engine.reply(case, "I need this to paste in DFM, please, as complete as possible, with everything we already know about the whole case and a bit more")
+                self.assertIn(expected, "\n".join(m["text"] for m in out))
+                self.assertEqual(case.issue_texts, [], "a request for output is not part of the issue")
+
+    def test_scope_checklist_and_message_follow_the_case_and_never_the_same_default(self):
+        def build(text, **facts):
+            case = Case()
+            self.engine.start(case)
+            self.engine.reply(case, text)
+            scope = next(m["text"] for m in self.engine.reply(case, action="scope") if "DASScopingTemplate" in m["text"])
+            checklist = self.engine.reply(case, action="checklist")[0]["text"]
+            return scope, checklist, customer_requests.first_message(case)
+
+        nothing = build("No Prometheus data at all in the workspace of the AKS cluster")
+        custom = build("The custom redis_up metric is missing on AKS, default metrics are fine")
+        partial = build("Only the node metrics are missing on AKS, other jobs are fine")
+        for position in range(3):
+            self.assertEqual(len({nothing[position], custom[position], partial[position]}), 3)
+        self.assertIn("the default jobs (kubelet, cadvisor, node, kube-state-metrics) report up = 1", nothing[0])
+        self.assertIn("redis_up are queryable in the Azure Monitor workspace and the custom job reports up = 1", custom[0])
+        self.assertIn("the customer's application and exporters", custom[0])
+        self.assertNotIn("the customer's application and exporters", nothing[0])
+        self.assertIn("custom scrape", custom[1].lower())
+        self.assertNotIn("custom scrape", nothing[1].lower())
+        self.assertNotIn("Cloud Shell", custom[0], "the script is not asked for custom metrics")
+        self.assertIn("Cloud Shell", nothing[0])
+
+    def test_the_draft_message_comes_after_the_deeper_look(self):
+        from escalation import research as lookup
+        result = {"ai": False, "summary": "", "analysis": [], "scoping": [], "links": [{"title": "A page", "url": "https://example.test/page"}]}
+        with patch.object(lookup, "available", return_value=True), patch.object(lookup, "run", return_value=result):
+            case = Case()
+            self.engine.start(case)
+            plan = "\n".join(m["text"] for m in self.engine.reply(case, "No Prometheus data at all in the workspace of the AKS cluster"))
+            self.assertTrue(case.research_pending)
+            self.assertNotIn("Draft message to the customer", plan, "the draft waits for the deeper look")
+            out = self.engine.research(case)
+        self.assertIn("A deeper look at this case", out[0]["text"])
+        self.assertIn("Draft message to the customer", out[1]["text"])
+        self.assertTrue({"scope", "report", "checklist"} <= {q["value"] for q in out[-1]["quickReplies"]})
+        with patch.object(lookup, "available", return_value=True), patch.object(lookup, "run", return_value=None):
+            again = Case()
+            self.engine.start(again)
+            self.engine.reply(again, "No Prometheus data at all in the workspace of the AKS cluster")
+            self.assertIn("Draft message to the customer", self.engine.research(again)[0]["text"], "without a deeper look the draft still comes")
 
     def test_asking_for_the_fix_keeps_to_the_purpose_of_the_guide(self):
         self.engine.reply(self.case, "No prometheus data at all on the AKS cluster")
@@ -420,6 +522,22 @@ class ServerTests(unittest.TestCase):
             httpd.server_close()
             report.CASES_DIR = original
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+_lookup_patch = None
+
+
+def setUpModule():
+    # The deeper look (and with it the order of the draft message) depends on cached documentation: these tests do not.
+    global _lookup_patch
+    from unittest.mock import patch as _patch
+    from escalation import research as _research
+    _lookup_patch = _patch.object(_research, "available", return_value=False)
+    _lookup_patch.start()
+
+
+def tearDownModule():
+    _lookup_patch.stop()
 
 
 if __name__ == "__main__":

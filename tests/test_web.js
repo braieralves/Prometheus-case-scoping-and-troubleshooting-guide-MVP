@@ -140,6 +140,18 @@ test("the steps in the sidebar are only the ones that took place, in order, with
   assert.equal(get("steps").innerHTML, '<li class="done">Issue</li><li class="done">Customer files attached</li><li class="now">Case scope</li>');
 });
 
+test("when the deeper look fails the draft message for the customer is still requested", async () => {
+  const { context, holder, calls } = await setup();
+  let turns = 0;
+  holder.chat = { ok: true, json: async () => ({ caseId: "case1", research: turns++ === 0, summary: { steps: [] }, messages: [{ text: "Plan", ai: true, quickReplies: [] }] }) };
+  holder.research = { ok: false, json: async () => { throw new Error("down"); } };
+  await vm.runInContext('send("redis", "", "")', context);
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  const chats = calls.filter((c) => c.url === "/api/chat").map((c) => JSON.parse(c.request.body));
+  assert.deepEqual(chats.at(-1), { caseId: "case1", message: "", action: "requests" });
+});
+
 test("the AI menu lists the models, shows the one in use and switches it", async () => {
   const on = await setup();
   const menu = on.get("aiModel");

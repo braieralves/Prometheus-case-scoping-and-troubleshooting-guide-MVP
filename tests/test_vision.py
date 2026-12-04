@@ -167,7 +167,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn("Most likely causes", text)
         self.assertIn("Draft message to the customer", text)
         self.assertNotIn("Only Node Scrape Job", text)
-        self.assertEqual(self.case.issue_texts, ["cx cannot see data in grafana dashboard"])
+        self.assertEqual(self.case.issue_texts, ["customer cannot see data in grafana dashboard"], "cx means customer")
         self.assertEqual(self.case.facts["jobs"], [], "the screenshot does not pick a job")
 
     def test_after_the_plan_a_screenshot_only_adds_to_the_case(self):
@@ -191,6 +191,22 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn("1 screenshot(s) were not analyzed because the AI assistant is off", text)
         self.assertNotIn("Screenshots reviewed", text)
         self.assertEqual(self.case.stage, "understanding")
+
+
+_lookup_patch = None
+
+
+def setUpModule():
+    # The deeper look (and with it the order of the draft message) depends on cached documentation: these tests do not.
+    global _lookup_patch
+    from unittest.mock import patch as _patch
+    from escalation import research as _research
+    _lookup_patch = _patch.object(_research, "available", return_value=False)
+    _lookup_patch.start()
+
+
+def tearDownModule():
+    _lookup_patch.stop()
 
 
 if __name__ == "__main__":

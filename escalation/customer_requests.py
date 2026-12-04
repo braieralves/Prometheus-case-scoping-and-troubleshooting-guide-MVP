@@ -5,7 +5,7 @@ import re
 from pathlib import PurePosixPath
 
 from . import evidence
-from .i18n import _
+from .i18n import N_, _
 from .knowledge import playbook, public_doc
 from .reasoning import rank
 
@@ -28,29 +28,6 @@ REGION = re.compile(r"locations/([a-z0-9]+)/|https://(?!global\b)([a-z0-9]+)\.ha
 
 def _wants_custom(case) -> bool:
     return case.scenario == "custom" or bool(CUSTOM_FLAGS & case.flags)
-
-
-def groups_for(case) -> list[dict]:
-    """The request groups that apply to this case. Items marked "extra" are left out to keep the list short."""
-    platform = case.facts.get("platform")
-    groups = []
-    for group in playbook()["customer_requests"]:
-        if group.get("scope") == "custom" and not _wants_custom(case):
-            continue
-        items = []
-        for item in group["items"]:
-            if item.get("extra") or (item.get("scope") == "custom" and not _wants_custom(case)):
-                continue
-            platforms = item.get("platforms")
-            if platforms and platform and platform not in platforms:
-                continue
-            label = item["what"]
-            if platforms and not platform and len(platforms) < 2:
-                label = _("{item} ({platform} cluster)", item=label, platform="AKS" if platforms[0] == "aks" else "Arc-enabled Kubernetes")
-            items.append({"what": label, "how": item["how"], "full": bool(item.get("full"))})
-        if items:
-            groups.append({**group, "items": items})
-    return groups
 
 
 def public_hint(data: dict, default_doc: str | None = None) -> str:
@@ -133,70 +110,119 @@ def config_unreachable(case) -> bool:
                for f in case.findings)
 
 
-def _evidence_message(case, platform: str | None, questions: dict) -> str:
-    """The follow-up message once the evidence was analyzed: what the logs show, verbatim, and what to send for each likely cause."""
+def _evidence_focus(case) -> tuple[list, list[dict]]:
+    """The likely causes the evidence supports and the findings that show them."""
     explained = config_unreachable(case)
     focus = [item for item in _ranked(case) if item.id in case.evidence and not (explained and item.id == "dcr")][:3] or _ranked(case, 2)
-    region = _region(case)
     problems = [f for f in case.findings if f["severity"] in ("CRITICAL", "WARNING")]
     shown: list[dict] = []
     for item in focus:
         shown += [f for f in problems if f.get("hypothesis") == item.id][:2]
+    return focus, shown
+
+
+def request_plan(case) -> list[tuple[str, list[str]]]:
+    """What to ask the customer for this case, as (heading, requests) groups: the essentials first (no heading), then one group per likely cause.
+
+    It follows the scenario, the platform, what the engineer already gave (resource IDs, screenshots, metric names), the evidence and the
+    likely causes shown to the engineer, so the message to the customer, the checklist and the case scope are never the same for different cases.
+    """
+    book = playbook()
+    platform = case.facts.get("platform")
+    questions = {q["id"]: q["q"] for q in book["customer_questions"]}
+    scenario = case.scenario or "all_default"
+    if case.findings:
+        focus, shown = _evidence_focus(case)
+        essentials = [questions["onset"]] + _identifier_lines(case, platform)
+        region = _region(case)
+    else:
+        focus, shown, region = _ranked(case, 3), [], "<region>"
+        essentials = []
+        if scenario != "all_default" and not (case.facts["metrics"] or case.facts["jobs"] or case.images):
+            essentials.append(questions["which_metrics"])
+        essentials.append(questions["onset"])
+        if scenario != "custom" and not ({"private_network", "ampls", "firewall_proxy"} & case.flags):
+            essentials.append(questions["network"])
+    if dashboard_case(case):
+        essentials.append(har_request())
+    if not case.findings:
+        for group in book["customer_requests"]:
+            if group.get("scope") == "custom" and not _wants_custom(case):
+                continue
+            if group["id"] in ("script", "cluster_config") and scenario == "custom":
+                continue  # for custom metrics the pipeline is checked by the engineer first (default metrics in ASC)
+            for item in group["items"]:
+                text = item.get("msg")
+                platforms = item.get("msg_platforms") or item.get("platforms")
+                if not text or (item.get("scope") == "custom" and not _wants_custom(case)) or (platforms and platform and platform not in platforms):
+                    continue
+                if not _already_known(group["id"], item, case):
+                    essentials.append(text)
+    groups = [("", essentials)]
+    seen = set(essentials)
+    for item in focus:
+        specific = [ask for finding in shown if finding.get("hypothesis") == item.id for ask in finding.get("ask", [])]
+        asks = [ask for ask in dict.fromkeys(specific + item.data.get("ask", [])[: 2 if case.findings else 3]) if ask not in seen][:3]
+        seen.update(asks)
+        if asks:
+            groups.append((item.title, [ask.replace("{region}", region) for ask in asks]))
+    return groups
+
+
+def _evidence_message(case, platform: str | None, questions: dict) -> str:
+    """The follow-up message once the evidence was analyzed: what the logs show, verbatim, and what to send for each likely cause."""
+    explained = config_unreachable(case)
+    _focus, shown = _evidence_focus(case)
     parts = [_("Hello, thank you for the logs and files you sent. We reviewed them and found the following:")]
     parts += [_finding_paragraph(number, finding) for number, finding in enumerate(shown[:5], 1)]
     if explained and "dcr" in case.evidence:
         parts.append(_("The messages about a missing configuration are expected while the agent cannot download it, so we are checking the network path first."))
-    asks = [questions["onset"]]
-    asks += _identifier_lines(case, platform)
-    if dashboard_case(case):
-        asks.append(har_request())
-    for item in focus:
-        specific = [ask for finding in shown if finding.get("hypothesis") == item.id for ask in finding.get("ask", [])]
-        asks += [ask for ask in dict.fromkeys(specific + item.data.get("ask", [])[:2]) if ask not in asks][:3]
-    numbered = "\n".join(f"{number}. {ask.replace('{region}', region)}" for number, ask in enumerate(asks, 1))
+    asks = [ask for _heading, group in request_plan(case) for ask in group]
+    numbered = "\n".join(f"{number}. {ask}" for number, ask in enumerate(asks, 1))
     parts += [_("To continue the investigation, could you please answer and send us:") + "\n" + numbered,
               _("Please review the files for sensitive names or credentials before sending them. Thank you!")]
     return "\n\n".join(parts)
 
 
+INTROS = {
+    "all_default": N_("Hello, thank you for the details. To start investigating why no Prometheus metrics arrive in the Azure Monitor workspace, could you please answer and send us:"),
+    "partial_default": N_("Hello, thank you for the details. To start investigating why some of the default Prometheus metrics are missing, could you please answer and send us:"),
+    "custom": N_("Hello, thank you for the details. To start investigating why the custom Prometheus metrics are missing, could you please answer and send us:"),
+}
+
+
+def _already_known(group_id: str, item: dict, case) -> bool:
+    """Requests for what the engineer already gave (a resource ID, a screenshot) are left out of the message."""
+    known = case.facts
+    if group_id == "identifiers" and "resource ID" in item.get("msg", ""):
+        return bool(known.get("aks_id") or known.get("arc_id")) if item.get("platforms") else bool(known.get("amw_id"))
+    return bool(item.get("skip_with_screenshot") and case.images)
+
+
 def first_message(case) -> str:
-    """The message for the customer: the evidence analysis when there is one, otherwise the essential questions plus what to send for the most likely causes."""
-    book = playbook()
-    platform = case.facts.get("platform")
-    questions = {q["id"]: q["q"] for q in book["customer_questions"]}
+    """The message for the customer, built from the request plan: with evidence it quotes the log messages, otherwise it opens for the scenario."""
+    questions = {q["id"]: q["q"] for q in playbook()["customer_questions"]}
     if case.findings:
-        return _evidence_message(case, platform, questions)
-    lines = [questions["which_metrics"], questions["onset"]]
-    if dashboard_case(case):
-        lines.append(har_request())
-    if case.scenario != "custom" and not ({"private_network", "ampls", "firewall_proxy"} & case.flags):
-        lines.append(questions["network"])
-    for group in book["customer_requests"]:
-        if group.get("scope") == "custom" and not _wants_custom(case):
-            continue
-        for item in group["items"]:
-            text = item.get("msg")
-            platforms = item.get("msg_platforms") or item.get("platforms")
-            if not text or (item.get("scope") == "custom" and not _wants_custom(case)) or (platforms and platform and platform not in platforms):
-                continue
-            lines.append(text)
-    numbered = "\n".join(f"{number}. {line}" for number, line in enumerate(lines, 1))
-    parts = [_("Hello, thank you for the details. To start investigating why the Prometheus metrics are missing, could you please answer and send us:"), numbered]
-    for item in _ranked(case, 2):
-        specific = [ask.replace("{region}", "<region>") for ask in item.data.get("ask", [])[:2] if ask not in lines]
-        if specific:
-            parts.append(_("Because we are first checking \"{cause}\", please also send:", cause=item.title) + "\n" + "\n".join(f"- {ask}" for ask in specific))
+        return _evidence_message(case, case.facts.get("platform"), questions)
+    groups = request_plan(case)
+    parts = [_(INTROS[case.scenario or "all_default"]), "\n".join(f"{number}. {line}" for number, line in enumerate(groups[0][1], 1))]
+    for heading, asks in groups[1:]:
+        parts.append(_("Because we are first checking \"{cause}\", please also send:", cause=heading) + "\n" + "\n".join(f"- {ask}" for ask in asks))
     parts.append(_("Please review the files for sensitive names or credentials before sending them. Thank you!"))
     return "\n\n".join(parts)
 
 
-def render(case) -> str:
-    """Short checklist of what to request from the customer: one line per item, grouped."""
-    out: list[str] = []
-    for group in groups_for(case):
-        if group.get("fallback") and case.facts.get("platform") != "arc":
-            out.append(_("If the customer cannot run the script, ask for these commands instead (most important first):"))
-        out.append(f"**{group['title']}**")
-        out.extend(f"- [ ] {item['what']}: {item['how'] if item['full'] else first_sentence(item['how'], 120)}" for item in group["items"])
-        out.append("")
-    return "\n".join(out).strip()
+def checklist(case) -> str:
+    """The evidence checklist for this case: the essentials, then what each likely cause needs and why (not the generic list of everything)."""
+    groups = request_plan(case)
+    lines = ["**" + _("Evidence checklist for this case") + "**", "", "**" + _("Essentials") + "**"]
+    lines += [f"- [ ] {ask}" for ask in groups[0][1]]
+    causes = {item.title: item for item in _ranked(case)}
+    for number, (heading, asks) in enumerate(groups[1:], 1):
+        lines += ["", f"**{number}. {heading}**"]
+        item = causes.get(heading)
+        if item:
+            lines.append(first_sentence(item.data["why"], 220))
+        lines += [f"- [ ] {ask}" for ask in asks]
+    lines += ["", _("Ask only what each cause needs: the draft message to the customer uses the same list.")]
+    return "\n".join(lines)

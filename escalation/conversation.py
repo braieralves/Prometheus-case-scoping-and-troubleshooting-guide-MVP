@@ -32,6 +32,16 @@ NONE_WORDS = re.compile(i18n.combine(r"\b(no|none|nothing|not at all|missing too
 OK_WORDS = re.compile(i18n.combine(r"\b(yes|yep|fine|working|ok|okay|healthy|flowing|visible|collected|arriv\w+)\b", "ok_words"), re.I)
 SOME_WORDS = re.compile(i18n.combine(r"\b(some|partial|partly|only)\b", "some_words"), re.I)
 LONG_TEXT = 800
+CX = re.compile(r"\bcx\b", re.I)
+# What the engineer can ask for in their own words (the AI model understands more; these work without it, in every language of the guide).
+SCOPE_ASK = re.compile(i18n.combine(r"\b(scope|scoping|das template|problem statement|boundaries)\b", "scope"), re.I)
+CHECKLIST_ASK = re.compile(i18n.combine(
+    r"\b(checklist|evidence (list|details)|(what|which) (data|evidence|logs?|information|files?)\b.{0,40}\b(ask|collect|request|gather|need|send)|"
+    r"what (do|should|can|to) (i |we )?(need to |have to |must )?(ask|collect|request|gather)|what to (ask|collect|request|gather))", "checklist"), re.I)
+MESSAGE_ASK = re.compile(i18n.combine(
+    r"\b(draft|message|e-?mail|mail|reply|response|template)\b.{0,30}\b(customer|client)\b|\b(customer|client)\b.{0,20}\b(message|e-?mail|reply)\b", "message"), re.I)
+HTML_ASK = re.compile(r"\bhtml\b", re.I)
+REPORT_WORD = re.compile(r"(?<![\w.-])report(?![\w.-])", re.I)
 RESOLUTION = re.compile(i18n.combine(
     r"\b(?:how\s+(?:do|can|could|should|to)\s+(?:i\s+|we\s+|you\s+)?(?:fix|solve|resolve|repair)|what(?:'s|\s+is)\s+the\s+(?:fix|solution|resolution|workaround)|"
     r"(?:give|tell|show|suggest)\s+(?:me\s+)?(?:a\s+|the\s+)?(?:fix|solution|resolution|workaround)|(?:fix|solve|resolve)\s+(?:it|this|the\s+(?:issue|problem|case))|"
@@ -176,6 +186,8 @@ class Engine:
     def reply(self, case: Case, text: str = "", action: str = "", files: list[tuple[str, bytes]] | None = None) -> list[dict]:
         i18n.set_language(case.language)
         text = (text or "").strip()
+        if len(text) <= LONG_TEXT:
+            text = CX.sub("customer", text)  # engineers write "cx" for the customer
         if files:
             case.transcript.append({"role": "user", "text": (text + "\n" if text else "") + "Attached: " + ", ".join(name for name, _data in files)})
             return self.analyze_files(case, files, text)
@@ -190,8 +202,27 @@ class Engine:
             return self._record(case, asked)
         return self._record(case, self._process(case, text, action))
 
+    def _intent(self, case: Case, text: str, action: str) -> str | None:
+        """What a short message asks for once the plan was given: the scope (as HTML or text), the report, the customer message or the checklist."""
+        if action or not text or len(text) > 120 or case.stage == "understanding":
+            return None
+        if SCOPE_ASK.search(text):
+            return "scope_html" if HTML_ASK.search(text) else "scope"
+        if REPORT.search(text) or REPORT_WORD.search(text):
+            return "report"
+        if MESSAGE_ASK.search(text):
+            return "message"
+        if CHECKLIST_ASK.search(text):
+            return "checklist"
+        return None
+
     def _process(self, case: Case, text: str, action: str) -> list[dict]:
         """What the engineer wrote or pressed, once the language is settled (the language is never changed without asking)."""
+        intent = self._intent(case, text, action)
+        if intent:
+            return {"scope": lambda: self.case_scope_messages(case), "scope_html": lambda: self.case_scope_messages(case, html=True),
+                    "report": lambda: self._report(case), "message": lambda: self.requests_messages(case),
+                    "checklist": lambda: self.checklist_messages(case)}[intent]()
         if text and not action and case.stage == "analysis" and len(text) < LONG_TEXT and RESOLUTION.search(text) and not REPORT.search(text):
             return self._resolution_reply(case)
         notice: list[dict] = []
@@ -217,8 +248,12 @@ class Engine:
             return self._report(case)
         if action == "checklist":
             return self.checklist_messages(case)
+        if action == "requests":
+            return self.requests_messages(case)
         if action == "scope":
             return self.case_scope_messages(case)
+        if action == "scope_html":
+            return self.case_scope_messages(case, html=True)
         if action.startswith(("confirm:", "scenario:")):
             case.guessed = False
             return self._confirm_scenario(case, action.split(":", 1)[1])
@@ -338,7 +373,11 @@ class Engine:
         case.research_pending = lookup.available()
         ranking = self._ranking(case)
         text = self.scope_text(case, ranking) + "\n\n" + "\n".join(self.network_pages())
-        return [msg(text)] + self.har_messages(case) + self.requests_messages(case)
+        out = [msg(text)] + self.har_messages(case)
+        if case.research_pending:  # the deeper look comes next and the draft message for the customer follows it
+            out[-1]["quickReplies"] = [{"label": label, "value": value} for label, value in self._options()]
+            return out
+        return out + self.requests_messages(case)
 
     def har_messages(self, case: Case) -> list[dict]:
         """When the screenshots come from a dashboard: collect a HAR file before concluding that metrics are missing."""
@@ -347,12 +386,14 @@ class Engine:
         return [msg("**" + _("Dashboard screenshot: collect a HAR file") + "**\n"
                     + _("The screenshot comes from a dashboard. Before treating it only as missing metrics, ask the customer for a HAR file (browser trace) recorded while the dashboard loads with the empty panels. It shows whether the panel queries are sent and what they return (an empty result, an error or a 4xx or 5xx status), which tells a collection problem apart from a dashboard or data source problem. Also ask for the full query of one empty panel and the time range, and run the same query yourself in the workspace (Azure Monitor workspace > Query Prometheus Endpoint)."))]
 
-    def case_scope_messages(self, case: Case) -> list[dict]:
-        """The case scope in the DAS scoping template, built from what is known so far."""
+    def case_scope_messages(self, case: Case, html: bool = False) -> list[dict]:
+        """The case scope in the DAS scoping template, built from what is known so far (as text, or as HTML to paste into rich-text case notes)."""
         self._step(case, "scope")
-        return [msg("**" + _("Case scope (DAS scoping template)") + "**\n\n"
+        title = _("Case scope (DAS scoping template) as HTML, ready to paste") if html else _("Case scope (DAS scoping template)")
+        body = "```html\n" + case_scope.build_html(case) + "\n```" if html else "```text\n" + case_scope.build(case) + "\n```"
+        return [msg("**" + title + "**\n\n"
                     + _("A draft built from what is known so far. Complete what is marked \"To confirm with the customer\", adjust it to the case and use all the suggestions provided.")
-                    + "\n\n```text\n" + case_scope.build(case) + "\n```", self._options())]
+                    + "\n\n" + body, self._options())]
 
     # ------------------------------------------------------------------ deeper look (public documentation and wiki)
     def _research_inputs(self, case: Case) -> tuple[dict[str, float], str]:
@@ -388,12 +429,15 @@ class Engine:
         query, summary = self._research_inputs(case)
         scenario = case.scenario
         result = lookup.run(query, summary, case.language, self.brain.complete if self.brain else None)
-        if not result or case.scenario != scenario:  # the engineer switched scenario meanwhile; the new plan starts its own research
+        if case.scenario != scenario:  # the engineer switched scenario meanwhile; the new plan starts its own research
             return []
-        case.research = result
-        reply = msg(self.research_text(result))
-        reply["ai"] = True  # shown at once, without the typing pause
-        return self._record(case, [reply])
+        out: list[dict] = []
+        if result:
+            case.research = result
+            reply = msg(self.research_text(result))
+            reply["ai"] = True  # shown at once, without the typing pause
+            out.append(reply)
+        return self._record(case, out + self.requests_messages(case))  # the draft message for the customer comes after the deeper look
 
     @staticmethod
     def research_text(result: dict) -> str:
@@ -432,7 +476,7 @@ class Engine:
 
     def checklist_messages(self, case: Case) -> list[dict]:
         """The complete list of questions and evidence, for the engineer who needs more than the first message."""
-        return [msg(self._customer_questions(case) + "\n\n" + _("**Request from the customer**") + "\n" + customer_requests.render(case), self._options())]
+        return [msg(customer_requests.checklist(case), self._options())]
 
     @staticmethod
     def _first_sentence(text: str, limit: int = 220) -> str:
@@ -473,24 +517,6 @@ class Engine:
             lines.extend(self.cause_lines(item))
         return "\n".join(lines)
 
-    def questions_for(self, case: Case) -> list[dict]:
-        """The questions that still matter for this case (already answered or irrelevant ones are skipped)."""
-        questions = []
-        for item in playbook()["customer_questions"]:
-            qid = item["id"]
-            if qid == "which_metrics" and case.facts["metrics"]:
-                continue
-            if qid == "network" and {"private_network", "ampls", "firewall_proxy"} & case.flags:
-                continue
-            if qid == "default_metrics" and case.facts.get("default_status") in ("ok", "none"):
-                continue
-            if item.get("extra") or (item.get("scope") == "custom" and not customer_requests._wants_custom(case)):
-                continue
-            questions.append(item)
-        return questions
-
-    def _customer_questions(self, case: Case) -> str:
-        return _("**What to ask the customer** (so you're not guessing):") + "\n" + "\n".join(f"- {item['q']}" for item in self.questions_for(case))
     # ------------------------------------------------------------------ analysis of what the customer sends back
     def _analysis(self, case: Case, text: str, action: str) -> list[dict]:
         if not text:
@@ -522,7 +548,7 @@ class Engine:
     @staticmethod
     def _options() -> list[tuple[str, str]]:
         """The things the engineer can ask for at any time and in any order; every answer offers them again, until a new case is started."""
-        return [(_("Show the case scope"), "scope"), (_("Generate the technical report"), "report"), (_("Show the full evidence checklist"), "checklist")]
+        return [(_("Show the case scope"), "scope"), (_("Show the case scope as HTML"), "scope_html"), (_("Generate the technical report"), "report"), (_("Show the full evidence checklist"), "checklist")]
 
     def _ranking_lines(self, ranking: list[Ranked]) -> str:
         return "\n".join(f"{i}. {r.title}" for i, r in enumerate(ranking, 1))

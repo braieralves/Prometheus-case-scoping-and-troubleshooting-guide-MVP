@@ -136,10 +136,13 @@ async function runResearch() {
     const res = await fetch("/api/research", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caseId: id }) });
     const data = await res.json();
     note.remove();
-    if (!res.ok || token !== researchToken || id !== caseId) return;
-    await playMessages(data.messages, true);
+    if (token !== researchToken || id !== caseId) return;
+    if (!res.ok) throw new Error(data.error || "Request failed");
+    if (data.summary) renderSummary(data.summary);
+    if (data.messages.length) await playMessages(data.messages, false);
   } catch (error) {
     note.remove();
+    if (token === researchToken && id === caseId) send("", "requests", "");  // the draft message for the customer must not depend on the deeper look
   }
 }
 

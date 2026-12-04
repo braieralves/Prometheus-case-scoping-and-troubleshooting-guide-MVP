@@ -128,13 +128,13 @@ class LanguageFlowTests(unittest.TestCase):
         self.assertEqual(self.case.stage, "analysis")
         out = self.engine.reply(self.case, action="checklist")
         self.assertIn("az aks show", texts(out))
-        self.assertNotIn("What to ask the customer", texts(out))
+        self.assertNotIn("Evidence checklist for this case", texts(out))
         self.engine.reply(self.case, action="report")
         markdown = (self.tmp / self.case.id / "technical-report.md").read_text(encoding="utf-8")
         self.assertNotIn("## 1. Case summary", markdown)
         self.assertIn("## 1.", markdown)
         self.assertNotIn("Hello, thank you for the details", markdown)
-        self.assertIn("TroubleshootError.ps1", markdown)
+        self.assertIn("Guten Tag, vielen Dank für die Angaben", markdown)
         html = (self.tmp / self.case.id / "technical-report.html").read_text(encoding="utf-8")
         self.assertIn("lang='de'", html)
         summary = self.engine.summary(self.case)
@@ -160,6 +160,22 @@ class LanguageFlowTests(unittest.TestCase):
         self.engine.reply(self.case, action="restart")
         self.assertEqual(self.case.language, "it")
         self.assertEqual(self.case.stage, "understanding")
+
+
+_lookup_patch = None
+
+
+def setUpModule():
+    # The deeper look (and with it the order of the draft message) depends on cached documentation: these tests do not.
+    global _lookup_patch
+    from unittest.mock import patch as _patch
+    from escalation import research as _research
+    _lookup_patch = _patch.object(_research, "available", return_value=False)
+    _lookup_patch.start()
+
+
+def tearDownModule():
+    _lookup_patch.stop()
 
 
 if __name__ == "__main__":
