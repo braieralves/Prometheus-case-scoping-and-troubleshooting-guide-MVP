@@ -54,6 +54,23 @@ def public_doc(key: str) -> dict:
     return dict(playbook()["public_docs"][key], key=key)
 
 
+AVA_FILE = Path(__file__).resolve().parent.parent / "knowledge" / "ava_history.json"
+
+
+@lru_cache(maxsize=1)
+def _ava_history() -> dict:
+    return json.loads(AVA_FILE.read_text(encoding="utf-8"))
+
+
+def ava_source() -> str:
+    return _ava_history()["source"]
+
+
+def ava_matches(text: str, limit: int = 3) -> list[dict]:
+    """The issues seen before in AVA posts that match the text, in the order of the file (the most general first)."""
+    return [entry for entry in _ava_history()["entries"] if re.search(entry["match"], text, re.I)][:limit]
+
+
 def known_issue(issue_id: str) -> dict:
     """Known issue with its cached symptom text when the wiki cache is available."""
     cached = next((k for k in wiki.known_issues() if str(k["id"]) == str(issue_id)), None)

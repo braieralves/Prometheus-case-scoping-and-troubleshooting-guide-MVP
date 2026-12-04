@@ -168,7 +168,7 @@ class ConversationTests(unittest.TestCase):
             self.assertIn(section, markdown)
         for removed in ("## Scope", "## Ask the customer", "## References", "Request from the customer", "Architecture reference", "Escalation guidance"):
             self.assertNotIn(removed, markdown)
-        self.assertLess(len(markdown), 9000)
+        self.assertLess(len(markdown), 12000)
         self.assertIn("Missing Prometheus Metrics for Only Node Scrape Job", markdown)
         self.assertIn("https://learn.microsoft.com/en-us/azure/azure-monitor/containers/", markdown)
         html = (self.tmp / self.case.id / "technical-report.html").read_text(encoding="utf-8")

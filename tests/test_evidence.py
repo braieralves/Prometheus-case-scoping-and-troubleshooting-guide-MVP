@@ -281,6 +281,23 @@ class ConversationTests(unittest.TestCase):
         self.engine.reply(self.case, action="restart")
         self.assertEqual((self.case.stage, self.case.reported, self.case.steps), ("understanding", False, []))
 
+    def test_issues_seen_before_in_ava_posts_are_suggested_when_they_match(self):
+        out = self.engine.reply(self.case, "cx cannot see data in grafana dashboard, intermittent gaps since last week")
+        text = "\n".join(m["text"] for m in out)
+        self.assertIn("Seen before in AVA posts", text)
+        self.assertIn("Grafana shows no data or gaps: separate Grafana from the collection", text)
+        self.assertIn("Intermittent gaps or partial data: workspace ingestion limits", text)
+        self.assertIn("directly on the Azure Monitor workspace", text)
+        for private in ("subscriptions/", "Incident-", "2610", "2611"):
+            self.assertNotIn(private, text)
+        plain = Case()
+        self.engine.start(plain)
+        other = "\n".join(m["text"] for m in self.engine.reply(plain, "No Prometheus data from the AKS cluster since the upgrade"))
+        self.assertNotIn("Grafana shows no data or gaps", other)
+        self.engine.reply(self.case, action="report")
+        markdown = (self.tmp / self.case.id / "technical-report.md").read_text(encoding="utf-8")
+        self.assertIn("Seen before in AVA posts", markdown)
+
     def test_asking_for_the_fix_keeps_to_the_purpose_of_the_guide(self):
         self.engine.reply(self.case, "No prometheus data at all on the AKS cluster")
         for question in ("How do I fix this?", "what is the solution for this case"):

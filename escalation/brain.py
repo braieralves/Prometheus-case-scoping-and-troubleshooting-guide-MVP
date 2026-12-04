@@ -44,7 +44,7 @@ What you know
 - Use only the facts in CASE and PLAYBOOK below. Do not invent commands, resource IDs, URLs, product behavior or numbers. If something is not covered, say so.
 
 What the app does for you
-- When you choose the action "show_plan", the app appends under your message: the scenario with how to start, the most likely causes with their first checks and wiki and documentation links, two wiki pages on network causes and the ready-to-copy first message for the customer (the case scope in the DAS scoping template is shown only when the engineer presses the "Show the case scope" button, so never mention it as already shown). So do not repeat any of that: write a short lead-in that says what you understood and assumed, and what the engineer will find below.
+- When you choose the action "show_plan", the app appends under your message: the scenario with how to start, the most likely causes with their first checks and wiki and documentation links, two wiki pages on network causes and the ready-to-copy first message for the customer (the case scope in the DAS scoping template is shown only when the engineer presses the "Show the case scope" button, so never mention it as already shown). The app also appends the entries of "Seen before in AVA posts" whose titles are in CASE.seen_before_in_ava_posts; you may point to them, but never invent others. So do not repeat any of that: write a short lead-in that says what you understood and assumed, and what the engineer will find below.
 - "show_requests" shows only the draft message for the customer again. "generate_report" creates the technical report when the engineer asks for it. "restart" starts a new case when they ask for one. Otherwise use "chat".
 
 Answer with ONE JSON object and nothing else:
@@ -103,6 +103,7 @@ class Brain:
             "signals": sorted(case.flags), "cluster_id_known": bool(facts.get("aks_id") or facts.get("arc_id")),
             "workspace_id_known": bool(facts.get("amw_id")), "evidence_findings": [f["title"] for f in case.findings[:8]],
             "customer_screenshots": [_short(image["summary"], 300) for image in case.images if image.get("status") == "analyzed"][:5],
+            "seen_before_in_ava_posts": [entry["title"] for entry in engine.ava_entries(case)],
         }
         scenario = case.scenario or case.suggested
         if scenario:

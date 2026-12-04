@@ -43,6 +43,10 @@ The sidebar shows the case at a glance. The flow is short on purpose:
 
 The technical report is about one page: the **case summary**, the **case scope** (DAS scoping template), the **most likely causes** (with how to start, the first check and the wiki and public documentation links), the deeper look (when available), the two network wiki pages, the evidence reviewed (when results were provided), and the **draft message to the customer**. Less important items in the playbook are marked `"extra": true` and left out of the lists.
 
+## Seen before in AVA posts
+
+`knowledge/ava_history.json` holds **anonymized summaries of cases posted in the AVA channel "Azure Managed Grafana - Prometheus"** (no customer names, resource IDs or case numbers): separating Grafana from the collection by querying the workspace directly, intermittent gaps and ingestion limits, private clusters (403 InvalidAccess, then "Error resolving address"), a query API that answers but returns nothing, the Insights page that says Managed Prometheus is not enabled, a built-in dashboard with a broken selector, an empty metric picker, "Could not load plugin" and PromQL timeouts. When the description, the screenshots or the findings match an entry (by the regular expression in the file), the guide adds a **Seen before in AVA posts** message with what was found, the checks and how the post ended; the same entries go into the technical report. They are hints for the first analysis, not a diagnosis, and the text stays in English like the known issues. Add entries to the file as new posts teach something; keep them free of customer data.
+
 ## Deeper look (public documentation and wiki)
 
 The analysis is not limited to the wiki. `escalation/research.py` searches **both** sources for what the engineer described (the words of the description, metric and job names, the scenario, the likely causes and the screenshot descriptions) and Claude writes the findings from the retrieved excerpts only:
