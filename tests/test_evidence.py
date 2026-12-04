@@ -228,7 +228,10 @@ class ConversationTests(unittest.TestCase):
         def scope_of(out):
             return next(m["text"] for m in out if "DASScopingTemplate" in m["text"])
 
-        first = scope_of(self.engine.reply(self.case, "Custom redis_up metrics are missing on AKS, default metrics are fine"))
+        out = self.engine.reply(self.case, "Custom redis_up metrics are missing on AKS, default metrics are fine")
+        self.assertFalse(any("DASScopingTemplate" in m["text"] for m in out), "the scope is only shown when the engineer asks for it")
+        self.assertIn("scope", [q["value"] for q in out[-1]["quickReplies"]])
+        first = scope_of(self.engine.reply(self.case, action="scope"))
         headings = ["#[BEGIN DASScopingTemplate]", "1. Problem Statement", "What is the issue", "Where (resources)", "When the issue start", "Start:", "Who is requesting support",
                     "2. Support Boundaries & Success Criteria", "3. Business Impact", "4. Troubleshooting Data", "#[END DASScopingTemplate]"]
         positions = [first.index(heading) for heading in headings]
@@ -236,7 +239,9 @@ class ConversationTests(unittest.TestCase):
         self.assertIn("To confirm with the customer: the cluster resource ID", first)
         self.assertIn("Nothing received yet.", first)
         self.assertIn("redis_up", first)
-        filled = scope_of(self.engine.reply(self.case, "please review these", files=[("debugLogs.zip", build_zip(FILES))]))
+        out = self.engine.reply(self.case, "please review these", files=[("debugLogs.zip", build_zip(FILES))])
+        self.assertFalse(any("DASScopingTemplate" in m["text"] for m in out))
+        filled = scope_of(self.engine.reply(self.case, action="scope"))
         self.assertIn("AKS cluster: /subscriptions/x/resourceGroups/rg/providers/Microsoft.ContainerService/managedClusters/aks1", filled)
         self.assertIn("[CRITICAL] Data is refused with 403 InvalidAccess", filled)
         self.assertIn("Problems logged between", filled)

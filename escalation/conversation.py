@@ -332,7 +332,7 @@ class Engine:
         case.research_pending = lookup.available()
         ranking = self._ranking(case)
         text = self.scope_text(case, ranking) + "\n\n" + "\n".join(self.network_pages())
-        return [msg(text)] + self.case_scope_messages(case) + self.requests_messages(case)
+        return [msg(text)] + self.requests_messages(case)
 
     def case_scope_messages(self, case: Case) -> list[dict]:
         """The case scope in the DAS scoping template, built from what is known so far."""
@@ -531,7 +531,7 @@ class Engine:
             out[0]["text"] += "\n" + "\n".join(lines)
         else:
             out[0]["text"] += "\n" + _("No failure was reported. Check the collected logs next (`mdsd.err`, the `prometheus-collector` log) and the scrape configuration.")
-        return out + self.scope_messages(case) + self.case_scope_messages(case) + self.requests_messages(case)
+        return out + self.scope_messages(case) + self.requests_messages(case)
 
     def _search(self, text: str) -> str:
         hits = wiki.search(text, limit=3)
@@ -590,7 +590,7 @@ class Engine:
             case.evidence = analyzer.evidence_by_hypothesis(analyzer.ParsedReport(result.findings, None, None, None, True))
             case.scope = {"components": result.components, "pods": result.pods, "files": result.files}
             if not plan_follows and result.files > len(result.images):
-                out += self.scope_messages(case) + self.case_scope_messages(case) + self.requests_messages(case)
+                out += self.scope_messages(case) + self.requests_messages(case)
         elif result.resource_ids or analyzed:
             out[-1]["quickReplies"] = [{"label": _("Generate the technical report"), "value": "report"}]
         if analyzed:
