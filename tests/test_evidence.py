@@ -224,6 +224,28 @@ class ConversationTests(unittest.TestCase):
         self.assertIn("Evidence analyzed: debugLogs.zip, notes.txt", out[0]["text"])
         self.assertEqual(self.case.transcript[before]["text"], "please review these\nAttached: debugLogs.zip, notes.txt")
 
+    def test_the_case_scope_follows_the_das_scoping_template_and_fills_in_with_the_evidence(self):
+        def scope_of(out):
+            return next(m["text"] for m in out if "DASScopingTemplate" in m["text"])
+
+        first = scope_of(self.engine.reply(self.case, "Custom redis_up metrics are missing on AKS, default metrics are fine"))
+        headings = ["#[BEGIN DASScopingTemplate]", "1. Problem Statement", "What is the issue", "Where (resources)", "When the issue start", "Start:", "Who is requesting support",
+                    "2. Support Boundaries & Success Criteria", "3. Business Impact", "4. Troubleshooting Data", "#[END DASScopingTemplate]"]
+        positions = [first.index(heading) for heading in headings]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("To confirm with the customer: the cluster resource ID", first)
+        self.assertIn("Nothing received yet.", first)
+        self.assertIn("redis_up", first)
+        filled = scope_of(self.engine.reply(self.case, "please review these", files=[("debugLogs.zip", build_zip(FILES))]))
+        self.assertIn("AKS cluster: /subscriptions/x/resourceGroups/rg/providers/Microsoft.ContainerService/managedClusters/aks1", filled)
+        self.assertIn("[CRITICAL] Data is refused with 403 InvalidAccess", filled)
+        self.assertIn("Problems logged between", filled)
+        self.assertNotIn("Nothing received yet.", filled)
+        self.engine.reply(self.case, action="report")
+        markdown = (self.tmp / self.case.id / "technical-report.md").read_text(encoding="utf-8")
+        self.assertIn("## Case scope (DAS scoping template)", markdown)
+        self.assertIn("#[BEGIN DASScopingTemplate]", markdown)
+
     def test_asking_for_the_fix_keeps_to_the_purpose_of_the_guide(self):
         self.engine.reply(self.case, "No prometheus data at all on the AKS cluster")
         for question in ("How do I fix this?", "what is the solution for this case"):

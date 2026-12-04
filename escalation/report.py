@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import customer_requests, i18n, mdhtml
+from . import scope as case_scope
 from .analyzer import Finding
 from .conversation import Case, Engine
 from .extract import AKS_ID, AMW_ID, ARC_ID, DCR_ID
@@ -52,6 +53,12 @@ def build_markdown(case: Case) -> str:
     signals = ", ".join([flag_label(f) for f in sorted(case.flags) if f in FLAG_LABELS][:6])
     if signals:
         add("| " + _("Signals mentioned") + f" | {signals} |")
+    add("")
+
+    add("## " + _("Case scope (DAS scoping template)"))
+    add("```text")
+    add(case_scope.build(case))
+    add("```")
     add("")
 
     resource_ids = dict.fromkeys(case.facts.get("resource_ids", []) + [

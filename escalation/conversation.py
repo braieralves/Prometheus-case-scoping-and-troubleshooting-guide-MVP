@@ -7,6 +7,7 @@ import uuid
 from dataclasses import dataclass, field
 
 from . import analyzer, customer_requests, evidence, i18n, research as lookup, wiki
+from . import scope as case_scope
 from .brain import _mask, _short
 from .extract import AKS_ID, AMW_ID, ARC_ID, DCR_ID, RESOURCE_ID, classify, extract, find_resource_ids
 from .i18n import _
@@ -211,6 +212,8 @@ class Engine:
             return self._report(case)
         if action == "checklist":
             return self.checklist_messages(case)
+        if action == "scope":
+            return self.case_scope_messages(case)
         if action.startswith(("confirm:", "scenario:")):
             case.guessed = False
             return self._confirm_scenario(case, action.split(":", 1)[1])
@@ -329,7 +332,13 @@ class Engine:
         case.research_pending = lookup.available()
         ranking = self._ranking(case)
         text = self.scope_text(case, ranking) + "\n\n" + "\n".join(self.network_pages())
-        return [msg(text)] + self.requests_messages(case)
+        return [msg(text)] + self.case_scope_messages(case) + self.requests_messages(case)
+
+    def case_scope_messages(self, case: Case) -> list[dict]:
+        """The case scope in the DAS scoping template, built from what is known so far."""
+        return [msg("**" + _("Case scope (DAS scoping template)") + "**\n\n"
+                    + _("A draft built from what is known so far. Complete what is marked \"To confirm with the customer\" and adjust it to the case.")
+                    + "\n\n```text\n" + case_scope.build(case) + "\n```")]
 
     # ------------------------------------------------------------------ deeper look (public documentation and wiki)
     def _research_inputs(self, case: Case) -> tuple[dict[str, float], str]:
@@ -401,7 +410,7 @@ class Engine:
         text = ("**" + _("Draft message to the customer") + "**\n\n"
                 + (_("It quotes the log messages that were found and asks only for what the evidence calls for.") + "\n\n" if case.findings else "")
                 + "```text\n" + customer_requests.first_message(case) + "\n```")
-        buttons = [(_("Generate the technical report"), "report"), (_("Show the full evidence checklist"), "checklist")]
+        buttons = [(_("Show the case scope"), "scope"), (_("Generate the technical report"), "report"), (_("Show the full evidence checklist"), "checklist")]
         if case.guessed:
             buttons += [(_("Continue with {scenario}", scenario=self._scenario_label(key)), f"scenario:{key}") for key in playbook()["scenarios"] if key != case.scenario]
         return [msg(text, buttons)]
@@ -522,7 +531,7 @@ class Engine:
             out[0]["text"] += "\n" + "\n".join(lines)
         else:
             out[0]["text"] += "\n" + _("No failure was reported. Check the collected logs next (`mdsd.err`, the `prometheus-collector` log) and the scrape configuration.")
-        return out + self.scope_messages(case) + self.requests_messages(case)
+        return out + self.scope_messages(case) + self.case_scope_messages(case) + self.requests_messages(case)
 
     def _search(self, text: str) -> str:
         hits = wiki.search(text, limit=3)
@@ -581,7 +590,7 @@ class Engine:
             case.evidence = analyzer.evidence_by_hypothesis(analyzer.ParsedReport(result.findings, None, None, None, True))
             case.scope = {"components": result.components, "pods": result.pods, "files": result.files}
             if not plan_follows and result.files > len(result.images):
-                out += self.scope_messages(case) + self.requests_messages(case)
+                out += self.scope_messages(case) + self.case_scope_messages(case) + self.requests_messages(case)
         elif result.resource_ids or analyzed:
             out[-1]["quickReplies"] = [{"label": _("Generate the technical report"), "value": "report"}]
         if analyzed:

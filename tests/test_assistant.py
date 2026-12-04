@@ -168,7 +168,7 @@ class ConversationTests(unittest.TestCase):
             self.assertIn(section, markdown)
         for removed in ("## Scope", "## Ask the customer", "## References", "Request from the customer", "Architecture reference", "Escalation guidance"):
             self.assertNotIn(removed, markdown)
-        self.assertLess(len(markdown), 6500)
+        self.assertLess(len(markdown), 9000)
         self.assertIn("Missing Prometheus Metrics for Only Node Scrape Job", markdown)
         self.assertIn("https://learn.microsoft.com/en-us/azure/azure-monitor/containers/", markdown)
         html = (self.tmp / self.case.id / "technical-report.html").read_text(encoding="utf-8")
@@ -178,7 +178,7 @@ class ConversationTests(unittest.TestCase):
     def test_the_first_message_for_the_customer_is_short_and_numbered(self):
         self.engine.start(self.case)
         text = texts(self.engine.reply(self.case, "No prometheus data at all in the workspace of the AKS cluster"))
-        message = text.split("```text\n", 1)[1].split("\n```", 1)[0]
+        message = text.split("Draft message to the customer**", 1)[1].split("```text\n", 1)[1].split("\n```", 1)[0]
         numbered = [line for line in message.splitlines() if line[:2].strip(".").isdigit() or line[:3].strip(".").isdigit()]
         self.assertTrue(5 <= len(numbered) <= 8, numbered)
         self.assertIn("TroubleshootError.ps1 -ClusterResourceId", message)
