@@ -4,13 +4,13 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import customer_requests, i18n, mdhtml
+from . import customer_requests, diagrams, i18n, mdhtml
 from . import scope as case_scope
 from .analyzer import Finding
 from .conversation import Case, Engine
 from .extract import AKS_ID, AMW_ID, ARC_ID, DCR_ID
 from .i18n import _
-from .knowledge import playbook
+from .knowledge import playbook, public_doc, wiki_entry
 from .reasoning import FLAG_LABELS, flag_label, rank
 
 CASES_DIR = Path(__file__).resolve().parent.parent / "cases"
@@ -18,6 +18,25 @@ CASES_DIR = Path(__file__).resolve().parent.parent / "cases"
 
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _sources(ranking) -> list[str]:
+    """The documentation behind the likely causes, by origin: Microsoft Learn, the official Prometheus documentation (prometheus.io) and the internal wiki."""
+    groups: dict[str, dict[str, str]] = {"learn": {}, "prometheus": {}, "wiki": {}}
+    for item in ranking:
+        for key in item.data.get("docs", []):
+            doc = public_doc(key)
+            groups["prometheus" if key.startswith("prom") else "learn"][doc["url"]] = doc["title"].removeprefix("Prometheus docs: ")
+        for key in item.data.get("wiki", []):
+            entry = wiki_entry(key)
+            groups["wiki"][entry["url"]] = entry["title"]
+    lines: list[str] = []
+    for key, heading in (("learn", _("Microsoft Learn (Azure Monitor)")), ("prometheus", _("Official Prometheus documentation (prometheus.io)")), ("wiki", _("Internal wiki"))):
+        if groups[key]:
+            lines.append(f"**{heading}**")
+            lines.extend(f"- [{title}]({url})" for url, title in groups[key].items())
+            lines.append("")
+    return lines[:-1] if lines else lines
 
 
 def build_markdown(case: Case) -> str:
@@ -60,6 +79,11 @@ def build_markdown(case: Case) -> str:
     add(case_scope.build(case))
     add("```")
     add("")
+
+    add("## " + _("Visual guide"))
+    for name in diagrams.figure_names(case):
+        add(f"![{diagrams.alt(name)}](figures/{name}.svg)")
+        add("")
 
     resource_ids = dict.fromkeys(case.facts.get("resource_ids", []) + [
         case.facts[key] for key in ("aks_id", "arc_id", "amw_id", "dcr_id") if case.facts.get(key)
@@ -117,6 +141,12 @@ def build_markdown(case: Case) -> str:
     lines.extend(engine.network_pages())
     add("")
 
+    sources = _sources(top)
+    if sources:
+        add("## " + _("Sources"))
+        lines.extend(sources)
+        add("")
+
     add("## " + _("Draft message to the customer"))
     add("```text")
     add(customer_requests.first_message(case))
@@ -130,7 +160,11 @@ def build(case: Case) -> dict:
     folder = CASES_DIR / case.id
     folder.mkdir(parents=True, exist_ok=True)
     markdown = build_markdown(case)
+    figures = folder / "figures"
+    figures.mkdir(exist_ok=True)
+    for name in diagrams.figure_names(case):
+        (figures / f"{name}.svg").write_text(diagrams.render(name, case), encoding="utf-8")
     (folder / "technical-report.md").write_text(markdown, encoding="utf-8")
     title = _("Technical report: missing Prometheus metrics (AKS / Arc-enabled Kubernetes)")
-    (folder / "technical-report.html").write_text(mdhtml.convert(markdown, title, case.language), encoding="utf-8")
+    (folder / "technical-report.html").write_text(mdhtml.convert(markdown, title, case.language, base=folder), encoding="utf-8")
     return {"md": str(folder / "technical-report.md"), "html": str(folder / "technical-report.html")}

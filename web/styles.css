@@ -18,6 +18,9 @@ button:hover{background:var(--blue-d)}button:disabled{opacity:.5;cursor:default}
 .msg{max-width:86%;padding:10px 14px;border-radius:12px;line-height:1.5;font-size:14.5px;overflow-wrap:anywhere}
 .msg.assistant{background:var(--assistant);align-self:flex-start;border-top-left-radius:2px}
 .msg.working{opacity:.75;font-style:italic}
+.msg.wide{max-width:100%}
+.msg img{display:block;width:100%;height:auto;margin:6px 0;background:#fff;border:1px solid var(--line);border-radius:8px}
+.msg a.figure{display:block;cursor:zoom-in}
 .msg.user{background:var(--user);color:#fff;align-self:flex-end;border-top-right-radius:2px;white-space:pre-wrap}
 .msg p{margin:0 0 8px}.msg p:last-child{margin-bottom:0}.msg ul,.msg ol{margin:4px 0 8px;padding-left:22px}
 .msg a{color:var(--blue-d)}.msg.user a{color:#fff}

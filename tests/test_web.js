@@ -15,6 +15,7 @@ async function setup(options = {}) {
       set innerHTML(value) { markup = value; if (value === "") this.children.length = 0; },  // like a real element: emptying it removes the children
       addEventListener(name, handler) { this.events[name] = handler; },
       querySelectorAll() { return []; },
+      querySelector() { return null; },
       appendChild(child) { this.children.push(child); },
       remove() { this.removed = true; },
       focus() {},
@@ -71,6 +72,16 @@ test("the typing indicator shows while the assistant thinks, AI replies appear a
   await buttons[0].events.click();
   const chats = calls.filter((c) => c.url === "/api/chat");
   assert.deepEqual(JSON.parse(chats.at(-1).request.body), { caseId: "case1", message: "Default metrics are fine", action: "" });
+});
+
+test("figures of the case are shown as images, and no other image address is ever loaded", async () => {
+  const { get, context, holder } = await setup();
+  const text = "Visual guide\n\n![Scope map (DAS)](/api/diagram?case=abc1234567&name=scope_map)\n\n![Tracker](https://evil.example/pixel.png)";
+  holder.chat = { ok: true, json: async () => ({ caseId: "case1", summary: { progress: 1 }, messages: [{ text, ai: true, quickReplies: [] }] }) };
+  await vm.runInContext('send("show the images", "", "")', context);
+  const html = get("messages").children.at(-1).innerHTML;
+  assert.match(html, /<a class="figure" href="\/api\/diagram\?case=abc1234567&amp;name=scope_map" target="_blank" rel="noopener"><img src="\/api\/diagram\?case=abc1234567&amp;name=scope_map" alt="Scope map \(DAS\)" loading="lazy"><\/a>/);
+  assert.doesNotMatch(html, /<img[^>]*evil\.example/);
 });
 
 test("the deeper look is added after the plan without blocking the buttons, and is dropped when a new case starts", async () => {

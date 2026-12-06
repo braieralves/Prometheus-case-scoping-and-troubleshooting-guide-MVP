@@ -38,7 +38,7 @@ class PlaybookTests(unittest.TestCase):
             for scenario in hyp["weights"]:
                 self.assertIn(scenario, book["scenarios"])
         for doc in book["public_docs"].values():
-            self.assertRegex(doc["url"], r"^https://(learn\.microsoft\.com/en-us/|github\.com/Azure/prometheus-collector/)")
+            self.assertRegex(doc["url"], r"^https://(learn\.microsoft\.com/en-us/|prometheus\.io/docs/|github\.com/Azure/prometheus-collector/)")
         for rule in book["analysis_map"]:
             if rule["hypothesis"]:
                 self.assertIn(rule["hypothesis"], {h["id"] for h in book["hypotheses"]})
@@ -49,8 +49,8 @@ class PlaybookTests(unittest.TestCase):
             for key in group.get("docs", []):
                 self.assertIn(key, book["public_docs"], f"{group['id']} -> doc {key}")
 
-    def test_three_scenarios_are_defined(self):
-        self.assertEqual(set(playbook()["scenarios"]), {"all_default", "partial_default", "custom"})
+    def test_the_scenarios_are_defined(self):
+        self.assertEqual(set(playbook()["scenarios"]), {"all_default", "partial_default", "custom", "quota", "ingestion"})
 
 
 class ExtractTests(unittest.TestCase):
@@ -222,7 +222,7 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(self.case.stage, "analysis")
         self.assertTrue(self.case.guessed)
         switch = [q["value"] for q in out[-1]["quickReplies"] if q["value"].startswith("scenario:")]
-        self.assertEqual(len(switch), 2)
+        self.assertEqual(len(switch), 4)
         guess = self.case.scenario
         out = self.engine.reply(self.case, action=switch[0])
         self.assertNotEqual(self.case.scenario, guess)

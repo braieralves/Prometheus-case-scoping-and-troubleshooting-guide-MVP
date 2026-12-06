@@ -26,6 +26,7 @@ function inline(text) {
   t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
   t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   t = t.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,:;]|$)/g, "$1<em>$2</em>");
+  t = t.replace(/!\[([^\]]*)\]\((\/api\/diagram\?[^)\s]+)\)/g, '<a class="figure" href="$2" target="_blank" rel="noopener"><img src="$2" alt="$1" loading="lazy"></a>');
   t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   return t;
 }
@@ -68,6 +69,7 @@ function addMessage(role, text) {
   const div = document.createElement("div");
   div.className = "msg " + role;
   if (role === "user") div.textContent = text; else div.innerHTML = markdown(text);
+  if (div.querySelector("img")) div.classList.add("wide");
   div.querySelectorAll(".copy").forEach((b) => b.addEventListener("click", () => {
     navigator.clipboard.writeText(b.nextElementSibling.innerText).then(() => { b.textContent = t("copied", "Copied"); setTimeout(() => (b.textContent = t("copy", "Copy")), 1500); });
   }));

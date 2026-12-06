@@ -10,6 +10,8 @@ from .knowledge import playbook, public_doc
 from .reasoning import rank
 
 CUSTOM_FLAGS = {"custom_cfg", "podmonitor", "servicemonitor"}
+WORKSPACE_SCENARIOS = ("quota", "ingestion")  # answered on the Azure Monitor workspace (limits, series), not on the cluster
+WORKSPACE_CAUSES = {"throttling", "limit_request", "cardinality", "volume_growth", "shared_quota"}
 DASHBOARD = re.compile(r"grafana|dashboard|workbook|\bpanels?\b", re.I)
 
 
@@ -138,10 +140,13 @@ def request_plan(case) -> list[tuple[str, list[str]]]:
     else:
         focus, shown, region = _ranked(case, 3), [], "<region>"
         essentials = []
-        if scenario != "all_default" and not (case.facts["metrics"] or case.facts["jobs"] or case.images):
+        if scenario not in WORKSPACE_SCENARIOS and scenario != "all_default" and not (case.facts["metrics"] or case.facts["jobs"] or case.images):
             essentials.append(questions["which_metrics"])
-        essentials.append(questions["onset"])
-        if scenario != "custom" and not ({"private_network", "ampls", "firewall_proxy"} & case.flags):
+        if scenario in WORKSPACE_SCENARIOS:
+            essentials.append(questions["quota_symptom" if scenario == "quota" else "quota_growth"])
+        if scenario != "ingestion":  # the growth question already asks when it started and what changed
+            essentials.append(questions["onset"])
+        if scenario not in ("custom",) + WORKSPACE_SCENARIOS and not ({"private_network", "ampls", "firewall_proxy"} & case.flags):
             essentials.append(questions["network"])
     if dashboard_case(case):
         essentials.append(har_request())
@@ -149,18 +154,26 @@ def request_plan(case) -> list[tuple[str, list[str]]]:
         for group in book["customer_requests"]:
             if group.get("scope") == "custom" and not _wants_custom(case):
                 continue
-            if group["id"] in ("script", "cluster_config") and scenario == "custom":
-                continue  # for custom metrics the pipeline is checked by the engineer first (default metrics in ASC)
+            if group.get("scenarios") and scenario not in group["scenarios"]:
+                continue
+            if group["id"] in ("script", "cluster_config") and scenario in ("custom",) + WORKSPACE_SCENARIOS:
+                continue  # for custom metrics the pipeline is checked by the engineer first (default metrics in ASC); quota cases are read on the workspace
+            if group["id"] in ("azure_config", "screenshots") and scenario in WORKSPACE_SCENARIOS:
+                continue
             for item in group["items"]:
                 text = item.get("msg")
                 platforms = item.get("msg_platforms") or item.get("platforms")
                 if not text or (item.get("scope") == "custom" and not _wants_custom(case)) or (platforms and platform and platform not in platforms):
+                    continue
+                if item.get("scenarios") and scenario not in item["scenarios"]:
                     continue
                 if not _already_known(group["id"], item, case):
                     essentials.append(text)
     groups = [("", essentials)]
     seen = set(essentials)
     for item in focus:
+        if scenario in WORKSPACE_SCENARIOS and not case.findings and item.id in WORKSPACE_CAUSES:
+            continue  # the workspace evidence above already asks for what these causes need
         specific = [ask for finding in shown if finding.get("hypothesis") == item.id for ask in finding.get("ask", [])]
         asks = [ask for ask in dict.fromkeys(specific + item.data.get("ask", [])[: 2 if case.findings else 3]) if ask not in seen][:3]
         seen.update(asks)
@@ -188,6 +201,8 @@ INTROS = {
     "all_default": N_("Hello, thank you for the details. To start investigating why no Prometheus metrics arrive in the Azure Monitor workspace, could you please answer and send us:"),
     "partial_default": N_("Hello, thank you for the details. To start investigating why some of the default Prometheus metrics are missing, could you please answer and send us:"),
     "custom": N_("Hello, thank you for the details. To start investigating why the custom Prometheus metrics are missing, could you please answer and send us:"),
+    "quota": N_("Hello, thank you for the details. To start investigating the ingestion limits (quota) of the Azure Monitor workspace and why data may be dropped, could you please answer and send us:"),
+    "ingestion": N_("Hello, thank you for the details. To start investigating the growth in Prometheus ingestion (time series, events per minute or cost) on the Azure Monitor workspace, could you please answer and send us:"),
 }
 
 

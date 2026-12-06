@@ -17,7 +17,9 @@ FLAG_LABELS = {
     "custom_cfg": "custom scrape configuration", "podmonitor": "PodMonitor", "servicemonitor": "ServiceMonitor", "config_error": "configuration errors",
     "basic_auth": "an endpoint with authentication", "scrape_failed": "a target that is down", "arc": "Arc-enabled Kubernetes", "windows": "Windows nodes",
     "grafana_only": "data that exists in the workspace but is not visible", "ad_block": "browser extensions", "case": "label case sensitivity",
-    "default_ok": "default metrics that are flowing",
+    "default_ok": "default metrics that are flowing", "quota_alert": "an ingestion limit alert, 429 errors or dropped events", "limit_increase": "a request to raise the limits",
+    "high_cardinality": "high cardinality (many time series)", "shared_workspace": "several clusters sending to one workspace", "volume_growth": "growth in ingestion volume or cost",
+    "scrape_interval": "the scrape interval",
 }
 
 

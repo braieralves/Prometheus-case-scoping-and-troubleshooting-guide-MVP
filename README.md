@@ -2,9 +2,9 @@
 
 > **Status: MVP.** This repository is the single MVP for accelerating troubleshooting of missing Prometheus metrics in Azure Monitor.
 >
-> **MVP scope:** AKS and Azure Arc-enabled Kubernetes clusters with Azure Managed Prometheus where metrics are missing (complete default, partial default, or custom metrics). It is an internal tool for Microsoft support escalation engineers, who have no access to the customer's resources, so it tells the engineer what to ask the customer for. The conversation is written by Claude Sonnet 5.5 (through the GitHub Copilot CLI) when available, while the causes, checks, commands and links come from a deterministic, rule-based playbook; the output is a technical report with ranked hypotheses to test.
+> **MVP scope:** AKS and Azure Arc-enabled Kubernetes clusters with Azure Managed Prometheus where metrics are missing (complete default, partial default, or custom metrics) or where the workspace hits its **quota and ingestion limits** (throttling, dropped data, high cardinality, growth in volume or cost). It is an internal tool for Microsoft support escalation engineers, who have no access to the customer's resources, so it tells the engineer what to ask the customer for. The conversation is written by Claude Sonnet 5.5 (through the GitHub Copilot CLI) when available, while the causes, checks, commands and links come from a deterministic, rule-based playbook; the output is a technical report with ranked hypotheses to test.
 
-The tool does the **first analysis** of a **missing Prometheus metrics (AKS or Arc-enabled Kubernetes)** case, and nothing more: it identifies the issue, **scopes the case**, suggests **how to start the troubleshooting**, and writes **the first message for the customer** with everything needed to start (resource IDs, the troubleshooting script output, screenshots, ConfigMaps, PodMonitor/ServiceMonitor and so on). It is not a troubleshooting consultant and does not guide the investigation: for that it links the internal Azure Monitor wiki (TSGs, how-tos, labs, known issues) and the public documentation that everything it says is based on. It writes a short **technical report** for the case.
+The tool does the **first analysis** of a **missing Prometheus metrics or ingestion quota (AKS or Arc-enabled Kubernetes)** case, and nothing more: it identifies the issue, **scopes the case** (with pictures that show what is needed to build the scope), suggests **how to start the troubleshooting**, and writes **the first message for the customer** with everything needed to start (resource IDs, the troubleshooting script output, screenshots, ConfigMaps, PodMonitor/ServiceMonitor, the workspace utilization graphs and so on). It is not a troubleshooting consultant and does not guide the investigation: for that it links the internal Azure Monitor wiki (TSGs, how-tos, labs, known issues) and the public documentation that everything it says is based on: **Microsoft Learn (Azure Monitor) and the official Prometheus documentation at [prometheus.io](https://prometheus.io/docs/)**. It writes a short **technical report** for the case.
 
 ## Quick start
 
@@ -34,14 +34,46 @@ The sidebar shows the case at a glance. The flow is short on purpose:
 
 | Step | What happens |
 |---|---|
-| 1. Describe | The engineer says what the customer reported. The guide extracts the scenario (**complete default metrics missing**, **partial default metrics missing**, **custom metrics missing**), the platform (AKS or Arc-enabled Kubernetes, also detected from resource IDs), metric and job names and signals. It never asks for resource IDs, because the engineer has no access to the customer's resources. |
-| 2. Plan | One message with the **scenario and how to start** (for example, run `sum(up) by (cluster, job)` in ASC), the **three most likely causes** each with its first check and its internal wiki and public documentation links, plus the two wiki pages on network causes (firewall rules and AMPLS), which are suggested in every case. For custom metrics, checking that default metrics flow is part of the start. |
+| 1. Describe | The engineer says what the customer reported. The guide extracts the scenario (**complete default metrics missing**, **partial default metrics missing**, **custom metrics missing**, **quota or throttling** or **ingestion volume or cardinality growth**), the platform (AKS or Arc-enabled Kubernetes, also detected from resource IDs), metric and job names and signals. It never asks for resource IDs, because the engineer has no access to the customer's resources. |
+| 2. Plan | One message with the **scenario and how to start** (for example, run `sum(up) by (cluster, job)` in ASC, or read the workspace utilization for quota cases), the **three most likely causes** each with its first check and its internal wiki, Microsoft Learn and Prometheus documentation links, plus the two wiki pages on network causes (firewall rules and AMPLS), which are suggested in every case. For custom metrics, checking that default metrics flow is part of the start. A **visual guide** with images follows (see below). |
 | 3. Scope and customer | The **case scope** in the **DAS scoping template** (`#[BEGIN DASScopingTemplate]` ... `#[END DASScopingTemplate]`: 1. Problem Statement with what, where, when and who, 2. Support Boundaries & Success Criteria, 3. Business Impact, 4. Troubleshooting Data), ready to copy into the case notes. It is a draft built from what is known: whatever is missing is marked **To confirm with the customer**, and it fills in as the engineer adds details and attaches the customer's files. It is **not shown automatically**: the engineer presses the **Show the case scope** button to get the current version. Then a **draft first message for the customer**, ready to copy: the essential questions (what is missing and where, since when and what changed, network posture when relevant) and the evidence to send (cluster and workspace resource IDs, the **public troubleshooting script** output for AKS or the equivalent `kubectl` outputs for Arc, a screenshot, and for custom metrics the scrape configuration and `/metrics` output). The button **Show the full evidence checklist** lists every question and command from the playbook for the engineer who needs more. |
 | 4. Deeper look | Right after the plan, a second message adds **a deeper look at this case** (see below): analysis from the public documentation and suggestions to scope the case from the wiki, tailored to what the engineer described. The plan and its buttons are usable while it is being written. |
 | 5. Results | When the customer replies, the engineer **attaches the files the customer provided** (logs, text files such as `TroubleshootDump.txt`, templates in JSON or YAML, screenshots, zip / tar.gz archives such as `debugLogs.zip`) and sends the next message. The guide answers with the **scope** of the case, a few **suggestions for the first checks** and a **draft reply to the customer** that quotes the log messages found and asks for what is still needed. It does not continue the investigation. |
 | 6. Report | Generates the **technical report** (HTML and Markdown) at any time. |
 
-The technical report is about one page: the **case summary**, the **case scope** (DAS scoping template), the **most likely causes** (with how to start, the first check and the wiki and public documentation links), the deeper look (when available), the two network wiki pages, the evidence reviewed (when results were provided), and the **draft message to the customer**. Less important items in the playbook are marked `"extra": true` and left out of the lists.
+The technical report is about one page of text plus the figures: the **case summary**, the **case scope** (DAS scoping template), the **visual guide**, the **most likely causes** (with how to start, the first check and the wiki and public documentation links), the deeper look (when available), the two network wiki pages, the **sources** (Microsoft Learn, the official Prometheus documentation and the internal wiki, listed by origin), the evidence reviewed (when results were provided), and the **draft message to the customer**. Less important items in the playbook are marked `"extra": true` and left out of the lists. The HTML report embeds the figures, so the file stays complete when it is copied or sent; the Markdown report refers to the SVG files saved next to it in `figures/`.
+
+## Quota and ingestion scenarios
+
+Two scenarios cover the cases where the data is **not missing because of a broken pipeline**, but because of the limits of the Azure Monitor workspace or the volume that reaches it. They are read **on the workspace** (portal Metrics or ASC > Azure Monitor Metrics), so the draft message asks the customer for workspace evidence and does not ask for the cluster script, `kubectl` outputs or the Azure resource configuration.
+
+| Scenario | When | Likely causes (playbook `hypotheses`) |
+|---|---|---|
+| **Quota or throttling: ingestion limits reached** | Active Time Series or Events Per Minute at 100%, dropped events or samples, gaps or missing series, a limit alert, 429 errors, a request to raise the limits | Ingestion throttling or quota exceeded; limits too low for the legitimate volume (request an increase or turn on Auto-scale); high cardinality; several clusters sharing the same limits; ingestion volume growth |
+| **Ingestion volume or cardinality growth** | A jump in series, events per minute or cost, a metric with millions of series, a wish to reduce what is ingested, a workspace near its limits | High-cardinality metric or label; volume growth (node scale-out, new workloads or jobs, shorter scrape interval, minimal ingestion profile off); limits too low; several clusters sharing the limits |
+
+What the playbook knows, taken from Microsoft Learn and the official Prometheus documentation: the default limits (1 million active time series and 1 million events per minute per workspace), the recommended alerts at 75% and 95%, the workspace metrics `Active Time Series % Utilization`, `Events Per Minute Received % Utilization`, `Events Dropped` and `Time Series Samples Dropped` (split by Reason), Auto-scale of the ingestion limits (preview), how support-ticket increases are approved (up to 2 million automatically, above that the usage must reach 50% of the desired limit), the limits of the data collection rule that cannot be increased, Metrics usage insights to find the metrics and labels that create the series, the minimal ingestion profile and scrape interval settings, and from prometheus.io that every unique combination of label values is a new series, that labels must not hold unbounded values and that a scrape that exceeds `sample_limit` or `label_limit` fails as a whole (a collector log line with `sample limit exceeded` points to the scrape job, not to throttling).
+
+## Visual guide (images)
+
+The guide draws figures (SVG, generated by `escalation/diagrams.py` from the state of the case, so they show **what is already known and what is still to confirm**) to explain what the engineer needs to create a scope. They appear in the chat after the plan, can be opened full size with a click, and are asked for again with the **Show the visual guide** button (or "show me a diagram"). They are saved with the technical report.
+
+| Figure | What it shows |
+|---|---|
+| **Scope map** | The four sections of the DAS scoping template, with a check for what the guide already has (what, where, when, who) and a question mark, with where to get it, for what is still to confirm with the customer (business impact, evidence to request). |
+| **Data path** | The six stages from the customer's targets to the dashboard (targets, ama-metrics pods, authentication and network, DCR and DCE, the workspace, query), what to check and what to ask for at each stage, and the stages where the likely causes of this case live marked as suspects. |
+| **Limits** (quota and ingestion cases) | How to read the two utilization metrics (normal, approaching, high risk, throttled; with example values, not customer data), where to read them, how the limits go up, and the six pieces of evidence to collect. |
+| **Decision tree** (on request) | Which scenario it is, from the two checks the engineer can run in ASC without the customer. |
+
+![Scope map](docs/images/scope-map.svg)
+
+![Data path](docs/images/data-path.svg)
+
+![Limits](docs/images/quota-gauge.svg)
+
+![Decision tree](docs/images/scenario-tree.svg)
+
+(The images above were generated for a sample quota case.)
 
 ## Known issues and dashboard screenshots
 
@@ -58,7 +90,7 @@ The analysis is not limited to the wiki. `escalation/research.py` searches **bot
 - Every point cites the excerpt it comes from and links the page; points without a valid citation are dropped, and the model is told not to invent commands, settings or links. This is still the first analysis: it scopes the case, it does not walk through troubleshooting.
 - Without the AI (or if it does not answer) the step lists the pages that match the case as plain links.
 
-The public documentation comes from `escalation/docs.py`: the Microsoft Learn pages of the playbook plus a few more and the pages they link to inside the Azure Monitor Prometheus, metrics, data collection and AKS egress areas (about 45 pages), cached under `knowledge/docs_cache/` (git-ignored). The excerpts sent to the model are public documentation and internal wiki text; the case description is masked as for the conversation. `PROMETHEUS_GUIDE_DOCS_SYNC=off` disables the background download.
+The public documentation comes from `escalation/docs.py`: the Microsoft Learn pages of the playbook plus a few more and the pages they link to inside the Azure Monitor Prometheus, metrics, data collection and AKS egress areas, and the **official Prometheus documentation (prometheus.io/docs)**: the pages that the playbook lists (overview, data model, jobs and instances, metric types, naming, instrumentation, configuration, exposition formats, querying, HTTP API, storage, rules and remote write tuning), cached as they are and never crawled. About 60 pages in total, cached under `knowledge/docs_cache/` (git-ignored); the Prometheus pages are titled "Prometheus docs: ..." so the source of every citation is clear. The causes of the playbook link their Prometheus page next to their Microsoft Learn page ("Prometheus docs:" line). The excerpts sent to the model are public documentation and internal wiki text; the case description is masked as for the conversation. `PROMETHEUS_GUIDE_DOCS_SYNC=off` disables the background download.
 
 ## How it reasons
 
@@ -165,10 +197,12 @@ escalation/
   evidence.py                 reads uploaded archives (zip/tar/gz) in memory and finds problems in their files
   report.py, mdhtml.py        technical report (Markdown and HTML)
   wiki.py, knowledge.py       wiki sync/search and playbook access
-  docs.py, research.py        cache of the public documentation; the deeper look (search of docs and wiki, cited suggestions)
-  server.py                   local HTTP server and JSON API
+  docs.py, research.py        cache of the public documentation (Microsoft Learn and prometheus.io); the deeper look (search of docs and wiki, cited suggestions)
+  diagrams.py                 the figures (SVG) that show what is needed to scope the case
+  server.py                   local HTTP server and JSON API (including /api/diagram)
 knowledge/playbook.json       scenarios, hypotheses, references (committed)
 knowledge/i18n/               translations (pt, es, fr, de, it, ar) and the English UI labels
+docs/images/                  sample figures used in this README
 web/                          chat UI
 tests/                        unit tests and a sample diagnostic report
 ```
@@ -179,7 +213,7 @@ tests/                        unit tests and a sample diagnostic report
 python -m unittest discover -s tests -v
 ```
 
-The tests cover the playbook references, extraction and negation, scenario classification, ranking, the analyzer, the full conversation flows (partial, custom, missing IDs, restart), the AI conversation layer (with a fake model: understanding, validation, plan hand-off, fallback, privacy, how the Copilot CLI is called), the deeper look (page parsing, retrieval, citation checks, flow, report and API), report generation and the HTTP API. They do not need the wiki cache, network access or the Copilot CLI, and they never call the real model.
+The tests cover the playbook references, extraction and negation, scenario classification (including the quota and ingestion scenarios), ranking, the analyzer, the full conversation flows (partial, custom, quota, missing IDs, restart), the figures (valid SVG, what is marked known or to confirm, the suspect stage, the `/api/diagram` endpoint, the figures embedded in the report), the Prometheus documentation source, the AI conversation layer (with a fake model: understanding, validation, plan hand-off, fallback, privacy, how the Copilot CLI is called), the deeper look (page parsing, retrieval, citation checks, flow, report and API), report generation and the HTTP API. They do not need the wiki cache, network access or the Copilot CLI, and they never call the real model.
 
 With Node.js installed, run `node --test tests/test_web.js` for the UI's wiki-sync progress, typing indicator, suggestion buttons, AI badge and error-handling tests (no packages to install).
 

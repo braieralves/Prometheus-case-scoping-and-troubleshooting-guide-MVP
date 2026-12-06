@@ -33,6 +33,12 @@ FLAGS: dict[str, str] = {
     "intermittent": r"intermittent|come and go|appear and disappear|appears and disappears|gaps?\b|sometimes|flapping|on and off",
     "throttle": r"throttl|quota|over 100|100 ?%|limit (reached|exceeded)|utili[sz]ation",
     "more_series": r"cardinality|more series|increase in (ingestion|metrics)|ingestion increase",
+    "quota_alert": r"limit alert|ingestion (limit )?alert|approaching (the )?(ingestion )?limit|\b429\b|too many requests|events dropped|samples dropped",
+    "limit_increase": r"(increase|raise|higher|bigger|more)( the| our| its)?( ingestion| managed prometheus| workspace| amw)?( limits?| quota)|limit (increase|request)|quota increase",
+    "high_cardinality": r"high[- ]cardinality|cardinality (explosion|spike|issue|problem)|too many (time ?series|series|labels)|(millions?|thousands?) of (time ?series|series)|unbounded label|label (explosion|churn)|series churn|active time ?series",
+    "shared_workspace": r"(multiple|several|many|other|all) clusters?\b.{0,40}(same|one|single|shared) (azure monitor )?workspace|(same|one|single|shared) (azure monitor )?workspace.{0,40}(multiple|several|many) clusters?|shared workspace",
+    "volume_growth": r"(ingestion|volume|metrics|series|cost|bill\w*)\b.{0,25}(grew|growth|increas\w+|spik\w+|doubled|jumped|exploded|went up)|too many metrics|reduce (the )?(ingestion|volume|metrics|cost)|cost (increase|went up)|more expensive",
+    "scrape_interval": r"scrape[_ ]interval|scrape (every|frequency)|scraping every",
     "private_network": r"private (aks|cluster)|private link|private endpoint|\budr\b|egress|locked[- ]down|vnet",
     "ampls": r"ampls|private link scope|privatelink",
     "firewall_proxy": r"firewall|\bnsg\b|proxy|blocked|allow ?list|whitelist",
@@ -101,6 +107,13 @@ SCENARIO_HINTS: dict[str, list[tuple[str, float]]] = {
                         (r"specific (default )?metric", 2), (r"windows", 1)],
     "custom": [(r"\bcustom(?!er)", 4), (r"pod ?monitor|service ?monitor", 4), (r"prometheus-config|configmap", 2), (r"scrape (job|config)", 2.5), (r"own (app|application|metrics)", 3),
                (r"application (metrics|exporter)|app metrics|exporter", 3), (r"redis|apache|nginx|kafka|mongo|postgres|mysql", 2), (r"target (is )?down|up ?== ?0", 1.5)],
+    "quota": [(r"throttl", 4), (r"quota", 4), (r"ingestion limits?|limits? (reached|exceeded|hit)|over (the )?limit|hit (the|a) limit", 4), (r"(active time ?series|events per minute)[^.\n]{0,40}(100 ?%|limit|utili[sz]ation)", 4),
+              (r"utili[sz]ation", 2.5), (r"100 ?%", 1.5), (r"\b429\b|too many requests", 3), (r"events dropped|samples dropped|dropped (events|samples|data)", 3),
+              (r"(increase|raise|higher)( the| our)?( ingestion| managed prometheus| workspace)? (limits?|quota)|limit increase|quota increase", 4), (r"limit alert|approaching (the )?(ingestion )?limit", 3),
+              (r"auto-?scale", 2)],
+    "ingestion": [(r"cardinality", 4), (r"(ingestion|volume|series|metrics|cost)\b[^.\n]{0,25}(grew|growth|increas\w+|spik\w+|doubled|jumped|exploded|went up)", 4), (r"too many (time ?series|series|labels|metrics)", 3.5),
+                  (r"(millions?|thousands?) of (time ?series|series)", 3.5), (r"reduce (the )?(ingestion|volume|metrics|cost)|drop (unused |unneeded )?metrics|optimi[sz]e (the )?(ingestion|metrics|cost)", 3.5),
+                  (r"cost|billing|expensive", 2), (r"scrape interval|minimal ingestion|keep ?list", 1.5), (r"usage insights|active time ?series", 2), (r"unbounded|high[- ]cardinality|label explosion|series churn", 3)],
 }
 
 

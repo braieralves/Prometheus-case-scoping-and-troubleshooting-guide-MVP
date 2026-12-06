@@ -6,7 +6,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
-from . import analyzer, customer_requests, evidence, i18n, research as lookup, wiki
+from . import analyzer, customer_requests, diagrams, evidence, i18n, research as lookup, wiki
 from . import scope as case_scope
 from .brain import _mask, _short
 from .extract import AKS_ID, AMW_ID, ARC_ID, DCR_ID, RESOURCE_ID, classify, extract, find_resource_ids
@@ -41,6 +41,7 @@ CHECKLIST_ASK = re.compile(i18n.combine(
 MESSAGE_ASK = re.compile(i18n.combine(
     r"\b(draft|message|e-?mail|mail|reply|response|template)\b.{0,30}\b(customer|client)\b|\b(customer|client)\b.{0,20}\b(message|e-?mail|reply)\b", "message"), re.I)
 HTML_ASK = re.compile(r"\bhtml\b", re.I)
+GUIDE_ASK = re.compile(i18n.combine(r"\b(show|give|display|see|need|want|generate|explain|draw|create)\b.{0,30}\b(images?|diagrams?|pictures?|visuals?|figures?|illustrations?)\b|\b(visual guide|diagrams?)\b", "guide"), re.I)
 REPORT_WORD = re.compile(r"(?<![\w.-])report(?![\w.-])", re.I)
 RESOLUTION = re.compile(i18n.combine(
     r"\b(?:how\s+(?:do|can|could|should|to)\s+(?:i\s+|we\s+|you\s+)?(?:fix|solve|resolve|repair)|what(?:'s|\s+is)\s+the\s+(?:fix|solution|resolution|workaround)|"
@@ -214,6 +215,8 @@ class Engine:
             return "message"
         if CHECKLIST_ASK.search(text):
             return "checklist"
+        if GUIDE_ASK.search(text):
+            return "guide"
         return None
 
     def _process(self, case: Case, text: str, action: str) -> list[dict]:
@@ -222,7 +225,7 @@ class Engine:
         if intent:
             return {"scope": lambda: self.case_scope_messages(case), "scope_html": lambda: self.case_scope_messages(case, html=True),
                     "report": lambda: self._report(case), "message": lambda: self.requests_messages(case),
-                    "checklist": lambda: self.checklist_messages(case)}[intent]()
+                    "checklist": lambda: self.checklist_messages(case), "guide": lambda: self.guide_messages(case, full=True)}[intent]()
         if text and not action and case.stage == "analysis" and len(text) < LONG_TEXT and RESOLUTION.search(text) and not REPORT.search(text):
             return self._resolution_reply(case)
         notice: list[dict] = []
@@ -254,6 +257,8 @@ class Engine:
             return self.case_scope_messages(case)
         if action == "scope_html":
             return self.case_scope_messages(case, html=True)
+        if action == "guide":
+            return self.guide_messages(case, full=True)
         if action.startswith(("confirm:", "scenario:")):
             case.guessed = False
             return self._confirm_scenario(case, action.split(":", 1)[1])
@@ -351,6 +356,7 @@ class Engine:
         text = (_("No problem. To tell the scenarios apart, find out from the customer:") + "\n"
                 + "- " + _("Which metrics or jobs are missing, and which ones still arrive?") + "\n"
                 + "- " + _("You can check this one yourself: run `sum(up) by (cluster, job)` for this cluster in ASC (Azure Monitor Workspace > Query Prometheus Endpoint). No jobs at all means complete default metrics missing, some default jobs missing means partial, and only the customer's own jobs missing means custom metrics.") + "\n"
+                + "- " + _("You can also check this yourself: in the workspace Metrics (or ASC > Azure Monitor Metrics), Active Time Series % Utilization or Events Per Minute Received % Utilization at 100%, or dropped events, means a quota problem; a sudden growth in series or cost, even below the limits, is an ingestion volume case.") + "\n"
                 + "- " + _("When did it start, and what changed just before?"))
         replies: list[tuple[str, str]] = []
         if case.suggested:
@@ -373,11 +379,23 @@ class Engine:
         case.research_pending = lookup.available()
         ranking = self._ranking(case)
         text = self.scope_text(case, ranking) + "\n\n" + "\n".join(self.network_pages())
-        out = [msg(text)] + self.har_messages(case)
+        out = [msg(text)] + self.guide_messages(case) + self.har_messages(case)
         if case.research_pending:  # the deeper look comes next and the draft message for the customer follows it
             out[-1]["quickReplies"] = [{"label": label, "value": value} for label, value in self._options()]
             return out
         return out + self.requests_messages(case)
+
+    def guide_messages(self, case: Case, full: bool = False) -> list[dict]:
+        """The figures that explain what is needed to scope the case: the scope map and the data path (and the limits for quota cases), or all of them on request."""
+        names = list(diagrams.FIGURES) if full else diagrams.figure_names(case)
+        lines = [_("The scope map shows the four sections of the DAS scoping template and what is still to confirm with the customer. The data path shows where the data can be lost and marks where the likely causes of this case live.")]
+        if "quota_gauge" in names:
+            lines.append(_("The limits figure shows how to read the workspace utilization and how the limits can be raised."))
+        if "scenario_tree" in names:
+            lines.append(_("The decision tree shows how two checks in ASC tell the scenarios apart."))
+        ordered = [n for n in names if n == "scenario_tree"] + [n for n in names if n != "scenario_tree"]
+        return [msg("**" + _("Visual guide: what you need to scope this case") + "**\n" + " ".join(lines) + "\n\n" + diagrams.markdown(case, ordered),
+                    self._options() if full else None)]
 
     def har_messages(self, case: Case) -> list[dict]:
         """When the screenshots come from a dashboard: collect a HAR file before concluding that metrics are missing."""
@@ -492,9 +510,15 @@ class Engine:
         if item.data.get("wiki"):
             entry = wiki_entry(item.data["wiki"][0])
             links.append(f"{_('Internal wiki:')} [{entry['title']}]({entry['url']})")
-        if item.data.get("docs"):
-            doc = public_doc(item.data["docs"][0])
+        docs = item.data.get("docs") or []
+        learn = next((key for key in docs if not key.startswith("prom")), None)
+        prometheus = next((key for key in docs if key.startswith("prom")), None)
+        if learn:
+            doc = public_doc(learn)
             links.append(f"{_('Public docs:')} [{doc['title']}]({doc['url']})")
+        if prometheus:
+            doc = public_doc(prometheus)
+            links.append(f"{_('Prometheus docs:')} [{doc['title'].removeprefix('Prometheus docs: ')}]({doc['url']})")
         if links:
             lines.append("- " + " · ".join(links))
         issues = [known_issue(issue_id) for issue_id in item.data.get("known_issues", [])[:2]]
@@ -548,7 +572,7 @@ class Engine:
     @staticmethod
     def _options() -> list[tuple[str, str]]:
         """The things the engineer can ask for at any time and in any order; every answer offers them again, until a new case is started."""
-        return [(_("Show the case scope"), "scope"), (_("Show the case scope as HTML"), "scope_html"), (_("Generate the technical report"), "report"), (_("Show the full evidence checklist"), "checklist")]
+        return [(_("Show the case scope"), "scope"), (_("Show the case scope as HTML"), "scope_html"), (_("Show the visual guide"), "guide"), (_("Generate the technical report"), "report"), (_("Show the full evidence checklist"), "checklist")]
 
     def _ranking_lines(self, ranking: list[Ranked]) -> str:
         return "\n".join(f"{i}. {r.title}" for i, r in enumerate(ranking, 1))

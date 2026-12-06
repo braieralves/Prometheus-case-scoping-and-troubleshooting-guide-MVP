@@ -1,7 +1,8 @@
-"""Local cache of the public Azure Monitor documentation (Microsoft Learn) used by the research step.
+"""Local cache of the public documentation used by the research step: Azure Monitor (Microsoft Learn) and the official Prometheus documentation.
 
-Public content, no sign-in needed. The seed pages are the public documentation pages of the playbook; the pages they link to inside the
-Azure Monitor Prometheus, metrics, data collection and AKS egress areas are cached too (one level deep). The cache is refreshed in the
+Public content, no sign-in needed. The seed pages are the public documentation pages of the playbook; the Microsoft Learn pages they link to
+inside the Azure Monitor Prometheus, metrics, data collection and AKS egress areas are cached too (one level deep). The official Prometheus
+documentation (https://prometheus.io/docs/) is cached only for the pages the playbook lists, never crawled. The cache is refreshed in the
 background when it is missing or older than two weeks (python app.py --sync-docs forces it). It is git-ignored.
 """
 from __future__ import annotations
@@ -20,13 +21,16 @@ from .knowledge import _english_playbook
 
 CACHE_DIR = Path(__file__).resolve().parent.parent / "knowledge" / "docs_cache"
 INDEX_FILE = CACHE_DIR / "index.json"
-MAX_PAGES = 70
+MAX_PAGES = 90
 MAX_AGE_DAYS = 14
 TIMEOUT = 30
+MAX_CHARS = 300_000  # the Prometheus configuration reference alone is about 210,000 characters
 EXTRA_SEEDS = [f"https://learn.microsoft.com/en-us/azure/azure-monitor/{path}" for path in (
     "containers/prometheus-exporters", "containers/kubernetes-monitoring-firewall", "containers/prometheus-metrics-multiple-workspaces",
     "containers/prometheus-metrics-scrape-scale", "containers/prometheus-remote-write", "metrics/prometheus-api-promql")]
-ALLOWED = re.compile(r"^https://learn\.microsoft\.com/en-us/azure/(azure-monitor/(containers/(prometheus|kubernetes-monitoring)|metrics/|essentials/data-collection|service-limits)|aks/outbound-rules)", re.I)
+ALLOWED = re.compile(r"^https://learn\.microsoft\.com/en-us/azure/(azure-monitor/(containers/(prometheus|kubernetes-monitoring)|metrics/|essentials/data-collection|service-limits|reference/supported-metrics/microsoft-monitor-accounts)|aks/outbound-rules)", re.I)
+PROMETHEUS = re.compile(r"^https://prometheus\.io/docs/", re.I)
+PROMETHEUS_FOOTER = re.compile(r"\n+On this page\s*\n.*\Z", re.S)
 STOP_IDS = {"ms--feedback", "article-metadata-footer", "ms--additional-resources", "ms--additional-resources-mobile"}
 SKIP_TAGS = {"script", "style", "svg", "button", "nav", "aside", "noscript", "form", "select"}
 
@@ -113,7 +117,12 @@ def parse(html: str, url: str) -> tuple[str, str, list[str]]:
     """(title, markdown text, links) of a Learn page."""
     article = _Article(url)
     article.feed(html)
-    return article.title.strip(), article.text(), article.links
+    text = article.text()
+    title = article.title.strip()
+    if PROMETHEUS.match(url):
+        text = PROMETHEUS_FOOTER.sub("", text).strip()[:MAX_CHARS]  # the page footer (licence and trademark notices) is not documentation
+        title = f"Prometheus docs: {title}"
+    return title, text, article.links
 
 
 def _get(url: str) -> str:
@@ -124,8 +133,8 @@ def _get(url: str) -> str:
 
 def sync(log=print) -> dict:
     """Downloads the seed pages and the pages they link to (within the allowed areas) and rebuilds the cache."""
-    seeds = [d["url"] for d in _english_playbook()["public_docs"].values() if ALLOWED.match(d["url"])] + EXTRA_SEEDS
-    queue = [(urldefrag(url)[0], 0) for url in seeds]
+    seeds = [d["url"] for d in _english_playbook()["public_docs"].values() if ALLOWED.match(d["url"]) or PROMETHEUS.match(d["url"])] + EXTRA_SEEDS
+    queue = [(urldefrag(url)[0], 0) for url in dict.fromkeys(seeds)]
     seen: set[str] = set()
     titles: set[str] = set()
     pages: list[dict] = []
@@ -143,10 +152,10 @@ def sync(log=print) -> dict:
         if len(text) < 400 or title in titles:  # an old address that redirects to a page already cached
             continue
         titles.add(title)
-        slug = re.sub(r"[^a-z0-9]+", "-", url.split("/azure/", 1)[-1].lower()).strip("-")[:90]
+        slug = re.sub(r"[^a-z0-9]+", "-", ("prometheus-io-" + url.split("/docs/", 1)[-1] if PROMETHEUS.match(url) else url.split("/azure/", 1)[-1]).lower()).strip("-")[:90]
         (CACHE_DIR / f"{slug}.md").write_text(text, encoding="utf-8")
         pages.append({"title": title or slug, "url": url, "file": f"{slug}.md", "chars": len(text)})
-        if depth == 0:
+        if depth == 0 and not PROMETHEUS.match(url):
             queue.extend((link, 1) for link in links if ALLOWED.match(link) and "/media/" not in link and link not in seen)
         time.sleep(0.05)
     keep = {page["file"] for page in pages}

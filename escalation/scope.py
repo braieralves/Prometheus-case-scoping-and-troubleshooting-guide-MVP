@@ -72,6 +72,8 @@ def _boundaries(case) -> list[str]:
     names = ", ".join(facts["metrics"] + facts["jobs"]) or _("the missing metrics")
     causes = {item.id for item in customer_requests._ranked(case, 3)}
     owned = [_("the customer's application and exporters")] if scenario == "custom" else []
+    if scenario == "ingestion":
+        owned.append(_("the labels and metrics the customer's applications expose"))
     if causes & {"network", "ampls"}:
         owned.append(_("the firewall, proxy or private link configuration"))
     if customer_requests.dashboard_case(case):
@@ -80,6 +82,8 @@ def _boundaries(case) -> list[str]:
         "all_default": _("the default jobs (kubelet, cadvisor, node, kube-state-metrics) report up = 1 and the default metrics are queryable in the Azure Monitor workspace"),
         "partial_default": _("{names} report up = 1 and are queryable in the Azure Monitor workspace", names=names),
         "custom": _("{names} are queryable in the Azure Monitor workspace and the custom job reports up = 1", names=names),
+        "quota": _("Active Time Series and Events Per Minute utilization stay below 100% (the recommended alerts fire at 75% and 95%), no events or samples are dropped, and the expected metrics are queryable without gaps"),
+        "ingestion": _("the growth in active time series and events per minute is explained by a known change, the biggest contributors (metrics and labels) are identified, and the workspace stays within its limits"),
     }[scenario]
     if customer_requests.dashboard_case(case):
         criteria += "; " + _("the dashboard panels show data for the same time range")

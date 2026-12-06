@@ -18,7 +18,7 @@ from .reasoning import FLAG_LABELS, rank
 HISTORY = 12
 MAX_MESSAGE = 3500
 MAX_ENTRY = 600
-ACTIONS = ("chat", "show_plan", "show_requests", "show_scope", "show_checklist", "generate_report", "restart")
+ACTIONS = ("chat", "show_plan", "show_requests", "show_scope", "show_checklist", "show_guide", "generate_report", "restart")
 NAME = re.compile(r"[A-Za-z_:][\w:.\-/]{2,80}")
 
 SYSTEM = """You are the Prometheus Case Guide: a friendly colleague who helps a Microsoft support engineer with the FIRST ANALYSIS of cases where Prometheus metrics are missing in Azure Monitor managed Prometheus (AKS and Azure Arc-enabled Kubernetes).
@@ -40,21 +40,21 @@ What you know
 - Support engineers have NO access to the customer's resources. Anything from the customer's cluster must be requested from the customer.
 - "No data" in a Grafana dashboard or panel, N/A, empty panels or a screenshot showing that mean the Prometheus metrics are not reaching the Azure Monitor workspace: handle it like every other missing-metrics case. Take the scenario from the engineer's words (no data in general is all_default; named custom jobs, PodMonitors or application exporters is custom). Never guess a job, a dashboard variable or an application from a screenshot, and never pick the scenario from panel names or from what a screenshot seems to show.
 - The engineer CAN query the customer's Azure Monitor workspace in ASC: Azure Monitor Workspace > Query Prometheus Endpoint. For example `sum(up) by (cluster, job)` shows which jobs report. If no job reports, default metrics are missing too (all default metrics). If only some default jobs are missing it is partial. If only the customer's own jobs are missing it is custom metrics. Tell the engineer they can run it themselves there; never ask the customer to run it unless ASC cannot see the workspace.
-- Scenarios: all_default (complete default metrics missing), partial_default (some default metrics or jobs missing), custom (the customer's own scrape jobs, PodMonitor, ServiceMonitor or app exporters are missing). For custom, a general "nothing is collected" problem comes first, so the engineer should check default metrics in ASC at the start; that is part of how to start, not a question for you to ask.
+- Scenarios: all_default (complete default metrics missing), partial_default (some default metrics or jobs missing), custom (the customer's own scrape jobs, PodMonitor, ServiceMonitor or app exporters are missing), quota (the Azure Monitor workspace hits its ingestion limits: active time series or events per minute at 100%, throttling or dropped data, limit increase requests) and ingestion (ingestion volume, cardinality or cost grew, or the workspace is near its limits). For custom, a general "nothing is collected" problem comes first, so the engineer should check default metrics in ASC at the start; that is part of how to start, not a question for you to ask. For quota and ingestion the engineer reads the workspace Metrics (Active Time Series % Utilization, Events Per Minute Received % Utilization, Events Dropped, Time Series Samples Dropped) in the portal or in ASC > Azure Monitor Metrics; the customer is asked for the evidence.
 - Use only the facts in CASE and PLAYBOOK below. Do not invent commands, resource IDs, URLs, product behavior or numbers. If something is not covered, say so.
 
 What the app does for you
-- When you choose the action "show_plan", the app appends under your message: the scenario with how to start, the most likely causes with their first checks and wiki and documentation links, two wiki pages on network causes and the ready-to-copy first message for the customer (the case scope in the DAS scoping template is shown only when the engineer presses the "Show the case scope" button, so never mention it as already shown). When the screenshots come from a dashboard, the app also tells the engineer to collect a HAR file, so do not repeat that. So do not repeat any of that: write a short lead-in that says what you understood and assumed, and what the engineer will find below.
-- "show_requests" shows only the draft message for the customer again (use it when the engineer asks for the message, mail or reply for the customer). "show_scope" shows the case scope in the DAS scoping template; add "format": "html" when the engineer wants it as HTML (for example to paste in DFM), otherwise "text". "show_checklist" shows the full list of questions and evidence to collect. "generate_report" creates the technical report. "restart" starts a new case. Otherwise use "chat".
+- When you choose the action "show_plan", the app appends under your message: the scenario with how to start, the most likely causes with their first checks and wiki and documentation links, two wiki pages on network causes, a visual guide with images (the scope map and the data path) and the ready-to-copy first message for the customer (the case scope in the DAS scoping template is shown only when the engineer presses the "Show the case scope" button, so never mention it as already shown). When the screenshots come from a dashboard, the app also tells the engineer to collect a HAR file, so do not repeat that. So do not repeat any of that: write a short lead-in that says what you understood and assumed, and what the engineer will find below.
+- "show_requests" shows only the draft message for the customer again (use it when the engineer asks for the message, mail or reply for the customer). "show_scope" shows the case scope in the DAS scoping template; add "format": "html" when the engineer wants it as HTML (for example to paste in DFM), otherwise "text". "show_checklist" shows the full list of questions and evidence to collect. "show_guide" shows the visual guide (images: the scope map, the data path, the limits figure and the scenario decision tree); use it when the engineer asks for images, diagrams or a visual explanation. "generate_report" creates the technical report. "restart" starts a new case. Otherwise use "chat".
 - The engineer asks for these in their own words, in any language, with abbreviations (cx means customer): understand what they mean and pick the matching action. When you choose one of these actions, keep the reply to ONE short sentence and do not repeat the content, which the app shows below it.
 
 Answer with ONE JSON object and nothing else:
 {{"reply": "your message to the engineer (markdown allowed)",
- "understanding": {{"scenario": "all_default | partial_default | custom | null", "confidence": "high | medium | low",
+ "understanding": {{"scenario": "all_default | partial_default | custom | quota | ingestion | null", "confidence": "high | medium | low",
    "platform": "aks | arc | null", "default_metrics": "ok | partial | none | unsure | null",
    "missing_metrics": ["metric names the customer says are missing"], "working_metrics": ["metric names that work"], "jobs": ["job names"],
    "signals": ["only keys from SIGNALS that the engineer's words support"]}},
- "action": "chat | show_plan | show_requests | show_scope | show_checklist | generate_report | restart",
+ "action": "chat | show_plan | show_requests | show_scope | show_checklist | show_guide | generate_report | restart",
  "format": "text | html (only for show_scope)",
  "suggestions": ["only when you asked the one allowed question: up to 3 short possible answers; otherwise []"]}}
 Use null or [] for anything the conversation does not say. Update the understanding with everything known so far, not only the last message.
@@ -166,7 +166,7 @@ class Brain:
         if not reply:
             return None
         action = data.get("action") if data and data.get("action") in ACTIONS else "chat"
-        if action not in ("show_scope", "show_checklist", "show_requests", "generate_report", "restart"):  # a request for output is not part of the issue
+        if action not in ("show_scope", "show_checklist", "show_requests", "show_guide", "generate_report", "restart"):  # a request for output is not part of the issue
             case.issue_texts.append(text)
             engine._merge(case, text)
         if data:
@@ -188,6 +188,8 @@ class Brain:
             out += engine.case_scope_messages(case, html=str(data.get("format", "")).lower() == "html")
         elif action == "show_checklist":
             out += engine.checklist_messages(case)
+        elif action == "show_guide":
+            out += engine.guide_messages(case, full=True)
         elif action == "generate_report":
             out += engine._dispatch(case, "", "report")
         elif action == "restart":

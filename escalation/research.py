@@ -125,7 +125,7 @@ def build_query(texts: list[str], specific: list[str], context: list[str]) -> di
 
 
 SYSTEM = """You are the Prometheus Case Guide. A Microsoft support engineer (no access to the customer's resources) described a case where Prometheus metrics are missing in Azure Monitor managed Prometheus (AKS or Azure Arc-enabled Kubernetes).
-Do a deeper look at the case using ONLY the numbered excerpts below. D# excerpts are public Microsoft documentation; W# excerpts are the internal wiki.
+Do a deeper look at the case using ONLY the numbered excerpts below. D# excerpts are public documentation (Microsoft Learn for Azure Monitor, and the official Prometheus documentation at prometheus.io, whose titles start with "Prometheus docs"); W# excerpts are the internal wiki.
 
 Write:
 - "analysis": up to 4 points from D# excerpts. Each is a specific, technical observation for THIS case: what in the documentation explains or could explain what the customer sees, what is known to be supported, limited or required for what they described (for example how to scrape their workload, a limit, a required setting). Be concrete and use the customer's own terms (workload, metric and job names) where it helps.

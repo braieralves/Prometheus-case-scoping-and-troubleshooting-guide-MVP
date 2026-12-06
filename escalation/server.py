@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import brain, llm, report, wiki
+from . import brain, diagrams, i18n, llm, report, wiki
 from .conversation import Case, Engine
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -78,6 +78,22 @@ def make_handler(state: AppState):
                 if WEB_DIR.resolve() in target.parents and target.is_file():
                     return self._file(target)
                 return self._json(HTTPStatus.NOT_FOUND, {"error": "Not found."})
+            if parsed.path == "/api/diagram":
+                case = state.cases.get((query.get("case") or [""])[0])
+                if case is None:
+                    return self._json(HTTPStatus.NOT_FOUND, {"error": "Unknown case."})
+                i18n.set_language(case.language)
+                svg = diagrams.render((query.get("name") or [""])[0], case)
+                if svg is None:
+                    return self._json(HTTPStatus.NOT_FOUND, {"error": "Unknown figure."})
+                body = svg.encode("utf-8")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")  # the figure follows the case, which changes as the engineer adds details
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if parsed.path == "/api/wiki/status":
                 return self._json(HTTPStatus.OK, wiki.cache_status())
             if parsed.path == "/api/ai/status":
